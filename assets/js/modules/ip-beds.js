@@ -12,6 +12,24 @@ import { navigate } from '../router.js';
 
 const LEG = [['AVAILABLE', 'var(--success)'], ['OCCUPIED', 'var(--info)'], ['CLEANING', 'var(--warning)'], ['RESERVED', 'var(--purple)'], ['BLOCKED', '#8FA3B3']];
 
+const BED_ACCENT = {
+  AVAILABLE: ['#1E7B45', '#E8F5EC'],
+  OCCUPIED: ['#1D5FB4', '#EAF2FC'],
+  CLEANING: ['#A45A00', '#FFF5E0'],
+  RESERVED: ['#5B3BB0', '#F0ECFA'],
+  BLOCKED: ['#64748B', '#EEF2F6']
+};
+
+function bedSVG(status) {
+  const [fg, bg] = BED_ACCENT[status] || BED_ACCENT.AVAILABLE;
+  return `<svg class="bedc-svg" viewBox="0 0 28 20" fill="none" aria-hidden="true">
+    <rect x="2" y="9" width="24" height="6" rx="2" fill="${bg}" stroke="${fg}" stroke-width="1.3"/>
+    <path d="M3 4.5 V17.5 M25 8.5 V17.5" stroke="${fg}" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="4.5" y="6.2" width="6.5" height="3.2" rx="1.2" fill="#FFFFFF" stroke="${fg}" stroke-width="1.1"/>
+    ${status === 'OCCUPIED' ? `<path d="M11.5 9.2 H23.5 C24.6 9.2 25.5 10.1 25.5 11.2 V14.5 H11.5 Z" fill="${fg}" fill-opacity="0.22"/>` : ''}
+  </svg>`;
+}
+
 export function bedCard(b, { selectable = false, selected = false } = {}) {
   const s = bedStatus(b); const adm = s === 'OCCUPIED' ? bedAdmission(b.id) : null;
   let body = '';
@@ -22,7 +40,7 @@ export function bedCard(b, { selectable = false, selected = false } = {}) {
   } else {
     body = `<span class="bedc-name">${esc(label(s))}</span><span class="bedc-sub">${s === 'AVAILABLE' ? fmtINR(bedCategories()[b.category]?.rate, true) + ' / day' : esc(b.note || (b.updatedAt ? 'since ' + relTime(b.updatedAt) : ''))}</span>`;
   }
-  return `<button type="button" class="bedc s-${s} ${selected ? 'sel' : ''}" data-bed="${b.id}" ${selectable && s !== 'AVAILABLE' && s !== 'RESERVED' ? 'disabled' : ''}><span class="bedc-code">${esc(b.code)}${icon(s === 'OCCUPIED' ? 'bed-double' : s === 'CLEANING' ? 'sparkles' : s === 'BLOCKED' ? 'wrench' : s === 'RESERVED' ? 'bookmark' : 'bed')}</span>${body}</button>`;
+  return `<button type="button" class="bedc s-${s} ${selected ? 'sel' : ''}" data-bed="${b.id}" ${selectable && s !== 'AVAILABLE' && s !== 'RESERVED' ? 'disabled' : ''}><span class="bedc-code">${esc(b.code)}${bedSVG(s)}</span>${body}</button>`;
 }
 
 export function render(view, params, query) {
