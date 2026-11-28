@@ -968,10 +968,766 @@ html[data-theme="dark"] .todo-ic.sev-warning { background: var(--h-amber-50) !im
 html[data-theme="dark"] .todo-ic.sev-info { background: var(--h-blue-50) !important; color: var(--h-blue) !important; }
 html[data-theme="dark"] .todo-ic.sev-success { background: var(--h-green-50) !important; color: var(--h-green) !important; }
 
+/* ---------- 11. Segregated Store Stocks Workbench (.inv-*) ---------- */
+.inv-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.inv-top-bar .page-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 4 Segregation Zone Overview Cards */
+.inv-zones {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.inv-zone-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  text-align: left;
+  padding: 15px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--h-line-2);
+  background: var(--h-surface);
+  box-shadow: 0 2px 10px rgba(15, 44, 68, .035);
+  cursor: pointer;
+  font: inherit;
+  color: var(--h-ink);
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.inv-zone-card.static { cursor: default; }
+.inv-zone-card:not(.static):hover {
+  transform: translateY(-2px);
+  border-color: rgba(10, 124, 134, .42);
+  box-shadow: 0 8px 20px rgba(15, 44, 68, .07);
+}
+.inv-zone-card.active {
+  border-color: var(--h-brand);
+  box-shadow: 0 0 0 2px rgba(10, 124, 134, .14), 0 6px 18px rgba(15, 44, 68, .06);
+}
+.inv-zone-ic {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.inv-zone-ic.tone-teal { background: var(--h-brand-50); }
+.inv-zone-ic.tone-navy { background: var(--h-head); }
+.inv-zone-ic.tone-ok { background: var(--h-green-50); }
+.inv-zone-ic.tone-danger { background: var(--h-red-50); }
+.inv-zone-svg { width: 38px; height: 38px; display: block; }
+.inv-zone-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.inv-zone-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--h-ink-2);
+}
+.inv-zone-val {
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--h-title);
+  letter-spacing: -.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.inv-zone-val small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--h-ink-2);
+}
+.inv-zone-sub {
+  font-size: 11.5px;
+  color: var(--h-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inv-txt-warn { color: var(--h-amber); font-weight: 600; }
+
+/* Hospital-wide Central Store vs Pharmacy Counter balance strip */
+.inv-distribution {
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--h-line-2);
+  background: var(--h-surface);
+  margin-bottom: 14px;
+}
+.inv-dist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--h-ink-2);
+  margin-bottom: 8px;
+}
+.inv-dist-head strong { color: var(--h-title); }
+.inv-dist-nums {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.inv-sep { opacity: .45; }
+.inv-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.inv-dot.store { background: #1B4965; }
+.inv-dot.pharm { background: var(--h-brand); }
+.inv-dist-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--h-soft);
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+}
+.inv-dist-seg.store { background: #1B4965; border-radius: 999px 0 0 999px; }
+.inv-dist-seg.pharm { background: var(--h-brand); border-radius: 0 999px 999px 0; }
+
+/* Calm Guided Prompt Strip */
+.inv-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--h-line);
+  background: var(--h-surface);
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.inv-prompt.is-warn {
+  background: var(--h-amber-50);
+  border-color: rgba(164, 90, 0, .2);
+}
+.inv-prompt.is-warn > .inv-prompt-txt > svg { color: var(--h-amber); }
+.inv-prompt.is-danger {
+  background: var(--h-red-50);
+  border-color: rgba(185, 28, 28, .2);
+}
+.inv-prompt.is-danger > .inv-prompt-txt > svg { color: var(--h-red); }
+.inv-prompt-txt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--h-ink);
+}
+.inv-prompt-txt > svg { width: 18px; height: 18px; flex: none; }
+
+/* Main Segregated Workbench Card */
+.inv-workbench { overflow: hidden; }
+.inv-seg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--h-line-2);
+  flex-wrap: wrap;
+}
+.inv-seg-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+}
+.inv-seg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 13px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--h-ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color .14s ease, border-color .14s ease;
+}
+.inv-seg-tab:hover { color: var(--h-title); }
+.inv-seg-tab.active {
+  color: var(--h-brand);
+  font-weight: 600;
+  border-bottom-color: var(--h-brand);
+}
+.inv-cnt {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--h-soft);
+  color: var(--h-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.inv-seg-tab.active .inv-cnt { background: var(--h-brand-50); color: var(--h-brand); }
+.inv-cnt.warn { background: var(--h-amber-50); color: var(--h-amber); }
+.inv-cnt.danger { background: var(--h-red-50); color: var(--h-red); }
+
+.inv-view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--h-soft);
+  border: 1px solid var(--h-line-2);
+}
+.inv-vt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--h-ink-2);
+  cursor: pointer;
+}
+.inv-vt-btn svg { width: 14px; height: 14px; }
+.inv-vt-btn.active {
+  background: var(--h-surface);
+  color: var(--h-title);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 44, 68, .08);
+}
+
+/* Dosage Form SVG Filter Strip */
+.inv-form-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--h-line-2);
+  overflow-x: auto;
+  background: var(--h-bg);
+}
+.inv-form-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--h-line-2);
+  background: var(--h-surface);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--h-ink);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color .14s ease, background .14s ease, transform .12s ease;
+}
+.inv-form-pill:hover {
+  border-color: rgba(10, 124, 134, .45);
+  transform: translateY(-1px);
+}
+.inv-form-pill.active {
+  background: var(--h-brand-50);
+  border-color: var(--h-brand);
+  color: var(--h-brand);
+  font-weight: 600;
+}
+.inv-fp-n {
+  font-size: 11px;
+  color: var(--h-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.inv-form-pill.active .inv-fp-n { color: var(--h-brand); }
+
+/* Dosage Form Studio SVGs */
+.inv-form-svg { display: block; flex: none; }
+.inv-form-svg.is-xs { width: 20px; height: 20px; }
+.inv-form-svg.is-sm { width: 32px; height: 32px; }
+.inv-form-svg.is-md { width: 46px; height: 46px; }
+.inv-form-svg.is-lg { width: 58px; height: 58px; }
+
+.inv-med-well {
+  width: 74px;
+  height: 74px;
+  padding: 7px 6px 6px;
+  border-radius: 12px;
+  background: var(--h-soft);
+  border: 1px solid var(--h-line-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex: none;
+  overflow: hidden;
+}
+.inv-med-well.is-cold {
+  background: var(--h-blue-50);
+  border-color: rgba(2, 132, 199, .22);
+}
+.inv-med-well.sm { width: 44px; height: 44px; padding: 5px; border-radius: 10px; }
+.inv-med-well.lg { width: 78px; height: 78px; padding: 9px; border-radius: 16px; }
+.inv-form-cap {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--h-ink-2);
+  letter-spacing: 0;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.inv-toolbar {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--h-line-2);
+}
+.inv-cards-wrap { background: var(--h-bg); padding: 16px; }
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+/* Individual Stock Medicine Card */
+.inv-card {
+  background: var(--h-surface);
+  border: 1px solid var(--h-line-2);
+  border-radius: 14px;
+  padding: 15px 16px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.inv-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(10, 124, 134, .42);
+  box-shadow: 0 8px 22px rgba(15, 44, 68, .06);
+}
+.inv-card.is-out { border-color: rgba(185, 28, 28, .28); }
+.inv-card.is-refill { border-color: rgba(164, 90, 0, .28); }
+
+.inv-card-top { display: flex; align-items: flex-start; gap: 12px; }
+.inv-card-id { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.inv-card-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+.inv-card-title-row .badge { flex: none; margin-top: 1px; }
+.inv-card-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--h-title);
+  text-decoration: none;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.inv-card-name:hover { color: var(--h-brand); text-decoration: underline; }
+.inv-card-gen {
+  font-size: 12px;
+  color: var(--h-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inv-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+  margin-top: 2px;
+}
+.inv-meta-cat {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--h-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.inv-cat-chip {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--h-soft);
+  color: var(--h-ink-2);
+}
+.inv-storage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--h-soft);
+  color: var(--h-ink-2);
+  white-space: nowrap;
+  flex: none;
+}
+.inv-storage-chip.is-cold {
+  background: var(--h-blue-50);
+  color: #0369A1;
+  font-weight: 600;
+}
+.inv-storage-chip.is-cool {
+  background: var(--h-brand-50);
+  color: var(--h-brand);
+}
+.inv-st-ic { flex: none; }
+
+.inv-focus-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--h-soft);
+}
+.inv-focus-box > div { display: flex; flex-direction: column; }
+.inv-big-num {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--h-title);
+  font-variant-numeric: tabular-nums;
+}
+.inv-big-num small { font-size: 11.5px; font-weight: 500; color: var(--h-ink-2); }
+.inv-pack-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--h-surface);
+  color: var(--h-ink);
+  border: 1px solid var(--h-line-2);
+}
+.inv-refill-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--h-amber-50);
+  color: var(--h-amber);
+}
+
+/* Per-Card Central Store vs Pharmacy Counter Allocation Bar */
+.inv-alloc { display: flex; flex-direction: column; gap: 6px; }
+.inv-alloc-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--h-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.inv-alloc-labels strong { color: var(--h-title); font-weight: 700; }
+.inv-shelf-flag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--h-amber-50);
+  color: var(--h-amber);
+}
+.inv-alloc-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--h-soft);
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+}
+.inv-alloc-seg.store { background: #1B4965; border-radius: 999px 0 0 999px; }
+.inv-alloc-seg.pharm { background: var(--h-brand); border-radius: 0 999px 999px 0; }
+.inv-alloc-empty { width: 100%; height: 100%; background: repeating-linear-gradient(-45deg, var(--h-line-2), var(--h-line-2) 4px, transparent 4px, transparent 8px); }
+
+.inv-blocked-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--h-red-50);
+  color: var(--h-red);
+  font-size: 11.5px;
+}
+.inv-blocked-row svg { width: 14px; height: 14px; flex: none; }
+
+.inv-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--h-line-2);
+  margin-top: auto;
+}
+.inv-card-foot-l {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.inv-exp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--h-ink-2);
+}
+.inv-exp-pill svg { width: 13px; height: 13px; }
+.inv-exp-pill.warn { color: var(--h-amber); font-weight: 600; }
+.inv-val-txt {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--h-title);
+  font-variant-numeric: tabular-nums;
+}
+.inv-card-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+
+/* Segregated Groups & Quarantine/Expiry Vault Cards */
+.inv-section-group + .inv-section-group { margin-top: 22px; }
+.inv-sg-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.inv-sg-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--h-title);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.inv-sg-head p { margin: 2px 0 0; }
+.inv-sg-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.inv-sg-dot.warn { background: var(--h-amber); }
+.inv-sg-dot.danger { background: var(--h-red); }
+
+.inv-vault-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 12px;
+}
+.inv-vault-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--h-line-2);
+  background: var(--h-surface);
+  cursor: pointer;
+}
+.inv-vault-card.is-quarantined,
+.inv-vault-card.is-expired { border-left: 3px solid var(--h-red); }
+.inv-vault-card.is-near_expiry { border-left: 3px solid var(--h-amber); }
+.inv-vault-l { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.inv-vault-locs { display: flex; gap: 10px; font-size: 11.5px; color: var(--h-ink-2); margin-top: 3px; }
+.inv-vault-r {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Table cell thumbnail */
+.inv-tbl-med { display: flex; align-items: center; gap: 10px; }
+.inv-tbl-ic {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: var(--h-soft);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+/* Quick Transfer Modal */
+.inv-qt-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.inv-qt-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--h-soft);
+  border: 1px solid var(--h-line-2);
+}
+.inv-qt-split > div:not(.inv-qt-arrow) { display: flex; flex-direction: column; gap: 1px; }
+.inv-qt-split strong { font-size: 15px; color: var(--h-title); font-variant-numeric: tabular-nums; }
+.inv-qt-arrow svg { width: 18px; height: 18px; color: var(--h-brand); }
+
+/* Medicine Detail Hero */
+.inv-detail-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--h-line-2);
+  background: var(--h-surface);
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.inv-dh-left { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.inv-dh-badges { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 4px; }
+.inv-dh-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--h-title); }
+.inv-dh-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+html[data-theme="dark"] .inv-form-strip,
+html[data-theme="dark"] .inv-cards-wrap { background: var(--h-bg); }
+html[data-theme="dark"] .inv-med-well,
+html[data-theme="dark"] .inv-tbl-ic { background: var(--h-surface); border-color: var(--h-line); }
+html[data-theme="dark"] .inv-med-well.is-cold { background: rgba(2, 132, 199, .14); border-color: rgba(56, 189, 248, .28); }
+html[data-theme="dark"] .inv-dist-seg.store,
+html[data-theme="dark"] .inv-alloc-seg.store,
+html[data-theme="dark"] .inv-dot.store { background: #60A5FA; }
+
+/* Store Stock (.ss-*) Segregation Split Boxes & Group Headings */
+.inv-strip-div {
+  width: 1px;
+  height: 22px;
+  background: var(--h-line);
+  margin: 0 2px;
+  flex: none;
+}
+.inv-sg-title .inv-zone-svg { width: 24px; height: 24px; flex: none; }
+.inv-storage-chip.is-frozen {
+  background: #EEF2FF;
+  color: #3730A3;
+  font-weight: 600;
+}
+html[data-theme="dark"] .inv-storage-chip.is-frozen {
+  background: rgba(99, 102, 241, .16);
+  color: #C7D2FE;
+}
+.ss-split-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--h-soft);
+  border: 1px solid var(--h-line-2);
+}
+.ss-split-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.ss-split-col.is-dest { text-align: right; align-items: flex-end; }
+.ss-col-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--h-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ss-col-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--h-title);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ss-col-sub {
+  font-size: 11px;
+  color: var(--h-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ss-split-div {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--h-surface);
+  border: 1px solid var(--h-line-2);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--h-brand);
+}
+.ss-split-div svg { width: 13px; height: 13px; }
+.ss-card.is-lab .inv-card-top .inv-med-well {
+  background: #EDF8F8;
+  border-color: rgba(10, 124, 134, .2);
+}
+html[data-theme="dark"] .ss-card.is-lab .inv-card-top .inv-med-well {
+  background: rgba(10, 124, 134, .14);
+}
+
+@media (max-width: 1120px) {
+  .inv-zones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 720px) {
   .view { padding: 16px 14px 32px; }
   .home-banner, .mod-banner { margin: -16px -14px 14px; padding: 20px 16px 24px; }
   .home-banner { margin-bottom: 0; padding-bottom: 54px; }
   .hb-art, .mb-art { opacity: .45; }
   .home-dock { margin-top: -30px; }
+  .inv-zones { grid-template-columns: 1fr; }
+  .inv-grid, .inv-vault-grid { grid-template-columns: 1fr; }
 }
