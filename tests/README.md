@@ -48,7 +48,7 @@ The helpers `bill`, `ready`, `done`, `enter`, `informed` and `view` are at the t
 
 # Central Store tests
 
-`store.tests.js` holds **54 automated tests** for the Central Store (ST-001 … ST-084). Run them the same way:
+`store.tests.js` holds **65 automated tests** for the Central Store (ST-001 … ST-100). Run them the same way:
 
 ```js
 await (await import('./tests/store.tests.js')).runStoreTests()
@@ -64,3 +64,4 @@ await (await import('./tests/store.tests.js')).runStoreTests()
 | Links | 4 | Store stock cannot be sold at the counter; ward indents come from the pharmacy shelf; lab supplies leave the store and reach the lab |
 | Alerts | 4 | The store sees its own work (receipts, low stock, expiry) and not pharmacy refunds, bill cancellations or cash closing |
 | Store Stock | 5 | The Store Stock screen (store only); store sends lab supplies without a request, the lab confirms on arrival, shortages are flagged |
+| Receive | 11 | No invoice now → “upload documents later” with a reason, reminder until uploaded, upload later never changes stock; GST e-invoice QR reading and mismatch warnings; CSV / Excel import (header under the firm name, Excel dates, totals row skipped); remembered item names per supplier; copy last bill; the 3-way choice on screen |

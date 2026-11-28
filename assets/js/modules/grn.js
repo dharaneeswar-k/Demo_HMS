@@ -1,10 +1,12 @@
 // Module 1 — Stock Receiving / Goods Receipt Note (GRN)
 import { store } from '../data-service.js';
 import { currentUser, can } from '../auth.js';
-import { grnKPIs, grnTotals, lineCalc, supplierName, userName, medName, locationName, daysUntil, batchStatus, GRN_STATUSES } from '../calculations.js';
+import { grnKPIs, grnTotals, lineCalc, supplierName, userName, medName, locationName, daysUntil, batchStatus, GRN_STATUSES, grnDocsPending } from '../calculations.js';
 import { validateGrn } from '../validation.js';
-import { newGrnDraft, saveGrn, submitGrn, verifyAndPost, approveGrn, rejectGrn, cancelGrn, sendBackGrn, supplierReturn } from '../services.js';
+import { newGrnDraft, saveGrn, submitGrn, verifyAndPost, approveGrn, rejectGrn, cancelGrn, sendBackGrn, supplierReturn, attachGrnDocs, rememberItemNames } from '../services.js';
+import { parseInvoiceFile, supplierBills, linesFromBill, aliasKey, downloadSampleInvoice } from '../grn-import.js';
 import { saveBlob, deleteBlob, attachmentURL } from '../attachment-store.js';
+import { parseEInvoiceQR, demoEInvoiceQR, qrDetector } from '../einvoice-qr.js';
 import { kpi, card, badge, dataTable, chart, PALETTE, exportTable, confirmDialog, openModal, combo, dropzone, emptyState, dl } from '../components.js';
 import { toast } from '../notifications.js';
 import { esc, icon, refreshIcons, fmtINR, fmtNum, fmtDate, fmtDateTime, fmtCompactINR, fileSize, ymd, clone, titleCase, debounce } from '../utils.js';
@@ -37,7 +39,7 @@ export function renderList(view, params, query) {
     </div><div data-table></div></section>`;
 
   const columns = [
-    { key: 'id', label: 'GRN No.', render: (g) => `<a class="cell-main" href="#/grn/${g.id}">${esc(g.id)}</a>${g.requiresOwnerApproval ? `<div class="cell-sub">${icon('shield-alert', 'text-warning')} exception</div>` : ''}` },
+    { key: 'id', label: 'GRN No.', render: (g) => `<a class="cell-main" href="#/grn/${g.id}">${esc(g.id)}</a>${g.requiresOwnerApproval ? `<div class="cell-sub">${icon('shield-alert', 'text-warning')} exception</div>` : ''}${grnDocsPending(g) ? `<div class="cell-sub text-warning">${icon('file-clock')} invoice pending</div>` : ''}` },
     { key: 'supplier', label: 'Supplier', value: (g) => supplierName(g.supplierId), render: (g) => `${esc(supplierName(g.supplierId))}` },
     { key: 'invoiceNo', label: 'Invoice No.', render: (g) => `<span class="mono">${esc(g.invoiceNo || '—')}</span>` },
     { key: 'receivedAt', label: 'Received Date', value: (g) => g.receivedAt, render: (g) => fmtDateTime(g.receivedAt), csv: (g) => fmtDateTime(g.receivedAt) },
@@ -58,15 +60,17 @@ export function renderList(view, params, query) {
   view.querySelector('[data-table]').appendChild(table.el);
   const f = (n) => view.querySelector(`[data-f="${n}"]`);
   const GROUPS = { DRAFTS: ['DRAFT', 'VALIDATION_REQUIRED'], CLOSED: ['REJECTED', 'CANCELLED'] };
-  const CHIPS = [['', 'All'], ['DRAFTS', 'Drafts'], ['SUBMITTED', 'Waiting for check'], ['PENDING_APPROVAL', 'Waiting for owner'], ['POSTED', 'Stock added'], ['CLOSED', 'Rejected / cancelled']];
-  const cnt = (c) => store.all('grns').filter((g) => !c || (GROUPS[c] ? GROUPS[c].includes(g.status) : g.status === c)).length;
+  const CHIPS = [['', 'All'], ['DRAFTS', 'Drafts'], ['SUBMITTED', 'Waiting for check'], ['PENDING_APPROVAL', 'Waiting for owner'], ['POSTED', 'Stock added'], ['DOCS', 'Invoice pending'], ['CLOSED', 'Rejected / cancelled']];
+  const inChip = (g, c) => !c || (c === 'DOCS' ? grnDocsPending(g) : GROUPS[c] ? GROUPS[c].includes(g.status) : g.status === c);
+  const cnt = (c) => store.all('grns').filter((g) => inChip(g, c)).length;
   const drawChips = () => { view.querySelector('[data-chips]').innerHTML = CHIPS.map(([c, l]) => `<button class="chip ${f('status').value === c ? 'active' : ''}" data-chip="${c}">${l} <strong>${cnt(c)}</strong></button>`).join(''); };
   if (query.status) f('status').value = query.status === 'DRAFT' || query.status === 'VALIDATION_REQUIRED' ? 'DRAFTS' : query.status;
+  if (query.docs) f('status').value = 'DOCS';
   if (query.supplier) f('supplier').value = query.supplier;
   const apply = () => {
     const q = f('q').value.trim().toLowerCase(); const st = f('status').value; const sp = f('supplier').value; const from = f('from').value; const to = f('to').value;
     table.setRows(store.all('grns').filter((g) => (!q || [g.id, g.invoiceNo, supplierName(g.supplierId), g.poRef, userName(g.receivedBy)].join(' ').toLowerCase().includes(q))
-      && (!st || (GROUPS[st] ? GROUPS[st].includes(g.status) : g.status === st)) && (!sp || g.supplierId === sp)
+      && inChip(g, st) && (!sp || g.supplierId === sp)
       && (!from || ymd(g.receivedAt) >= from) && (!to || ymd(g.receivedAt) <= to)));
     drawChips();
   };
@@ -81,13 +85,15 @@ export function renderList(view, params, query) {
 // =====================================================================
 // WIZARD
 // =====================================================================
+// Order: who sent it → what came (import / copy / type) → proof (now or later) → check → finish
 const STEPS = [
-  { n: 1, t: 'Receiving Information', s: 'Supplier & invoice' },
-  { n: 2, t: 'Upload Documents', s: 'Invoice & photos' },
-  { n: 3, t: 'Medicine Entry', s: 'Items & batches' },
-  { n: 4, t: 'Review & Verify', s: 'Check warnings' },
+  { n: 1, t: 'Supplier & Invoice', s: 'Scan GST QR or type' },
+  { n: 2, t: 'Add Items', s: 'Import, copy or type' },
+  { n: 3, t: 'Documents', s: 'Upload now or later' },
+  { n: 4, t: 'Review', s: 'Check warnings' },
   { n: 5, t: 'Submit & Post', s: 'Finish' }
 ];
+const LATER_REASONS = ['Supplier did not give the invoice with the goods', 'Invoice will come by email / WhatsApp', 'Goods came with a delivery challan only', 'No camera or scanner available now', 'Other'];
 
 export function renderWizard(view, params) {
   const user = currentUser();
@@ -144,7 +150,7 @@ export function renderWizard(view, params) {
     step = Math.max(1, Math.min(5, n));
     drawStepper(); drawFoot();
     stepHost.innerHTML = '';
-    [null, step1, step2, step3, step4, step5][step]();
+    [null, step1, step3, step2, step4, step5][step](); // step 2 = items (step3 fn), step 3 = documents (step2 fn)
     refreshIcons(stepHost);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -192,7 +198,7 @@ export function renderWizard(view, params) {
   function step1() {
     const sups = store.all('suppliers');
     const locs = store.all('locations').filter((l) => l.active || l.id === g.locationId);
-    stepHost.innerHTML = `<div class="grid grid-3-1">
+    stepHost.innerHTML = `<div data-qr></div><div class="grid grid-3-1">
       ${card('Receiving Information', `<div class="form-grid">
         <div class="field col-4"><label>GRN Number</label><input class="input" value="${esc(g.id)}" readonly><span class="field-hint">Auto-generated</span></div>
         <div class="field col-4"><label>Date & Time</label><input class="input" value="${esc(fmtDateTime(g.receivedAt))}" readonly><span class="field-hint">Captured automatically</span></div>
@@ -212,7 +218,71 @@ export function renderWizard(view, params) {
       onChange: (v) => { g.supplierId = v; markDirty(); drawSupInfo(); drawFoot(); checkS1(); }
     });
     stepHost.querySelectorAll('[data-k]').forEach((inp) => inp.addEventListener('input', () => { g[inp.dataset.k] = inp.value; markDirty(); drawFoot(); checkS1(); }));
-    drawSupInfo(); checkS1(true);
+    drawSupInfo(); checkS1(true); drawQR();
+  }
+  function drawQR() {
+    const host = stepHost.querySelector('[data-qr]'); if (!host) return;
+    const q = g.einvoice;
+    host.innerHTML = q
+      ? `<div class="qr-bar read">${icon('qr-code')}<div class="grow"><strong>Read from the GST QR code</strong> · Invoice <span class="mono">${esc(q.docNo)}</span> · ${fmtDate(q.docDate)} · ${fmtINR(q.total)}${q.itemCount ? ` · ${q.itemCount} item(s) on the bill` : ''}
+          <div class="small muted">Supplier GSTIN <span class="mono">${esc(q.sellerGstin)}</span>${q.irn ? ` · IRN <span class="mono">${esc(q.irn.slice(0, 14))}…</span>` : ''} · This is proof of the invoice even if the paper copy is uploaded later.</div></div>
+          <button class="btn btn-ghost btn-sm" data-qr-scan>${icon('scan-line')}Scan again</button><button class="btn btn-ghost btn-sm" data-qr-clear title="Remove the scanned QR">${icon('x')}</button></div>`
+      : `<div class="qr-bar">${icon('qr-code')}<div class="grow"><strong>Does the bill have a GST QR code?</strong> <span class="muted small">Scan it to fill the invoice number, date, amount and supplier in one go.</span></div><button class="btn btn-secondary btn-sm" data-qr-scan>${icon('scan-line')}Scan GST QR</button></div>`;
+    host.querySelectorAll('[data-qr-scan]').forEach((b) => { b.onclick = scanQR; });
+    const clr = host.querySelector('[data-qr-clear]');
+    if (clr) clr.onclick = () => { g.einvoice = null; markDirty(); drawQR(); drawFoot(); };
+    refreshIcons(host);
+  }
+  function useQR(q) {
+    const sup = store.all('suppliers').find((x) => String(x.gstNumber || '').toUpperCase() === q.sellerGstin);
+    g.einvoice = { ...q, scannedAt: new Date().toISOString(), scannedBy: user.id };
+    g.invoiceNo = q.docNo;
+    if (q.docDate && q.docDate <= ymd()) g.invoiceDate = q.docDate;
+    if (q.total) g.invoiceAmount = q.total;
+    if (sup && !g.supplierId) g.supplierId = sup.id;
+    markDirty(); go(1);
+    if (!sup) toast(`No supplier with GSTIN ${q.sellerGstin} in the supplier list. Choose the supplier by hand, or add it in Suppliers.`, 'warning', 'Supplier not found');
+    else if (g.supplierId !== sup.id) toast(`This QR belongs to ${sup.name}, not ${supplierName(g.supplierId)}. Check the supplier.`, 'warning', 'Different supplier');
+    else toast(`Invoice ${q.docNo} of ${fmtINR(q.total)} from ${sup.name}.`, 'success', 'GST QR read');
+  }
+  async function scanQR() {
+    const det = await qrDetector();
+    let stream = null; let timer = null;
+    const stop = () => { clearInterval(timer); timer = null; stream?.getTracks().forEach((t) => t.stop()); stream = null; };
+    openModal({ title: 'Scan the GST QR code', size: 'md', onClose: stop,
+      subtitle: 'The QR code printed at the top of the supplier’s tax invoice. It fills the invoice number, date, amount and supplier.',
+      body: `<div class="field"><label>With a handheld scanner</label><input class="input mono" data-qr-in placeholder="Click here, then scan the QR with the scanner" autocomplete="off" autofocus>
+          <span class="field-hint">A USB / Bluetooth barcode scanner types the code here and presses Enter by itself. You can also paste the QR text.</span></div>
+        ${det ? `<div class="row mt-2"><button class="btn btn-secondary" data-cam>${icon('camera')}Use camera</button><label class="btn btn-secondary">${icon('image')}From a photo of the bill<input type="file" accept="image/*" hidden data-qr-img></label></div>
+          <video data-vid playsinline muted style="display:none;width:100%;max-height:280px;margin-top:10px;border-radius:4px;background:#000"></video>`
+          : `<p class="muted small mt-2">${icon('info')} This browser cannot read QR codes with the camera. Use a handheld scanner, or open Receive Stock on a phone or tablet (Chrome on Android).</p>`}
+        <div data-qr-err class="mt-2"></div>
+        <p class="small muted mt-2" style="border-top:1px solid var(--border);padding-top:10px">Demo: <button class="link small" data-demo>fill with a sample QR${g.supplierId ? ` for ${esc(supplierName(g.supplierId))}` : ''}</button></p>`,
+      footer: [{ label: 'Close', onClick: (c) => c() }],
+      onOpen: (wrap, close) => {
+        const err = (m) => { wrap.querySelector('[data-qr-err]').innerHTML = m ? `<div class="alert alert-danger">${icon('alert-circle')}<span>${esc(m)}</span></div>` : ''; refreshIcons(wrap); };
+        const tryText = (t) => { try { const q = parseEInvoiceQR(t); close(); useQR(q); return true; } catch (e) { err(e.message); return false; } };
+        const inp = wrap.querySelector('[data-qr-in]');
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tryText(inp.value); } });
+        inp.addEventListener('paste', () => setTimeout(() => tryText(inp.value), 0));
+        wrap.querySelector('[data-demo]').onclick = () => {
+          const sup = store.get('suppliers', g.supplierId) || store.all('suppliers').find((x) => x.status === 'ACTIVE');
+          tryText(demoEInvoiceQR({ sellerGstin: sup.gstNumber, docNo: `${sup.code}/${String(new Date().getFullYear()).slice(2)}-${Math.floor(1000 + Math.random() * 9000)}`, docDate: ymd(), total: Math.round(8000 + Math.random() * 30000), itemCount: 4 }));
+        };
+        const vid = wrap.querySelector('[data-vid]');
+        wrap.querySelector('[data-cam]')?.addEventListener('click', async () => {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            vid.srcObject = stream; vid.style.display = 'block'; await vid.play(); err('');
+            timer = setInterval(async () => { try { const r = await det.detect(vid); if (r[0]) { stop(); tryText(r[0].rawValue); } } catch { /* keep trying */ } }, 350);
+          } catch { err('The camera could not be opened. Allow camera access in the browser, or use a scanner / photo instead.'); }
+        });
+        wrap.querySelector('[data-qr-img]')?.addEventListener('change', async (e) => {
+          const f = e.target.files[0]; if (!f) return;
+          try { const r = await det.detect(await createImageBitmap(f)); if (!r[0]) err('No QR code found in that photo. Take a closer, sharper photo of the QR.'); else tryText(r[0].rawValue); }
+          catch { err('That photo could not be read.'); }
+        });
+      } });
   }
   function checkS1(initial) {
     const host = stepHost.querySelector('[data-s1-errs]'); if (!host) return;
@@ -235,12 +305,26 @@ export function renderWizard(view, params) {
   // ---------------- Step 2 ----------------
   function step2() {
     const s = store.settings();
-    stepHost.innerHTML = `<div class="alert alert-info mb-2">${icon('info')}<div><strong>Attach the supplier invoice and photos of the delivery.</strong> Each file is checked automatically for type, size and readability. Quantities, batch numbers and expiry dates must still be checked against the actual packs received.</div></div>
+    stepHost.innerHTML = `<div class="alert alert-info mb-2">${icon('info')}<div><strong>Attach the supplier invoice and a photo of the delivery.</strong> No invoice with you right now? Tick <strong>Upload documents later</strong> below — the stock can still be received and you upload the invoice when it comes.</div></div>
       <div class="grid grid-2">
         ${card('A. Supplier Invoice', `<div data-inv></div>`, { sub: 'Image (JPG, PNG, WEBP) or PDF · one file · max ' + s.maxFileSizeMB + ' MB' })}
         ${card('B. Delivery / Stock Photographs', `<div data-photos></div>`, { sub: `Multiple images · up to ${s.maxDeliveryPhotos} photos · max ${s.maxFileSizeMB} MB each` })}
-      </div>`;
-    drawInvoice(); drawPhotos();
+      </div><div data-later></div>`;
+    drawInvoice(); drawPhotos(); drawLater();
+  }
+  function drawLater() {
+    const host = stepHost.querySelector('[data-later]'); if (!host) return;
+    const on = !!g.docsLater; const hasAll = g.attachments.invoice && g.attachments.photos.length;
+    if (hasAll && !on) { host.innerHTML = ''; return; }
+    host.innerHTML = `<div class="later-box ${on ? 'on' : ''}">
+      <label class="check"><input type="checkbox" data-later-on ${on ? 'checked' : ''}> <span><strong>Upload documents later</strong> — the invoice or photo is not available now. The receipt is marked <strong>Invoice pending</strong> and the store gets a reminder until it is uploaded from the receipt page.</span></label>
+      ${on ? `<div class="form-grid mt-2"><div class="field col-6"><label>Why not now? <span class="req">*</span></label><select class="input" data-later-reason><option value="">Choose a reason…</option>${LATER_REASONS.map((r) => `<option ${g.docsLaterReason === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div>
+        <div class="col-6 small muted" style="align-self:end">${g.einvoice ? `${icon('qr-code')} The GST QR was scanned, so the invoice number, date and amount are already proven.` : `${icon('lightbulb')} Tip: scan the GST QR code on step 1 — it records the invoice details even without a photo.`}</div></div>` : ''}
+    </div>`;
+    host.querySelector('[data-later-on]').onchange = (e) => { g.docsLater = e.target.checked; if (!g.docsLater) g.docsLaterReason = ''; markDirty(); drawLater(); drawStepper(); drawFoot(); };
+    const r = host.querySelector('[data-later-reason]');
+    if (r) r.onchange = () => { g.docsLaterReason = r.value; markDirty(); drawStepper(); drawFoot(); };
+    refreshIcons(host);
   }
   function nextAttId(offset = 0) {
     const all = [...store.all('attachments').map((a) => a.id), ...pending.keys()];
@@ -298,7 +382,7 @@ export function renderWizard(view, params) {
     } else {
       host.appendChild(dropzone({ label: 'Drop the supplier invoice here', hint: 'Image or PDF', onFiles: (files) => handleInvoice(files[0]) }));
     }
-    wireFileActions(host, 'INVOICE'); refreshIcons(host); hydrateThumbs(host);
+    wireFileActions(host, 'INVOICE'); refreshIcons(host); hydrateThumbs(host); drawLater();
   }
   function pickReplace() {
     const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*,application/pdf' });
@@ -324,7 +408,7 @@ export function renderWizard(view, params) {
       ${ids.length ? `<div class="photo-grid mb-2">${ids.map((id) => { const m = metaOf(id); return `<div class="photo" data-preview="${id}">${m?.type === 'application/pdf' ? icon('file-text') : `<img data-src="${id}" alt="${esc(m?.name)}">`}
         <button class="photo-x" data-remove="${id}" title="Remove photo">${icon('x')}</button><div class="photo-status">${m?.progress != null && m.progress < 100 ? `<div class="progress"><span style="width:${m.progress}%"></span></div>` : vBadge(m?.validation)}</div></div>`; }).join('')}</div>` : ''}`;
     host.appendChild(dropzone({ label: ids.length >= max ? 'Photo limit reached' : 'Drop delivery photographs here', hint: 'JPG, PNG or WEBP', multiple: true, disabled: ids.length >= max, onFiles: handlePhotos }));
-    wireFileActions(host, 'PHOTO'); refreshIcons(host); hydrateThumbs(host);
+    wireFileActions(host, 'PHOTO'); refreshIcons(host); hydrateThumbs(host); drawLater();
   }
   async function handlePhotos(files) {
     const max = store.settings().maxDeliveryPhotos;
@@ -353,29 +437,136 @@ export function renderWizard(view, params) {
     host.querySelectorAll('[data-preview]').forEach((b) => { b.onclick = (e) => { if (e.target.closest('[data-remove]')) return; previewAttachment(metaOf(b.dataset.preview)); }; });
   }
 
-  // ---------------- Step 3 ----------------
+  // ---------------- Items (shown as step 2) ----------------
   function step3() {
+    const sup = store.get('suppliers', g.supplierId);
+    const last = g.supplierId ? supplierBills(g.supplierId)[0] : null;
+    const empty = !g.items.length;
+    const copyHint = !sup ? 'Choose the supplier on step 1 first.' : last ? `Same medicines and rates as ${last.id} (${fmtDate(last.invoiceDate)}, ${last.items.length} line${last.items.length > 1 ? 's' : ''}). You only type batch, expiry and quantity.` : `No earlier receipt from ${sup.name} yet.`;
     stepHost.innerHTML = `<div class="grid grid-3-1"><div>
-        <div class="row-between mb-2"><div><h2>Medicine Line Items</h2><p class="muted small">One GRN can hold many medicines; the same medicine can be added again for each batch received.</p></div>
-        <div class="row"><button class="btn btn-ghost btn-sm" data-sample>${icon('file-down')}Sample format</button><label class="btn btn-secondary">${icon('file-up')}Import supplier invoice (CSV)<input type="file" hidden accept=".csv,.txt,text/csv" data-import></label><button class="btn btn-primary" data-add>${icon('plus')}Add Medicine</button></div></div>
+        <div class="mb-2"><h2>${empty ? 'How do you want to add the medicines?' : 'Medicines received'}</h2>
+          <p class="muted small">${empty ? 'Pick the fastest way. You can mix them — for example import the file, then add one more by hand.' : 'Check every line against the packs that came. The same medicine can be added again for each batch.'}</p></div>
+        ${empty ? `<div class="add-choice mb-2">
+            <button class="choice-card" data-pick="import">${icon('file-spreadsheet')}<span class="choice-tag">Fastest</span><strong>Import supplier’s file</strong><span class="muted">Excel (.xlsx) or CSV bill from the distributor. All lines fill in by themselves. Names you link once are remembered${sup ? ` for ${esc(sup.name)}` : ''}.</span></button>
+            <button class="choice-card" data-pick="copy" ${last ? '' : 'disabled'}>${icon('copy')}<strong>Copy last bill</strong><span class="muted">${esc(copyHint)}</span></button>
+            <button class="choice-card" data-pick="manual">${icon('keyboard')}<strong>Type manually</strong><span class="muted">Add each medicine one by one. The last purchase rate and MRP fill in by themselves.</span></button>
+          </div>
+          <p class="small muted mb-2">${icon('info')} No file? Ask the distributor to send the bill as Excel or CSV on WhatsApp or email — billing software like Marg, Busy and Tally can export it. <button class="link small" data-sample>Download sample format</button></p>`
+        : `<div class="items-bar"><span class="items-bar-txt" data-bar-txt>${barText()}</span>
+            <button class="btn btn-secondary btn-sm" data-pick="import">${icon('file-spreadsheet')}Import file</button>
+            <button class="btn btn-secondary btn-sm" data-pick="copy" ${last ? '' : 'disabled'} title="${esc(copyHint)}">${icon('copy')}Copy last bill</button>
+            <button class="btn btn-primary btn-sm" data-add>${icon('plus')}Add medicine</button>
+            <button class="btn btn-ghost btn-sm text-danger" data-clear-lines title="Remove every line and start again">${icon('trash-2')}</button></div>`}
         <div data-lines></div>
-        <button class="btn btn-secondary btn-block" data-add>${icon('plus')}Add another medicine</button>
+        ${empty ? '' : `<button class="btn btn-secondary btn-block" data-add>${icon('plus')}Add another medicine</button>`}
+        <input type="file" hidden accept=".xlsx,.xls,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import>
       </div><div><div class="sticky-side" data-summary></div></div></div>`;
     drawLines(); drawSummary();
     stepHost.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => addLine(); });
-    stepHost.querySelector('[data-sample]').onclick = async () => (await import('../grn-import.js')).downloadSampleInvoice();
-    stepHost.querySelector('[data-import]').onchange = async (e) => {
+    stepHost.querySelector('[data-sample]')?.addEventListener('click', () => downloadSampleInvoice());
+    const fileIn = stepHost.querySelector('[data-import]');
+    stepHost.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => ({ import: () => fileIn.click(), copy: copyDialog, manual: () => addLine() })[b.dataset.pick](); });
+    fileIn.onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      try {
-        const { parseInvoiceCSV } = await import('../grn-import.js');
-        const { lines, unmatched } = parseInvoiceCSV(await f.text());
-        lines.forEach((l) => { const base = blankLine(l.medicineId); g.items.push({ ...base, batchNo: l.batchNo, mfgDate: l.mfgDate, expiryDate: l.expiryDate, invoiceQty: l.invoiceQty, receivedQty: l.receivedQty, freeQty: l.freeQty,
-          ptr: l.ptr || base.ptr, mrp: l.mrp || base.mrp, discountPct: l.discountPct, gstPct: l.gstPct, remarks: 'Imported from ' + f.name + ' row ' + l.row }); });
-        unmatched.forEach((l) => { const base = blankLine(''); g.items.push({ ...base, batchNo: l.batchNo, mfgDate: l.mfgDate, expiryDate: l.expiryDate, invoiceQty: l.invoiceQty, receivedQty: l.receivedQty, freeQty: l.freeQty, ptr: l.ptr, mrp: l.mrp, discountPct: l.discountPct, gstPct: l.gstPct, remarks: 'Not matched: “' + l.name + '” — choose the medicine' }); });
-        markDirty(); drawLines(); drawSummary(); drawFoot();
-        toast(`${lines.length} line(s) imported${unmatched.length ? `, ${unmatched.length} need the medicine chosen by hand` : ''}. Check every quantity against the physical stock before submitting.`, unmatched.length ? 'warning' : 'success', 'Invoice imported');
-      } catch (err) { toast(err.message, 'error', 'Import failed'); }
+      try { importDialog(f.name, await parseInvoiceFile(f, g.supplierId)); } catch (err) { toast(err.message, 'error', 'Could not read the file'); }
     };
+    stepHost.querySelector('[data-clear-lines]')?.addEventListener('click', async () => {
+      if (!(await confirmDialog({ title: 'Remove all lines?', message: `All ${g.items.length} line(s) on this receipt will be removed so you can start again.`, confirmLabel: 'Remove all', tone: 'danger', iconName: 'trash-2' }))) return;
+      g.items = []; g.itemSource = ''; openMore.clear(); markDirty(); refreshItems();
+    });
+  }
+  function barText() { return `<strong>${g.items.length}</strong> line${g.items.length === 1 ? '' : 's'}${g.itemSource ? ` · <span class="muted">${esc(g.itemSource)}</span>` : ''}`; }
+  /** Redraw the item list; switches between the 3-way choice (no lines) and the list (lines) when needed. */
+  function refreshItems() {
+    const choice = !!stepHost.querySelector('.add-choice');
+    if (step === 2 && (choice ? g.items.length : !g.items.length)) { step3(); refreshIcons(stepHost); }
+    else { drawLines(); drawSummary(); const b = stepHost.querySelector('[data-bar-txt]'); if (b) b.innerHTML = barText(); }
+    drawFoot();
+  }
+  const HOW = { remembered: ['Remembered from last time', 'success'], code: ['Matched by code', 'success'], name: ['Matched by name', 'success'], chosen: ['You chose', 'info'] };
+  function importDialog(fileName, { lines, unmatched }) {
+    const sup = store.get('suppliers', g.supplierId);
+    const rows = [...lines, ...unmatched].sort((a, b) => a.row - b.row).map((l) => ({ ...l, use: true, auto: l.medicineId }));
+    const nRem = lines.filter((l) => l.how === 'remembered').length;
+    const sum = () => { const used = rows.filter((r) => r.use); return { used: used.length, missing: used.filter((r) => !r.medicineId).length }; };
+    const howHTML = (r) => { const h = r.medicineId ? HOW[r.medicineId === r.auto ? r.how : 'chosen'] : null; return h ? `<span class="badge badge-${h[1]}"><span class="dot"></span>${h[0]}</span>` : '<span class="badge badge-warning"><span class="dot"></span>Choose the medicine</span>'; };
+    openModal({ title: 'Check the imported bill', size: 'xl',
+      subtitle: `${esc(fileName)} · ${rows.length} item row(s) found${sup ? ` · ${esc(sup.name)}` : ''}`,
+      body: `<div class="row mb-2" style="flex-wrap:wrap;gap:8px">
+          <span class="tag tag-success">${lines.length} matched automatically${nRem ? ` (${nRem} remembered)` : ''}</span>
+          ${unmatched.length ? `<span class="tag tag-warning">${unmatched.length} need you to pick the medicine — only once</span>` : ''}
+          <span class="muted small">Untick a row to leave it out. Quantities are taken as billed — change them on the next screen if fewer packs came.</span></div>
+        <div class="table-scroll" style="max-height:52vh"><table class="table dense imp-table"><thead><tr><th><input type="checkbox" data-all checked title="Select all"></th><th>Row</th><th>Name in supplier’s file</th><th>Our medicine</th><th>Batch</th><th>Expiry</th><th class="ta-right">Qty</th><th class="ta-right">Free</th><th class="ta-right">PTR</th><th class="ta-right">MRP</th></tr></thead>
+        <tbody>${rows.map((r, i) => `<tr data-r="${i}" class="${r.medicineId ? '' : 'row-warning'}"><td><input type="checkbox" data-use checked></td><td class="muted">${r.row}</td><td class="imp-src">${esc(r.name)}${r.code && r.code !== r.name ? `<div class="cell-sub">${esc(r.code)}</div>` : ''}</td>
+          <td><div data-med></div><div class="mt-1" data-how>${howHTML(r)}</div></td><td class="mono">${esc(r.batchNo || '—')}</td><td>${r.expiryDate ? fmtDate(r.expiryDate) : '<span class="text-warning">—</span>'}</td>
+          <td class="ta-right">${fmtNum(r.receivedQty)}</td><td class="ta-right">${fmtNum(r.freeQty)}</td><td class="ta-right">${r.ptr ? fmtINR(r.ptr) : '—'}</td><td class="ta-right">${r.mrp ? fmtINR(r.mrp) : '—'}</td></tr>`).join('')}</tbody></table></div>
+        <label class="check mt-2"><input type="checkbox" data-remember ${sup ? 'checked' : 'disabled'}> <span>${sup ? `<strong>Remember my choices for ${esc(sup.name)}</strong> — next time these names match by themselves.` : 'Choose the supplier on step 1 to remember your choices for next time.'}</span></label>`,
+      footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Add lines', cls: 'btn-primary', icon: 'check', onClick: (close, wrap) => {
+        const used = rows.filter((r) => r.use);
+        const miss = used.find((r) => !r.medicineId);
+        if (!used.length) { toast('Tick at least one row.', 'warning'); return; }
+        if (miss) { toast(`Row ${miss.row} (“${miss.name}”): choose our medicine, or untick the row.`, 'warning'); wrap.querySelector(`[data-r="${rows.indexOf(miss)}"] .combo input`)?.focus(); return; }
+        const remember = wrap.querySelector('[data-remember]').checked && sup;
+        const pairs = {};
+        used.forEach((r) => { if (r.medicineId !== r.auto) pairs[aliasKey(r.name)] = r.medicineId; }); // only what the user picked or corrected
+        const startAt = g.items.length;
+        used.forEach((r) => {
+          const m = store.get('medicines', r.medicineId); const base = blankLine(r.medicineId);
+          g.items.push({ ...base, batchNo: r.batchNo, mfgDate: r.mfgDate, expiryDate: r.expiryDate, invoiceQty: r.invoiceQty, receivedQty: r.receivedQty, freeQty: r.freeQty,
+            ptr: r.ptr || base.ptr, mrp: r.mrp || base.mrp, discountPct: r.discountPct, gstPct: r.gstGiven ? r.gstPct : (m?.gstPct ?? r.gstPct), src: `File row ${r.row}` });
+        });
+        let saved = 0;
+        if (remember && Object.keys(pairs).length) { try { saved = rememberItemNames(sup.id, pairs, user); } catch (e) { toast(e.message, 'error'); } }
+        g.itemSource = g.items.length > used.length ? `${g.itemSource ? g.itemSource + ' + ' : ''}imported ${fileName}` : `Imported from ${fileName}`;
+        close(); markDirty(); refreshItems();
+        toast(`${used.length} line(s) added from ${fileName}.${saved ? ` ${saved} name(s) remembered for next time.` : ''} Check batch, expiry and quantity against the packs.`, 'success', 'Bill imported');
+        setTimeout(() => stepHost.querySelectorAll('.line-card')[startAt]?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+      } }],
+      onOpen: (wrap) => {
+        const btn = wrap.querySelector('[data-fi="1"]');
+        const upd = () => { const t = sum(); btn.lastChild.textContent = `Add ${t.used} line${t.used === 1 ? '' : 's'}`; btn.title = t.missing ? `${t.missing} row(s) still need a medicine` : ''; };
+        wrap.querySelectorAll('[data-r]').forEach((tr) => {
+          const r = rows[+tr.dataset.r];
+          combo(tr.querySelector('[data-med]'), { options: medOptions, value: r.medicineId, placeholder: 'Search our medicine…',
+            onChange: (v) => { r.medicineId = v; tr.classList.toggle('row-warning', !v); tr.querySelector('[data-how]').innerHTML = howHTML(r); upd(); } });
+          tr.querySelector('[data-use]').onchange = (e) => { r.use = e.target.checked; tr.style.opacity = r.use ? '' : '.45'; upd(); };
+        });
+        wrap.querySelector('[data-all]').onchange = (e) => { wrap.querySelectorAll('[data-use]').forEach((c) => { c.checked = e.target.checked; c.onchange({ target: c }); }); };
+        upd(); refreshIcons(wrap);
+      } });
+  }
+  function copyDialog() {
+    const bills = supplierBills(g.supplierId).slice(0, 6);
+    if (!bills.length) { toast(g.supplierId ? 'There is no earlier receipt from this supplier to copy.' : 'Choose the supplier on step 1 first.', 'warning'); return; }
+    const have = new Set(g.items.map((x) => x.medicineId));
+    let picks = [];
+    openModal({ title: 'Copy from a previous bill', size: 'lg', subtitle: `${esc(supplierName(g.supplierId))} · medicines, purchase rate, MRP, discount and GST are copied. Batch, expiry and quantity stay empty — type them from the packs.`,
+      body: `<div class="field"><label>Copy from</label><select class="input" data-bill>${bills.map((b) => `<option value="${b.id}">${b.id} · invoice ${esc(b.invoiceNo)} · ${fmtDate(b.invoiceDate)} · ${b.items.length} line(s) · ${fmtINR(grnTotals(b).grand)}</option>`).join('')}</select></div><div data-blines class="mt-2"></div>`,
+      footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Copy lines', cls: 'btn-primary', icon: 'copy', onClick: (close, wrap) => {
+        const chosen = picks.filter((x) => x.use);
+        if (!chosen.length) { toast('Tick at least one medicine.', 'warning'); return; }
+        const startAt = g.items.length; const from = wrap.querySelector('[data-bill]').value;
+        chosen.forEach((l) => { g.items.push({ ...blankLine(l.medicineId), ptr: l.ptr, mrp: l.mrp, discountPct: l.discountPct, gstPct: l.gstPct, src: `Copied from ${from}` }); });
+        g.itemSource = g.items.length > chosen.length ? `${g.itemSource ? g.itemSource + ' + ' : ''}copied ${from}` : `Copied from ${from}`;
+        close(); markDirty(); refreshItems();
+        toast(`${chosen.length} medicine(s) copied. Now type the batch, expiry and quantity for each.`, 'success', 'Lines copied');
+        setTimeout(() => { const el = stepHost.querySelectorAll('.line-card')[startAt]; el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.querySelector('[data-k=batchNo]')?.focus(); }, 80);
+      } }],
+      onOpen: (wrap) => {
+        const btn = wrap.querySelector('[data-fi="1"]');
+        const upd = () => { const n = picks.filter((x) => x.use).length; btn.lastChild.textContent = `Copy ${n} medicine${n === 1 ? '' : 's'}`; };
+        const draw = () => {
+          picks = linesFromBill(wrap.querySelector('[data-bill]').value).map((l) => ({ ...l, use: !have.has(l.medicineId) }));
+          const host = wrap.querySelector('[data-blines]');
+          host.innerHTML = `<div class="table-scroll" style="max-height:46vh"><table class="table dense"><thead><tr><th><input type="checkbox" data-all ${picks.every((x) => x.use) ? 'checked' : ''}></th><th>Medicine</th><th class="ta-right">PTR</th><th class="ta-right">MRP</th><th class="ta-right">Disc %</th><th class="ta-right">GST %</th></tr></thead>
+            <tbody>${picks.map((l, i) => { const m = store.get('medicines', l.medicineId); return `<tr><td><input type="checkbox" data-c="${i}" ${l.use ? 'checked' : ''}></td><td><div class="cell-main">${esc(m.brandName)}</div><div class="cell-sub">${esc(m.genericName)} · ${esc(m.strength)}${have.has(l.medicineId) ? ' · <span class="text-warning">already on this receipt</span>' : ''}</div></td>
+              <td class="ta-right">${fmtINR(l.ptr)}</td><td class="ta-right">${fmtINR(l.mrp)}</td><td class="ta-right">${l.discountPct || 0}</td><td class="ta-right">${l.gstPct}</td></tr>`; }).join('')}</tbody></table></div>`;
+          host.querySelectorAll('[data-c]').forEach((c) => { c.onchange = () => { picks[+c.dataset.c].use = c.checked; upd(); }; });
+          host.querySelector('[data-all]').onchange = (e) => { picks.forEach((x) => { x.use = e.target.checked; }); host.querySelectorAll('[data-c]').forEach((c) => { c.checked = e.target.checked; }); upd(); };
+          upd();
+        };
+        wrap.querySelector('[data-bill]').onchange = draw; draw();
+      } });
   }
   const blankLine = (medicineId = '') => {
     const m = medicineId && store.get('medicines', medicineId);
@@ -386,7 +577,7 @@ export function renderWizard(view, params) {
   function addLine(medicineId = '', afterIndex) {
     const line = blankLine(medicineId);
     if (afterIndex != null) g.items.splice(afterIndex + 1, 0, line); else g.items.push(line);
-    markDirty(); drawLines(); drawSummary(); drawFoot();
+    markDirty(); refreshItems();
     const idx = afterIndex != null ? afterIndex + 1 : g.items.length - 1;
     setTimeout(() => { const el = stepHost.querySelectorAll('.line-card')[idx]; el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); (medicineId ? el?.querySelector('[data-k=batchNo]') : el?.querySelector('.combo input'))?.focus(); }, 60);
   }
@@ -396,7 +587,7 @@ export function renderWizard(view, params) {
     const f = (k, label, type = 'text', extra = '', col = 'col-2', req) => `<div class="field ${col}"><label>${label}${req ? ' <span class="req">*</span>' : ''}</label><input class="input" type="${type}" data-k="${k}" value="${esc(it[k] ?? '')}" ${extra}></div>`;
     const sameMed = m ? g.items.filter((x) => x.medicineId === m.id).length : 0;
     return `<div class="line-card" data-line="${i}">
-      <div class="line-head"><div class="row"><span class="line-no">${i + 1}</span><strong>${m ? esc(m.brandName) : 'New line item'}</strong>${m ? `<span class="muted small">${esc(m.code)}</span>` : ''}${sameMed > 1 ? `<span class="tag tag-info">${sameMed} batches of this medicine</span>` : ''}</div>
+      <div class="line-head"><div class="row"><span class="line-no">${i + 1}</span><strong>${m ? esc(m.brandName) : 'New line item'}</strong>${m ? `<span class="muted small">${esc(m.code)}</span>` : ''}${sameMed > 1 ? `<span class="tag tag-info">${sameMed} batches of this medicine</span>` : ''}${it.src ? `<span class="tag">${esc(it.src)}</span>` : ''}</div>
         <div class="row"><span class="small muted">Line total</span><span class="line-total" data-lt>${fmtINR(c.total)}</span>
         ${m ? `<button class="btn btn-ghost btn-sm" data-dup title="Add another batch of this medicine">${icon('copy-plus')}Another batch</button>` : ''}
         <button class="btn btn-ghost btn-sm text-danger" data-del title="Remove line">${icon('trash-2')}</button></div></div>
@@ -430,8 +621,7 @@ export function renderWizard(view, params) {
   }
   function drawLines() {
     const host = stepHost.querySelector('[data-lines]'); if (!host) return;
-    host.innerHTML = g.items.length ? g.items.map(lineHTML).join('') : `<div class="card">${emptyState('pill', 'No medicines added yet', 'Add each medicine and batch exactly as received in the delivery.', `<button class="btn btn-primary" data-add-empty>${icon('plus')}Add Medicine</button>`)}</div>`;
-    host.querySelector('[data-add-empty]')?.addEventListener('click', () => addLine());
+    host.innerHTML = g.items.map(lineHTML).join('');
     host.querySelectorAll('[data-line]').forEach((el) => wireLine(el, +el.dataset.line));
     refreshIcons(host);
     drawIssues();
@@ -464,7 +654,7 @@ export function renderWizard(view, params) {
     });
     el.querySelector('[data-del]').onclick = async () => {
       if ((it.medicineId || it.batchNo) && !(await confirmDialog({ title: 'Remove line?', message: `Remove line ${i + 1}${it.medicineId ? ` (${esc(medName(it.medicineId))})` : ''} from this GRN?`, confirmLabel: 'Remove', tone: 'danger', iconName: 'trash-2' }))) return;
-      g.items.splice(i, 1); markDirty(); drawLines(); drawSummary(); drawFoot();
+      g.items.splice(i, 1); openMore.clear(); markDirty(); refreshItems();
     };
     el.querySelector('[data-dup]')?.addEventListener('click', () => addLine(it.medicineId, i));
   }
@@ -548,11 +738,12 @@ export function renderWizard(view, params) {
       ${v.exceptions.length ? `<div class="alert alert-info mb-2">${icon('shield-alert')}<div><strong>Owner approval will be required at posting</strong> (configurable approval policy):<ul>${v.exceptions.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>` : ''}
       <div class="grid grid-3">
         ${card('Supplier', s ? `<div class="cell-main">${esc(s.name)}</div><div class="cell-sub">${esc(s.address)}</div><div class="kv mt-1"><span>GSTIN</span><span class="mono">${esc(s.gstNumber)}</span></div><div class="kv"><span>Contact</span><span>${esc(s.contactPerson)} · ${esc(s.phone)}</span></div>` : '<span class="text-danger">Not selected</span>', { actions: `<button class="btn btn-ghost btn-sm" data-go="1">${icon('pencil')}Edit</button>` })}
-        ${card('Invoice Details', `<div class="kv"><span>GRN</span><strong>${esc(g.id)}</strong></div><div class="kv"><span>Invoice No.</span><span class="mono">${esc(g.invoiceNo || '—')}</span></div><div class="kv"><span>Invoice Date</span><span>${fmtDate(g.invoiceDate)}</span></div><div class="kv"><span>Invoice Amount</span><span>${g.invoiceAmount ? fmtINR(g.invoiceAmount) : '—'}</span></div><div class="kv"><span>PO Reference</span><span>${esc(g.poRef || '—')}</span></div><div class="kv"><span>Location</span><span>${esc(locationName(g.locationId))}</span></div>`, { actions: `<button class="btn btn-ghost btn-sm" data-go="1">${icon('pencil')}Edit</button>` })}
-        ${card('Documents', `<div class="kv"><span>Supplier invoice</span><span>${inv ? vBadge(metaOf(inv)?.validation) : '<span class="badge badge-danger">Missing</span>'}</span></div><div class="kv"><span>Delivery photos</span><span>${photos.length ? `<strong>${photos.length}</strong> uploaded` : '<span class="badge badge-danger">Missing</span>'}</span></div>
-          <div class="photo-grid mt-1" style="grid-template-columns:repeat(4,1fr)">${[inv, ...photos].filter(Boolean).slice(0, 8).map((id) => `<div class="photo" data-preview="${id}">${metaOf(id)?.type === 'application/pdf' ? icon('file-text') : `<img data-src="${id}" alt="">`}</div>`).join('')}</div>`, { actions: `<button class="btn btn-ghost btn-sm" data-go="2">${icon('pencil')}Edit</button>` })}
+        ${card('Invoice Details', `<div class="kv"><span>GRN</span><strong>${esc(g.id)}</strong></div><div class="kv"><span>Invoice No.</span><span class="mono">${esc(g.invoiceNo || '—')}</span></div><div class="kv"><span>Invoice Date</span><span>${fmtDate(g.invoiceDate)}</span></div><div class="kv"><span>Invoice Amount</span><span>${g.invoiceAmount ? fmtINR(g.invoiceAmount) : '—'}</span></div><div class="kv"><span>PO Reference</span><span>${esc(g.poRef || '—')}</span></div><div class="kv"><span>Location</span><span>${esc(locationName(g.locationId))}</span></div><div class="kv"><span>GST QR</span><span>${g.einvoice ? `<span class="badge badge-success"><span class="dot"></span>Scanned</span>` : '—'}</span></div>`, { actions: `<button class="btn btn-ghost btn-sm" data-go="1">${icon('pencil')}Edit</button>` })}
+        ${card('Documents', `<div class="kv"><span>Supplier invoice</span><span>${inv ? vBadge(metaOf(inv)?.validation) : g.docsLater ? '<span class="badge badge-warning">Upload later</span>' : '<span class="badge badge-danger">Missing</span>'}</span></div><div class="kv"><span>Delivery photos</span><span>${photos.length ? `<strong>${photos.length}</strong> uploaded` : g.docsLater ? '<span class="badge badge-warning">Upload later</span>' : '<span class="badge badge-danger">Missing</span>'}</span></div>
+          ${g.docsLater && (!inv || !photos.length) ? `<div class="kv"><span>Reason</span><span class="small">${esc(g.docsLaterReason || '—')}</span></div>` : ''}
+          <div class="photo-grid mt-1" style="grid-template-columns:repeat(4,1fr)">${[inv, ...photos].filter(Boolean).slice(0, 8).map((id) => `<div class="photo" data-preview="${id}">${metaOf(id)?.type === 'application/pdf' ? icon('file-text') : `<img data-src="${id}" alt="">`}</div>`).join('')}</div>`, { actions: `<button class="btn btn-ghost btn-sm" data-go="3">${icon('pencil')}Edit</button>` })}
       </div>
-      ${card('Medicines & Batches', reviewTable(g, v), { cls: 'flush mt-2', actions: `<button class="btn btn-ghost btn-sm" data-go="3">${icon('pencil')}Edit lines</button>` })}
+      ${card('Medicines & Batches', reviewTable(g, v), { cls: 'flush mt-2', actions: `<button class="btn btn-ghost btn-sm" data-go="2">${icon('pencil')}Edit lines</button>` })}
       <div class="grid grid-3-1 mt-2">
         <section class="card"><div class="card-body">
           <label class="check"><input type="checkbox" data-confirm ${confirmed ? 'checked' : ''}> <span><strong>I confirm the physical verification.</strong> I have counted the received quantities and checked batch numbers, expiry dates and MRP against the actual packs delivered — not only against the invoice.</span></label>
@@ -687,6 +878,7 @@ export function renderDetails(view, params) {
   const t = grnTotals(g); const s = store.get('suppliers', g.supplierId);
   const v = !['POSTED', 'CANCELLED', 'REJECTED'].includes(g.status) ? validateGrn(g) : null;
   const editable = ['DRAFT', 'VALIDATION_REQUIRED'].includes(g.status) || (g.status === 'SUBMITTED' && (can('grn.verify') || g.receivedBy === user.id));
+  const canDocs = (can('grn.create') || can('grn.verify')) && !['CANCELLED', 'REJECTED'].includes(g.status) && !editable;
 
   const actions = [];
   if (editable && can('grn.create')) actions.push(`<a class="btn btn-secondary" href="#/grn/${g.id}/edit">${icon('pencil')}${g.status === 'SUBMITTED' ? 'Edit' : 'Continue editing'}</a>`);
@@ -707,10 +899,11 @@ export function renderDetails(view, params) {
   const tlIcon = { DRAFT: ['file-plus', ''], SUBMITTED: ['send', 'info'], VALIDATION_REQUIRED: ['alert-triangle', 'warning'], PENDING_APPROVAL: ['shield-alert', 'purple'], APPROVED: ['shield-check', 'success'], POSTED: ['package-check', 'success'], REJECTED: ['x', 'danger'], CANCELLED: ['circle-slash', 'danger'] };
 
   view.innerHTML = `
-    <div class="page-head"><div><div class="row"><h1>${esc(g.id)}</h1>${badge(g.status)}${g.requiresOwnerApproval ? '<span class="tag tag-purple">Exception case</span>' : ''}</div>
+    <div class="page-head"><div><div class="row"><h1>${esc(g.id)}</h1>${badge(g.status)}${g.requiresOwnerApproval ? '<span class="tag tag-purple">Exception case</span>' : ''}${grnDocsPending(g) ? '<span class="tag tag-warning">Invoice pending</span>' : ''}</div>
       <p class="muted">${esc(s?.name || '—')} · Invoice <span class="mono">${esc(g.invoiceNo)}</span> · ${fmtDateTime(g.receivedAt)}</p></div>
       <div class="page-actions">${actions.join('')}</div></div>
     <section class="card mb-2"><div class="card-body row-between">${flowHTML}<div class="row"><span class="muted small">Grand total</span><strong style="font-size:20px;color:var(--navy)">${fmtINR(t.grand)}</strong></div></div></section>
+    ${grnDocsPending(g) ? `<div class="alert alert-warning mb-2">${icon('file-clock')}<div class="grow"><strong>Documents pending.</strong> ${[!g.attachments.invoice && 'Supplier invoice', !g.attachments.photos.length && 'delivery photo'].filter(Boolean).join(' and ')} not uploaded yet. Reason given: ${esc(g.docsLaterReason || '—')}.${g.einvoice ? ` The GST QR (invoice ${esc(g.einvoice.docNo)}, ${fmtINR(g.einvoice.total)}) was scanned at receipt.` : ''}</div>${canDocs ? `<button class="btn btn-primary btn-sm" data-a="docs">${icon('upload')}Upload now</button>` : ''}</div>` : ''}
     ${g.status === 'PENDING_APPROVAL' ? `<div class="alert alert-info mb-2">${icon('shield-alert')}<div><strong>Awaiting owner approval.</strong> ${(g.exceptionReasons || []).map(esc).join('; ')}${can('grn.approve.exceptional') ? '' : ' — the Hospital Owner has been notified.'}</div></div>` : ''}
     ${g.status === 'REJECTED' ? `<div class="alert alert-danger mb-2">${icon('x-circle')}<div><strong>Rejected:</strong> ${esc(g.rejectedReason)}</div></div>` : ''}
     ${g.status === 'POSTED' ? `<div class="alert alert-success mb-2">${icon('lock')}<div>Posted GRNs are locked. For corrections, use <strong>Supplier return</strong> on a batch line below or raise a <a href="#/adjustments">stock adjustment</a>.</div></div>` : ''}
@@ -719,7 +912,7 @@ export function renderDetails(view, params) {
       <div>
         ${card('GRN Summary', dl([
           ['GRN Number', esc(g.id)], ['Received Date', fmtDateTime(g.receivedAt)], ['Received By', esc(userName(g.receivedBy))], ['Location', esc(locationName(g.locationId))],
-          ['Supplier Invoice', `<span class="mono">${esc(g.invoiceNo)}</span>`], ['Invoice Date', fmtDate(g.invoiceDate)], ['Invoice Amount', g.invoiceAmount ? fmtINR(g.invoiceAmount) : '—'], ['PO Reference', esc(g.poRef || '—')],
+          ['Supplier Invoice', `<span class="mono">${esc(g.invoiceNo)}</span>`], ['Invoice Date', fmtDate(g.invoiceDate)], ['GST QR', g.einvoice ? `Scanned · ${fmtINR(g.einvoice.total)}<div class="cell-sub mono">IRN ${esc((g.einvoice.irn || '').slice(0, 16))}…</div>` : '—'], ['Invoice Amount', g.invoiceAmount ? fmtINR(g.invoiceAmount) : '—'], ['PO Reference', esc(g.poRef || '—')],
           ['Verified By', g.verifiedBy ? `${esc(userName(g.verifiedBy))}<div class="cell-sub">${fmtDateTime(g.verifiedAt)}</div>` : '—'],
           ['Approved By', g.approvedBy ? `${esc(userName(g.approvedBy))}<div class="cell-sub">${fmtDateTime(g.approvedAt)}</div>` : g.requiresOwnerApproval ? 'Pending' : 'Not required'],
           ['Posted By', g.postedBy ? `${esc(userName(g.postedBy))}<div class="cell-sub">${fmtDateTime(g.postedAt)}</div>` : '—'], ['Remarks', esc(g.remarks || '—')]
@@ -727,8 +920,8 @@ export function renderDetails(view, params) {
         ${card(`Items (${t.lines})`, reviewTable(g, v) + `<div class="row-between" style="padding:14px 20px;border-top:1px solid var(--border)"><div class="row small muted"><span>Received <b>${fmtNum(t.qty)}</b></span><span>Free <b>${fmtNum(t.free)}</b></span><span>Subtotal <b>${fmtINR(t.gross)}</b></span><span>Discount <b>${fmtINR(t.discount)}</b></span><span>GST <b>${fmtINR(t.gst)}</b></span></div><strong>Grand total ${fmtINR(t.grand)}</strong></div>`,
           { cls: 'flush', actions: g.status === 'POSTED' && can('batch.manage') ? `<button class="btn btn-secondary btn-sm" data-a="return">${icon('undo-2')}Supplier return</button>` : '' })}
         <div class="grid grid-2">
-          ${card('Supplier Invoice', `<div data-inv>${g.attachments?.invoice ? '' : emptyState('file-x', 'No invoice uploaded')}</div>`)}
-          ${card(`Delivery Photographs (${g.attachments?.photos?.length || 0})`, `<div data-ph>${g.attachments?.photos?.length ? '' : emptyState('image-off', 'No photographs uploaded')}</div>`)}
+          ${card('Supplier Invoice', `<div data-inv>${g.attachments?.invoice ? '' : emptyState('file-x', 'No invoice uploaded')}</div>`, { actions: canDocs && !g.attachments?.invoice ? `<button class="btn btn-secondary btn-sm" data-a="docs">${icon('upload')}Upload</button>` : '' })}
+          ${card(`Delivery Photographs (${g.attachments?.photos?.length || 0})`, `<div data-ph>${g.attachments?.photos?.length ? '' : emptyState('image-off', 'No photographs uploaded')}</div>`, { actions: canDocs && (g.attachments?.photos?.length || 0) < (store.settings().maxDeliveryPhotos || 10) ? `<button class="btn btn-secondary btn-sm" data-a="docs">${icon('upload')}${g.attachments?.photos?.length ? 'Add' : 'Upload'}</button>` : '' })}
         </div>
       </div>
       <div>
@@ -788,8 +981,45 @@ export function renderDetails(view, params) {
         if (!r) return; cancelGrn(g.id, user, r.reason); toast(`${g.id} cancelled.`, 'info'); rerender();
       }
       if (a === 'return') supplierReturnDialog(g, user, rerender);
+      if (a === 'docs') docsDialog(g, user, rerender);
     } catch (e) { toast(e.message, 'error'); }
   }; });
+}
+
+/** Upload the invoice / photos to a receipt afterwards (it was saved with “upload documents later”). Stock is not touched. */
+function docsDialog(g, user, done) {
+  const s = store.settings(); const files = { invoice: null, photos: [] };
+  const needInv = !g.attachments.invoice; const room = (s.maxDeliveryPhotos || 10) - g.attachments.photos.length;
+  const okType = (f, inv) => (inv ? /^(image\/(jpeg|png|webp)|application\/pdf)$/ : /^image\/(jpeg|png|webp|heic)$/).test(f.type);
+  const check = (f, inv) => !okType(f, inv) ? `${f.name}: ${inv ? 'use an image or PDF' : 'use a JPG, PNG or WEBP photo'}.` : f.size > s.maxFileSizeMB * 1048576 ? `${f.name} is larger than ${s.maxFileSizeMB} MB.` : !f.size ? `${f.name} is empty.` : null;
+  openModal({ title: `Upload documents — ${g.id}`, size: 'lg', subtitle: `${esc(supplierName(g.supplierId))} · invoice ${esc(g.invoiceNo)}. Adding documents does not change any stock.`,
+    body: `<div class="grid grid-2">${needInv ? `<div><h3 class="mb-1">Supplier invoice</h3><div data-zi></div><div data-li class="mt-1"></div></div>` : `<div><h3 class="mb-1">Supplier invoice</h3><p class="muted small">${icon('check')} Already uploaded.</p></div>`}
+      <div><h3 class="mb-1">Delivery photos</h3>${room > 0 ? `<div data-zp></div><div data-lp class="mt-1"></div>` : '<p class="muted small">Photo limit reached.</p>'}</div></div>`,
+    footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Save documents', cls: 'btn-primary', icon: 'upload', onClick: async (close, wrap, btn) => {
+      if (!files.invoice && !files.photos.length) { toast('Choose the invoice or at least one photo.', 'warning'); return; }
+      btn.disabled = true;
+      const base = store.all('attachments').reduce((m, a) => Math.max(m, +(a.id.split('-')[1]) || 0), 0); let k = 0;
+      const made = [];
+      try {
+        const put = async (f, cat) => { const id = 'ATT-' + String(base + ++k).padStart(4, '0'); await saveBlob(id, f);
+          store.insert('attachments', { id, grnId: g.id, category: cat, name: f.name, type: f.type, size: f.size, src: null, storage: 'idb', validation: cat === 'INVOICE' ? (f.type === 'application/pdf' || /inv|bill|tax/i.test(f.name) ? 'INVOICE_DETECTED' : 'INVOICE_REVIEW') : 'PHOTO_UPLOADED', uploadedBy: user.id, uploadedAt: new Date().toISOString() });
+          made.push(id); return id; };
+        const inv = files.invoice ? await put(files.invoice, 'INVOICE') : null;
+        const ph = []; for (const f of files.photos) ph.push(await put(f, 'DELIVERY_PHOTO'));
+        const r = attachGrnDocs(g.id, { invoice: inv, photos: ph }, user);
+        close(); toast(grnDocsPending(r) ? 'Saved. Something is still missing — the reminder stays on.' : 'Documents complete. The invoice-pending reminder is cleared.', 'success', 'Documents uploaded'); done();
+      } catch (e) {
+        made.forEach((id) => { const i = store.all('attachments').findIndex((a) => a.id === id); if (i >= 0) store.all('attachments').splice(i, 1); deleteBlob(id).catch(() => {}); });
+        btn.disabled = false; toast(e.message, 'error');
+      }
+    } }],
+    onOpen: (wrap) => {
+      const list = (sel, arr) => { const h = wrap.querySelector(sel); if (h) { h.innerHTML = arr.map((f) => `<div class="small">${icon('paperclip')} ${esc(f.name)} · ${fileSize(f.size)}</div>`).join(''); refreshIcons(h); } };
+      wrap.querySelector('[data-zi]')?.appendChild(dropzone({ label: 'Drop the invoice here', hint: 'Image or PDF', onFiles: (fs) => { const e = check(fs[0], true); if (e) return toast(e, 'error'); files.invoice = fs[0]; list('[data-li]', [fs[0]]); } }));
+      wrap.querySelector('[data-zp]')?.appendChild(dropzone({ label: 'Drop delivery photos here', hint: 'JPG, PNG or WEBP', accept: 'image/*', multiple: true, onFiles: (fs) => {
+        for (const f of fs) { const e = check(f, false); if (e) { toast(e, 'error'); continue; } if (files.photos.length >= room) { toast(`Only ${room} more photo(s) fit.`, 'warning'); break; } files.photos.push(f); }
+        list('[data-lp]', files.photos); } }));
+    } });
 }
 
 function supplierReturnDialog(g, user, done) {

@@ -15,7 +15,7 @@ import { codingOverdue } from './mrd.js';
 export const ALERT_PERM = {
   // stock & pharmacy (Store, Pharmacy, Super Admin)
   'Low Stock': 'inventory.view', 'Out of Stock': 'inventory.view', 'Near Expiry': 'inventory.view', 'Expired Stock': 'inventory.view', 'Pharmacy Refill': 'inventory.view',
-  'GRN Pending Verification': 'grn.verify', 'GRN Discrepancy': 'grn.approve.exceptional', 'Missing Documentation': 'grn.create',
+  'GRN Pending Verification': 'grn.verify', 'GRN Discrepancy': 'grn.approve.exceptional', 'Missing Documentation': 'grn.create', 'Invoice Pending': 'grn.create',
   'Stock Adjustment Approval': 'adjustment.approve', 'Stock Shortage': 'stockcount.review',
   'Refund Approval': 'pharmacy.return.approve', 'Bill Cancellation': 'pharmacy.cancel', 'Daily Closing': 'pharmacy.closing.all', 'Cash Variance': 'pharmacy.closing.verify',
   // laboratory
@@ -30,7 +30,7 @@ export const ALERT_PERM = {
 /** Icon per category (alert chips and lists). */
 export const ALERT_ICON = {
   'Low Stock': 'trending-down', 'Out of Stock': 'ban', 'Near Expiry': 'calendar-clock', 'Expired Stock': 'calendar-x', 'GRN Pending Verification': 'clipboard-check', 'GRN Discrepancy': 'shield-alert',
-  'Stock Adjustment Approval': 'scale', 'Missing Documentation': 'file-warning', 'Stock Shortage': 'clipboard-x', 'Pharmacy Refill': 'arrow-right-left', 'Refund Approval': 'undo-2',
+  'Stock Adjustment Approval': 'scale', 'Missing Documentation': 'file-warning', 'Invoice Pending': 'file-clock', 'Stock Shortage': 'clipboard-x', 'Pharmacy Refill': 'arrow-right-left', 'Refund Approval': 'undo-2',
   'Bill Cancellation': 'circle-slash', 'Daily Closing': 'lock', 'Cash Variance': 'scale',
   'Critical Result': 'siren', 'Critical Not Informed': 'telephone', 'Notifiable Not Reported': 'megaphone', 'Sample Waiting': 'test-tube', 'Lab Stock Low': 'boxes', 'Lab Stock Expiring': 'calendar-clock', 'Open Pack Past Use-by': 'package-open', 'Lab Stock Arrived': 'truck', 'Lab Request Waiting': 'inbox', 'Lab Supplies to Order': 'shopping-cart', 'Report Not Sent': 'send', 'Report Not Collected': 'file-clock',
   'Lab Payment Pending': 'lock', 'Advised, Not Billed': 'clipboard-list', 'Credit Approval': 'hand-coins', 'MRD Coding Overdue': 'file-code-2'

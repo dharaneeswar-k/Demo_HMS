@@ -38,7 +38,7 @@ export function newGrnDraft(user) {
   return {
     id: store.nextId('grns', `GRN-${new Date().getFullYear()}-`), supplierId: '', invoiceNo: '', invoiceDate: '', invoiceAmount: '', poRef: '',
     locationId: s.defaultLocationId, receivedAt: now(), receivedBy: user.id, remarks: '', status: 'DRAFT', items: [],
-    attachments: { invoice: null, photos: [] }, verifiedBy: null, verifiedAt: null, approvedBy: null, approvedAt: null, postedBy: null, postedAt: null,
+    attachments: { invoice: null, photos: [] }, docsLater: false, docsLaterReason: '', einvoice: null, itemSource: '', verifiedBy: null, verifiedAt: null, approvedBy: null, approvedAt: null, postedBy: null, postedAt: null,
     rejectedReason: null, requiresOwnerApproval: false, exceptionReasons: [], history: [], createdBy: user.id, createdAt: now(), updatedAt: now(), isNew: true
   };
 }
@@ -76,7 +76,7 @@ export function submitGrn(g, user) {
       return { ok: false, grn: saved, validation: v };
     }
     saved.status = 'SUBMITTED';
-    history(saved, 'SUBMITTED', user, 'Submitted for verification');
+    history(saved, 'SUBMITTED', user, 'Submitted for verification' + (saved.docsLater && (!saved.attachments.invoice || !saved.attachments.photos.length) ? ` — documents to be uploaded later (${saved.docsLaterReason})` : ''));
     audit(user, 'GRN_SUBMITTED', 'GRN', saved.id, `${grnTotals(saved).lines} lines`);
     if (!can('grn.verify', user)) notify({ type: 'GRN_PENDING_VERIFICATION', category: 'GRN Pending Verification', severity: 'warning', title: `GRN awaiting verification — ${saved.id}`,
       message: `Submitted by ${user.name}. Supplier: ${supplierName(saved.supplierId)}.`, refType: 'GRN', refId: saved.id, targetRoles: ['STORE_INCHARGE', 'SUPER_ADMIN'], assignedTo: 'USR-0002' });
@@ -184,6 +184,51 @@ export function sendBackGrn(id, user, reason) {
     notify({ type: 'GRN_CORRECTION', category: 'GRN Discrepancy', severity: 'warning', title: `Correction requested — ${g.id}`, message: reason, refType: 'GRN', refId: g.id, targetRoles: [], assignedTo: g.receivedBy });
     return g;
   });
+}
+
+/**
+ * Add the supplier invoice / delivery photos to a receipt afterwards (it was saved with “upload documents later”).
+ * Works on any receipt that is not cancelled or rejected, including one already posted. Stock is never touched.
+ * `invoice` = attachment id, `photos` = attachment ids to add. The attachment records must already exist.
+ */
+export function attachGrnDocs(id, { invoice, photos = [] }, user) {
+  if (!can('grn.create', user) && !can('grn.verify', user)) throw new Error('You are not allowed to add documents to stock receipts.');
+  return store.transaction(() => {
+    const g = store.get('grns', id);
+    if (!g) throw new Error('Stock receipt not found.');
+    if (['CANCELLED', 'REJECTED'].includes(g.status)) throw new Error(`${g.id} is ${g.status.toLowerCase()}; documents cannot be added.`);
+    if (!invoice && !photos.length) throw new Error('Choose the invoice or at least one photo to upload.');
+    const max = store.settings().maxDeliveryPhotos || 10;
+    if (g.attachments.photos.length + photos.length > max) throw new Error(`A receipt can hold at most ${max} photos.`);
+    for (const a of [invoice, ...photos].filter(Boolean)) { const rec = store.get('attachments', a); if (!rec) throw new Error('Upload not found — try again.'); rec.grnId = g.id; }
+    if (invoice) g.attachments.invoice = invoice;
+    g.attachments.photos.push(...photos);
+    const done = g.attachments.invoice && g.attachments.photos.length;
+    if (done && g.docsLater) g.docsCompletedAt = now();
+    g.updatedAt = now();
+    audit(user, 'GRN_DOCUMENTS_ADDED', 'GRN', g.id, [invoice && 'supplier invoice', photos.length && `${photos.length} photo(s)`].filter(Boolean).join(' + ') + (done ? ' — documents complete' : ''));
+    return g;
+  });
+}
+
+/** Remember which of our medicines a supplier's item name means, so the next import from that supplier matches it by itself. */
+export function rememberItemNames(supplierId, pairs, user) {
+  if (!can('grn.create', user)) throw new Error('You are not allowed to change item matching.');
+  const sup = store.get('suppliers', supplierId);
+  if (!sup) throw new Error('Choose the supplier first.');
+  const clean = Object.entries(pairs).filter(([k, mid]) => k && store.get('medicines', mid));
+  if (!clean.length) return 0;
+  return store.transaction(() => {
+    sup.itemAliases = { ...(sup.itemAliases || {}) };
+    clean.forEach(([k, mid]) => { sup.itemAliases[k] = mid; });
+    audit(user, 'SUPPLIER_ITEM_NAMES', 'SUPPLIER', sup.id, clean.map(([k, mid]) => `“${k}” → ${medName(mid)}`).join('; '));
+    return clean.length;
+  });
+}
+/** Forget one remembered name. */
+export function forgetItemName(supplierId, key, user) {
+  if (!can('grn.create', user)) throw new Error('You are not allowed to change item matching.');
+  return store.transaction(() => { const sup = store.get('suppliers', supplierId); if (sup?.itemAliases) delete sup.itemAliases[key]; audit(user, 'SUPPLIER_ITEM_NAME_REMOVED', 'SUPPLIER', supplierId, key); });
 }
 
 // ---------------- adjustments ----------------

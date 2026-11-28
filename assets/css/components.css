@@ -334,3 +334,29 @@ details.faq p { margin-top: 8px; color: var(--h-ink-2); }
 .print-only { display: none; }
 .logo-preview { width: 220px; height: 72px; border: 1px dashed var(--border-2); border-radius: var(--radius); display: grid; place-items: center; background: var(--navy); padding: 10px; }
 .swatch { width: 38px; height: 38px; border-radius: 4px; border: 1px solid var(--border); padding: 0; cursor: pointer; }
+
+/* Receive Stock — how to add items (3 plain choices), GST QR bar, import check table */
+.add-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.choice-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 16px; border: 1px solid var(--border-2); border-radius: var(--radius); background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
+.choice-card:hover:not(:disabled) { border-color: var(--teal); background: var(--h-hover); }
+.choice-card:disabled { opacity: .6; cursor: not-allowed; }
+.choice-card > svg { width: 22px; height: 22px; color: var(--teal); }
+.choice-card strong { font-size: 14px; color: var(--h-title); }
+.choice-card .muted { font-size: 12.5px; line-height: 1.45; }
+.choice-card .choice-tag { font-size: 11px; font-weight: 600; color: var(--teal); text-transform: uppercase; letter-spacing: .03em; }
+.items-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--h-soft); margin-bottom: 12px; }
+.items-bar .items-bar-txt { flex: 1; min-width: 200px; font-size: 13px; }
+.qr-bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--border-2); border-radius: var(--radius); background: var(--surface); margin-bottom: 12px; }
+.qr-bar > svg { width: 22px; height: 22px; color: var(--navy); flex: none; }
+.qr-bar.read { border-color: var(--success); background: var(--success-50); }
+.qr-bar.read > svg { color: var(--success); }
+.imp-table td { vertical-align: middle; }
+.imp-table .combo { min-width: 220px; }
+.imp-src { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.later-box { border: 1px solid var(--border-2); border-radius: var(--radius); padding: 14px 16px; background: var(--surface); margin-top: 12px; }
+.later-box.on { border-color: var(--warning); background: var(--warning-50); }
+@media (max-width: 760px) { .add-choice { grid-template-columns: 1fr; } }
+/* dialogs never grow wider than the screen (a wide table inside scrolls instead) */
+.modal-backdrop { grid-template-columns: minmax(0, 1fr); }
+.modal { justify-self: center; min-width: 0; }
+.modal-body { min-width: 0; }

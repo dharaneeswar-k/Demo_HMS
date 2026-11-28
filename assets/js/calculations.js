@@ -210,6 +210,9 @@ export function ledger() {
 }
 
 // ------------- live alerts (derived from data, not stored) -------------
+/** A receipt entered with “upload documents later” whose invoice or delivery photo is still missing. */
+export const grnDocsPending = (g) => !!g?.docsLater && !['CANCELLED', 'REJECTED'].includes(g.status) && (!g.attachments?.invoice || !g.attachments?.photos?.length);
+
 export function derivedAlerts() {
   return cached('alerts', () => {
     const out = [];
@@ -231,7 +234,12 @@ export function derivedAlerts() {
     for (const g of store.all('grns')) {
       if (g.status === 'SUBMITTED') out.push({ key: 'GPV-' + g.id, category: 'GRN Pending Verification', severity: 'warning', message: `${g.id} from ${supplierName(g.supplierId)} awaits verification.`, refType: 'GRN', refId: g.id, assignee: 'USR-0002', date: g.updatedAt });
       if (g.status === 'PENDING_APPROVAL') out.push({ key: 'GPA-' + g.id, category: 'GRN Discrepancy', severity: 'critical', message: `${g.id} needs owner approval: ${(g.exceptionReasons || []).join('; ')}`, refType: 'GRN', refId: g.id, assignee: 'USR-0003', date: g.updatedAt });
-      if (['DRAFT', 'VALIDATION_REQUIRED', 'SUBMITTED'].includes(g.status) && (!g.attachments?.invoice || !g.attachments?.photos?.length)) out.push({ key: 'DOC-' + g.id, category: 'Missing Documentation', severity: 'info', message: `${g.id}: ${!g.attachments?.invoice ? 'supplier invoice' : 'delivery photographs'} not uploaded.`, refType: 'GRN', refId: g.id, assignee: g.receivedBy, date: g.updatedAt });
+      if (grnDocsPending(g)) {
+        const days = Math.floor((Date.now() - new Date(g.postedAt || g.receivedAt).getTime()) / 86400000);
+        const miss = [!g.attachments?.invoice && 'supplier invoice', !g.attachments?.photos?.length && 'delivery photo'].filter(Boolean).join(' and ');
+        out.push({ key: 'INVP-' + g.id, category: 'Invoice Pending', severity: days >= 3 ? 'critical' : 'warning', message: `${g.id} from ${supplierName(g.supplierId)}: ${miss} not uploaded yet${days > 0 ? ` (${days} day${days > 1 ? 's' : ''} since receipt)` : ''}. Reason: ${g.docsLaterReason || '—'}.`, refType: 'GRN', refId: g.id, assignee: g.receivedBy, date: g.receivedAt });
+      }
+      else if (['DRAFT', 'VALIDATION_REQUIRED', 'SUBMITTED'].includes(g.status) && (!g.attachments?.invoice || !g.attachments?.photos?.length)) out.push({ key: 'DOC-' + g.id, category: 'Missing Documentation', severity: 'info', message: `${g.id}: ${!g.attachments?.invoice ? 'supplier invoice' : 'delivery photographs'} not uploaded.`, refType: 'GRN', refId: g.id, assignee: g.receivedBy, date: g.updatedAt });
     }
     for (const a of store.all('adjustments')) {
       if (a.status.startsWith('PENDING')) out.push({ key: 'ADJ-' + a.id, category: 'Stock Adjustment Approval', severity: a.requiresOwner ? 'critical' : 'warning', message: `${a.id}: ${medName(a.medicineId)} ${a.difference > 0 ? '+' : ''}${a.difference} (${a.reason}) awaiting ${a.requiresOwner ? 'owner' : 'manager'} approval.`, refType: 'ADJUSTMENT', refId: a.id, assignee: a.requiresOwner ? 'USR-0003' : 'USR-0002', date: a.requestedAt });

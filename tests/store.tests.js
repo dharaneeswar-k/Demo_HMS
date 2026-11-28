@@ -17,6 +17,8 @@ import { alertsFor } from '../assets/js/alert-rules.js';
 import { approvalItems } from '../assets/js/approvals.js';
 import { refillSuggestions } from '../assets/js/modules/transfers.js';
 import { ymd } from '../assets/js/utils.js';
+import * as GI from '../assets/js/grn-import.js';
+import { parseEInvoiceQR, demoEInvoiceQR } from '../assets/js/einvoice-qr.js';
 
 // ---------------- tiny harness ----------------
 const TESTS = [];
@@ -90,9 +92,10 @@ T('ST-011', 'GRN', 'Missing supplier / invoice number / invoice date blocks subm
   eq(r.ok, false); eq(r.grn.status, 'VALIDATION_REQUIRED');
   ['Supplier is required', 'invoice number is required', 'Invoice date is required'].forEach((t) => ok(r.validation.errors.some((e) => e.msg.includes(t)), 'missing error: ' + t));
 });
-T('ST-012', 'GRN', 'Supplier invoice and at least one delivery photo are mandatory', () => {
+T('ST-012', 'GRN', 'Supplier invoice and a delivery photo are needed — unless “upload documents later” is ticked', () => {
   const r = SV.submitGrn(draft(st(), [{ med: 'Dolo 650' }], { attachments: { invoice: null, photos: [] } }), st());
-  eq(r.ok, false); ok(r.validation.errors.some((e) => /invoice document/.test(e.msg))); ok(r.validation.errors.some((e) => /photograph/.test(e.msg)));
+  eq(r.ok, false); ok(r.validation.errors.some((e) => /Supplier invoice is missing/.test(e.msg))); ok(r.validation.errors.some((e) => /Delivery photo is missing/.test(e.msg)));
+  ok(r.validation.errors.filter((e) => /missing/.test(e.msg)).every((e) => e.step === 3), 'document errors belong to step 3');
 });
 T('ST-013', 'GRN', 'The same supplier invoice cannot be entered twice', () => {
   const g = receive([{ med: 'Dolo 650' }]);
@@ -340,6 +343,135 @@ T('ST-084', 'Store Stock', 'Pharmacy staff cannot open the Store Stock screen', 
   A.logout(); A.login('pharmacy', 'demo123', false);
   try { const t = await screen('#/store/stock', 800); ok(!/Everything in the Central Store/.test(t), 'pharmacy should not see the screen'); }
   finally { A.logout(); A.login('owner', 'demo123', false); }
+});
+
+// ================= W — Receive Stock: documents later, GST QR, import, copy last bill =================
+const docsLaterDraft = (lines, patch = {}) => draft(st(), lines, { attachments: { invoice: null, photos: [] }, docsLater: true, docsLaterReason: 'Invoice will come by email / WhatsApp', ...patch });
+const fakeAtt = (id, cat) => store.insert('attachments', { id, grnId: 'PENDING', category: cat, name: id + '.png', type: 'image/png', size: 1000, storage: 'idb', validation: cat === 'INVOICE' ? 'INVOICE_DETECTED' : 'PHOTO_UPLOADED', uploadedBy: st().id, uploadedAt: new Date().toISOString() });
+
+T('ST-090', 'Receive', 'No invoice now: tick “upload later” with a reason and the stock can still be received', () => {
+  const noReason = SV.submitGrn(docsLaterDraft([{ med: 'Dolo 650' }], { docsLaterReason: '' }), st());
+  eq(noReason.ok, false); ok(noReason.validation.errors.some((e) => /why the documents/.test(e.msg)));
+  const r = SV.submitGrn(docsLaterDraft([{ med: 'Dolo 650', qty: 20 }]), st());
+  ok(r.ok, r.validation.errors[0]?.msg); ok(r.validation.warnings.some((w) => /To upload later: supplier invoice and delivery photo/.test(w.msg)));
+  const p = SV.verifyAndPost(r.grn.id, st()); ok(p.posted);
+  const g = store.get('grns', r.grn.id); eq(g.status, 'POSTED'); ok(K.grnDocsPending(g)); eq(bal(g.items[0].batchId, STORE()), 20);
+});
+T('ST-091', 'Receive', 'A receipt with documents pending reminds the store (and the owner sees it)', () => {
+  const r = SV.submitGrn(docsLaterDraft([{ med: 'Pan 40' }]), st()); SV.verifyAndPost(r.grn.id, st());
+  const a = alertsFor(st()).find((x) => x.category === 'Invoice Pending' && x.refId === r.grn.id);
+  ok(a, 'store reminder'); ok(/supplier invoice and delivery photo not uploaded/.test(a.message)); ok(/email/.test(a.message));
+  ok(alertsFor(owner()).some((x) => x.category === 'Invoice Pending' && x.refId === r.grn.id), 'owner sees it');
+  ok(!alertsFor(ph()).some((x) => x.category === 'Invoice Pending'), 'pharmacy does not');
+  ok(!alertsFor(st()).some((x) => x.category === 'Missing Documentation' && x.refId === r.grn.id), 'no double alert');
+});
+T('ST-092', 'Receive', 'Uploading the invoice later clears the reminder and never changes stock', () => {
+  const r = SV.submitGrn(docsLaterDraft([{ med: 'Telma 40', qty: 12 }]), st()); SV.verifyAndPost(r.grn.id, st());
+  const g0 = store.get('grns', r.grn.id); const before = bal(g0.items[0].batchId, STORE());
+  fakeAtt('ATT-T92I', 'INVOICE');
+  let g = SV.attachGrnDocs(g0.id, { invoice: 'ATT-T92I' }, st());
+  ok(K.grnDocsPending(g), 'photo still missing'); ok(/delivery photo not uploaded/.test(alertsFor(st()).find((x) => x.refId === g.id && x.category === 'Invoice Pending').message));
+  fakeAtt('ATT-T92P', 'DELIVERY_PHOTO');
+  g = SV.attachGrnDocs(g0.id, { photos: ['ATT-T92P'] }, st());
+  ok(!K.grnDocsPending(g)); ok(g.docsCompletedAt); eq(store.get('attachments', 'ATT-T92I').grnId, g.id);
+  ok(!alertsFor(st()).some((x) => x.category === 'Invoice Pending' && x.refId === g.id)); eq(bal(g.items[0].batchId, STORE()), before); eq(g.status, 'POSTED');
+  ok(store.all('audit').some((x) => x.action === 'GRN_DOCUMENTS_ADDED' && x.entityId === g.id));
+});
+T('ST-093', 'Receive', 'Adding documents later: only store / owner, never on a cancelled receipt', () => {
+  const r = SV.submitGrn(docsLaterDraft([{ med: 'Dolo 650' }]), st()); fakeAtt('ATT-T93I', 'INVOICE');
+  throws(() => SV.attachGrnDocs(r.grn.id, { invoice: 'ATT-T93I' }, nurse()), /not allowed/);
+  throws(() => SV.attachGrnDocs(r.grn.id, {}, st()), /Choose the invoice/);
+  SV.cancelGrn(r.grn.id, st(), 'Wrong supplier');
+  throws(() => SV.attachGrnDocs(r.grn.id, { invoice: 'ATT-T93I' }, st()), /cancelled/);
+  ok(!K.grnDocsPending(store.get('grns', r.grn.id)), 'a cancelled receipt has nothing pending');
+});
+T('ST-094', 'Receive', 'GST e-invoice QR: reads invoice no, date, GSTIN, amount; refuses other QR codes', () => {
+  const q = parseEInvoiceQR(demoEInvoiceQR({ sellerGstin: '33AAACS1234K1Z9', docNo: 'SMP/26-27/1500', docDate: '2026-11-20', total: 12543.5, itemCount: 6 }));
+  eq([q.sellerGstin, q.docNo, q.docDate, q.total, q.itemCount], ['33AAACS1234K1Z9', 'SMP/26-27/1500', '2026-11-20', 12543.5, 6]); ok(q.irn.length === 64);
+  eq(parseEInvoiceQR(JSON.stringify({ SellerGstin: '33abc', DocNo: 'X1', DocTyp: 'INV', DocDt: '01/11/2026', TotInvVal: 10 })).docDate, '2026-11-01');
+  throws(() => parseEInvoiceQR('upi://pay?pa=shop@okaxis'), /not a GST e-invoice/);
+  throws(() => parseEInvoiceQR(JSON.stringify({ SellerGstin: '33abc', DocNo: 'C1', DocTyp: 'CRN', DocDt: '01/11/2026' })), /credit note/);
+});
+T('ST-095', 'Receive', 'A scanned QR that does not match the supplier, invoice number or item count is flagged', () => {
+  const sup = store.get('suppliers', 'SUP-0001');
+  const good = draft(st(), [{ med: 'Dolo 650' }]); good.einvoice = { sellerGstin: String(sup.gstNumber).toUpperCase(), docNo: good.invoiceNo, itemCount: 1 };
+  const vg = SV.submitGrn(good, st()).validation; ok(!vg.warnings.some((w) => /GST QR/.test(w.msg)), JSON.stringify(vg.warnings.map((w) => w.msg)));
+  const bad = draft(st(), [{ med: 'Dolo 650' }]); bad.einvoice = { sellerGstin: '29ZZZZZ9999Z1Z9', docNo: 'OTHER/1', itemCount: 5 };
+  const w = SV.submitGrn(bad, st()).validation.warnings.map((x) => x.msg).join(' | ');
+  ok(/belongs to GSTIN 29ZZZZZ9999Z1Z9/.test(w)); ok(/does not match the scanned GST QR/.test(w)); ok(/says the invoice has 5 item/.test(w));
+});
+T('ST-096', 'Receive', 'CSV import: finds the header under the firm name, skips the total row, reads mm/yy expiry, reports unknown names', () => {
+  const csv = ['SRI MURUGAN PHARMA,,,,', 'Bill No: SMP/1500,,,,', '', 'Item Name,Batch No.,Exp.,Qty,Free,Rate,MRP,GST %', 'Dolo 650,dl24a,07/28,30,2,18.5,30.9,12', 'ZZ UNKNOWN SYRUP,Z1,12/27,5,0,40,60,12', 'TOTAL,,,35,2,,,'].join('\n');
+  const r = GI.parseInvoiceCSV(csv, 'SUP-0001');
+  eq(r.headerRow, 4); eq(r.lines.length, 1); eq(r.unmatched.length, 1);
+  const l = r.lines[0]; eq([l.medicineId, l.batchNo, l.expiryDate, l.receivedQty, l.freeQty, l.ptr, l.how], [M('Dolo 650').id, 'DL24A', '2028-07-31', 30, 2, 18.5, 'name']);
+  eq(r.unmatched[0].name, 'ZZ UNKNOWN SYRUP');
+  throws(() => GI.parseInvoiceCSV('a,b\n1,2'), /Could not find the item and quantity columns/);
+});
+async function makeXlsx(rows, deflate) {
+  const enc = new TextEncoder(); const xe = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const strs = []; const si = (t) => { let i = strs.indexOf(t); if (i < 0) { strs.push(t); i = strs.length - 1; } return i; };
+  const L = (n) => String.fromCharCode(65 + n);
+  const sheet = `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.map((r, ri) => `<row r="${ri + 1}">${r.map((c, ci) => c === '' ? '' : typeof c === 'number' ? `<c r="${L(ci)}${ri + 1}"><v>${c}</v></c>` : `<c r="${L(ci)}${ri + 1}" t="s"><v>${si(c)}</v></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
+  const files = {
+    'xl/workbook.xml': '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Bill" sheetId="1" r:id="rId3"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId3" Type="worksheet" Target="worksheets/sheet7.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml': '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>wrong sheet</t></is></c></row></sheetData></worksheet>',
+    'xl/worksheets/sheet7.xml': sheet
+  };
+  files['xl/sharedStrings.xml'] = `<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${strs.map((t) => `<si><t>${xe(t)}</t></si>`).join('')}</sst>`;
+  const parts = []; const central = []; let off = 0; const names = Object.keys(files);
+  for (const name of names) {
+    const nb = enc.encode(name); const raw = enc.encode(files[name]);
+    const data = deflate ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()) : raw;
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(8, deflate ? 8 : 0, true); lh.setUint32(18, data.length, true); lh.setUint32(22, raw.length, true); lh.setUint16(26, nb.length, true);
+    parts.push(new Uint8Array(lh.buffer), nb, data);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(10, deflate ? 8 : 0, true); ch.setUint32(20, data.length, true); ch.setUint32(24, raw.length, true); ch.setUint16(28, nb.length, true); ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), nb); off += 30 + nb.length + data.length;
+  }
+  const cs = central.reduce((a, b) => a + b.length, 0);
+  const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, names.length, true); end.setUint16(10, names.length, true); end.setUint32(12, cs, true); end.setUint32(16, off, true);
+  return new File([...parts, ...central, new Uint8Array(end.buffer)], 'bill.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+T('ST-097', 'Receive', 'Excel (.xlsx) import: reads the first sheet (compressed or not), Excel date numbers and text cells', async () => {
+  const rows = [['SRI MURUGAN PHARMA'], [], ['Product', 'Batch', 'Expiry', 'Qty', 'Free', 'PTR', 'MRP', 'GST %'], ['Pan 40', 'px9', 47483, 40, '', 61.2, 98, 12], ['Telma 40', 'TL1', '06/2029', 10, 1, 120, 190, '']];
+  for (const deflate of [false, true]) {
+    const r = await GI.parseInvoiceFile(await makeXlsx(rows, deflate), 'SUP-0001');
+    eq(r.lines.length, 2, 'deflate=' + deflate); eq(r.unmatched.length, 0);
+    const [a, b] = r.lines;
+    eq([a.medicineId, a.batchNo, a.expiryDate, a.receivedQty, a.freeQty, a.ptr, a.mrp], [M('Pan 40').id, 'PX9', '2029-12-31', 40, 0, 61.2, 98]);
+    eq([b.medicineId, b.expiryDate, b.freeQty, b.gstGiven], [M('Telma 40').id, '2029-06-30', 1, false]);
+  }
+  try { await GI.parseInvoiceFile(new File(['x'], 'old.xls')); throw new Fail('expected .xls refusal'); } catch (e) { if (e instanceof Fail) throw e; ok(/Old Excel/.test(e.message)); }
+});
+T('ST-098', 'Receive', 'A supplier’s item name linked once is remembered for that supplier only', () => {
+  const csv = 'Product,Batch,Expiry,Qty\nDOLO-650 TAB 15S,D1,07/28,10';
+  eq(GI.parseInvoiceCSV(csv, 'SUP-0001').unmatched.length, 1, 'unknown at first');
+  throws(() => SV.rememberItemNames('SUP-0001', { [GI.aliasKey('DOLO-650 TAB 15S')]: M('Dolo 650').id }, nurse()), /not allowed/);
+  eq(SV.rememberItemNames('SUP-0001', { [GI.aliasKey('DOLO-650 TAB 15S')]: M('Dolo 650').id }, st()), 1);
+  const r = GI.parseInvoiceCSV(csv, 'SUP-0001'); eq(r.lines.length, 1); eq(r.lines[0].medicineId, M('Dolo 650').id); eq(r.lines[0].how, 'remembered');
+  const other = store.all('suppliers').find((s) => s.id !== 'SUP-0001');
+  eq(GI.parseInvoiceCSV(csv, other.id).unmatched.length, 1, 'another supplier does not use it');
+  eq(GI.parseInvoiceCSV('Product,Qty\ndolo 650 tab. 15s,4', 'SUP-0001').lines[0].how, 'remembered', 'case and dots do not matter');
+});
+T('ST-099', 'Receive', 'Copy last bill: same medicines, rates, discount and GST — batch, expiry and quantity left for the store', () => {
+  const g = receive([{ med: 'Dolo 650', ptr: 18, mrp: 31 }, { med: 'Dolo 650', ptr: 18, mrp: 31 }, { med: 'Pan 40', ptr: 60, mrp: 99 }], { supplierId: 'SUP-0002' });
+  eq(GI.supplierBills('SUP-0002')[0].id, g.id, 'newest first');
+  const lines = GI.linesFromBill(g.id);
+  eq(lines.map((l) => [l.medicineId, l.ptr, l.mrp]), [[M('Dolo 650').id, 18, 31], [M('Pan 40').id, 60, 99]], 'one line per medicine');
+  ok(lines.every((l) => !('batchNo' in l) && !('expiryDate' in l) && !('receivedQty' in l)));
+});
+T('ST-100', 'Receive', 'The Receive Stock screen offers Import / Copy last bill / Type manually and the GST QR scan', async () => {
+  A.logout(); A.login('store', 'demo123', false);
+  try {
+    const t1 = await screen('#/grn/new');
+    ok(/Scan GST QR/.test(t1), t1.slice(0, 200)); ok(/Add Items/.test(t1) && /Documents/.test(t1));
+    document.querySelector('[data-act=next]').click(); await sleep(300);
+    const t2 = document.querySelector('#view').innerText;
+    ok(/How do you want to add the medicines/.test(t2)); ok(/Import supplier’s file/.test(t2)); ok(/Copy last bill/.test(t2)); ok(/Type manually/.test(t2));
+    document.querySelector('[data-act=next]').click(); await sleep(300);
+    ok(/Upload documents later/.test(document.querySelector('#view').innerText));
+  } finally { A.logout(); A.login('owner', 'demo123', false); }
 });
 
 // ---------------- runner ----------------
