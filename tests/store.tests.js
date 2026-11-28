@@ -307,6 +307,41 @@ T('ST-073', 'Alerts', 'A batch that expires shows as Expired Stock and is blocke
   ok(alertsFor(st()).some((a) => a.category === 'Expired Stock' && a.refId === b.id)); ok(!K.isIssuable(store.get('batches', b.id)));
 });
 
+// ================= V — Store Stock screen and sending on =================
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function screen(hash, wait = 1200) { location.hash = '#/home'; await sleep(150); location.hash = hash; await sleep(wait); return document.querySelector('#view')?.innerText || ''; }
+const labKit = () => LS.items().find((x) => LS.usableLots(x.id, 'STORE').reduce((t, l) => t + l.qty, 0) >= x.packSize * 2);
+
+T('ST-080', 'Store Stock', 'The store can send lab supplies without a request; store goes down now, lab goes up only when the lab receives', () => {
+  const k = labKit(); ok(k, 'a lab item with 2 packs in store'); const sb = LS.storeBalance(k.id), lb = LS.labBalance(k.id);
+  const r = LS.sendToLab({ lines: [{ kitId: k.id, packs: 1 }], note: 'Top-up' }, st());
+  eq(r.status, 'ISSUED'); eq(r.storeInitiated, true); eq(LS.storeBalance(k.id), sb - k.packSize); eq(LS.labBalance(k.id), lb);
+  LS.receiveRequest(r.id, {}, lab()); eq(LS.labBalance(k.id), lb + k.packSize); eq(store.get('labIndents', r.id).status, 'RECEIVED');
+});
+T('ST-081', 'Store Stock', 'Sending to the lab: store only, whole packs, never more than the store holds', () => {
+  const k = labKit();
+  throws(() => LS.sendToLab({ lines: [{ kitId: k.id, packs: 1 }] }, ph()), /Only the store/);
+  throws(() => LS.sendToLab({ lines: [{ kitId: k.id, packs: 1.5 }] }, st()), /whole packs/);
+  throws(() => LS.sendToLab({ lines: [{ kitId: k.id, packs: 999 }] }, st()), /has only/);
+  throws(() => LS.sendToLab({ lines: [] }, st()), /how many/);
+});
+T('ST-082', 'Store Stock', 'A short arrival of store-sent lab stock is flagged like any other', () => {
+  const k = labKit(); const r = LS.sendToLab({ lines: [{ kitId: k.id, packs: 1 }] }, st());
+  const got = LS.receiveRequest(r.id, { 0: Math.max(0, r.issue.lines[0].qty - 1) }, lab(), 'One vial broken'); eq(got.status, 'SHORT');
+});
+T('ST-083', 'Store Stock', 'The Store Stock screen lists medicines and lab supplies in the store with a send button', async () => {
+  A.logout(); A.login('store', 'demo123', false);
+  try {
+    const t = await screen('#/store/stock');
+    ok(/Everything in the Central Store/.test(t), t.slice(0, 120)); ok(/To Pharmacy/.test(t)); ok(/To Lab/.test(t)); ok(/Medicine/.test(t) && /Lab/.test(t));
+  } finally { A.logout(); A.login('owner', 'demo123', false); }
+});
+T('ST-084', 'Store Stock', 'Pharmacy staff cannot open the Store Stock screen', async () => {
+  A.logout(); A.login('pharmacy', 'demo123', false);
+  try { const t = await screen('#/store/stock', 800); ok(!/Everything in the Central Store/.test(t), 'pharmacy should not see the screen'); }
+  finally { A.logout(); A.login('owner', 'demo123', false); }
+});
+
 // ---------------- runner ----------------
 export async function runStoreTests({ keepData = false, only } = {}) {
   const session = { s: sessionStorage.getItem('nallam_hms_session'), l: localStorage.getItem('nallam_hms_session') };

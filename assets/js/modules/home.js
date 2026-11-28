@@ -55,6 +55,7 @@ export function render(view) {
     register: tile('#/patients/new', 'user-plus', 'Register Patient', 'New patient — generates Patient ID', 'teal'),
     findPatient: tile('#/patients', 'user-search', 'Find Patient', 'Search by name, ID or mobile', 'info'),
     transfer: tile('#/transfers', 'arrow-right-left', 'Send to Pharmacy', 'Store → Pharmacy transfer', 'navy', null, refillSuggestions().length ? { text: `${refillSuggestions().length} to refill`, tone: 'warning' } : null),
+    storeStock: tile('#/store/stock', 'warehouse', 'Store Stock', 'What is in the store now — send it on', 'teal'),
     grnList: tile('#/grn', 'package-check', 'Received Stock', 'Supplier deliveries and status', 'info'),
     users: tile('#/users', 'user-cog', 'User Accounts', 'Staff logins and roles', 'navy'),
     mgmt: tile('#/management', 'layout-dashboard', 'Management Dashboard', 'Whole hospital — billing, lab, stock, cash', 'navy'),
@@ -77,7 +78,7 @@ export function render(view) {
   const clin = clinicalHome(u, { tile, stat }); // OP / IP (modules 02, 03)
   const isClin = CLINICAL_ROLES.includes(role);
   const tiles = isClin ? clin.tiles : role === 'SUPER_ADMIN' ? [T.approvals, T.mgmt, T.sales, T.closings, T.labTests, T.users]
-    : role === 'STORE_INCHARGE' ? [T.receive, T.transfer, T.labSupplies, T.approvals, T.find, T.grnList]
+    : role === 'STORE_INCHARGE' ? [T.storeStock, T.receive, T.transfer, T.labSupplies, T.approvals, T.grnList]
       : role === 'RECEPTION' ? [T.hbill, T.register, T.findPatient, ...clin.tiles, T.hbills, T.shift]
         : role === 'LAB' ? [T.lab, T.labReports, T.kits, T.findPatient]
           : role === 'SERVICE_COUNTER' ? [T.svc, T.findPatient]

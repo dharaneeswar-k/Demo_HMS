@@ -25,6 +25,7 @@ export const ROUTES = [
   { path: '/hospital/closing', mod: 'hospital-cash', fn: 'renderClosing', perm: 'hospital.closing', title: 'Hospital Cash Closing', crumbs: ['Billing · Hospital', 'Cash Closing'], nav: 'hosp-closing' },
   { path: '/hospital/approvals', mod: 'hospital-cash', fn: 'renderApprovals', perm: 'hospital.approve', title: 'Billing Approvals', crumbs: ['Approvals', 'OP / IP Billing'], nav: 'hosp-approvals' },
   { path: '/clinical/masters', mod: 'clinical-masters', fn: 'render', perm: 'clinical.masters', title: 'Doctors, Beds & Tariff', crumbs: ['System', 'Doctors, Beds & Tariff'], nav: 'clinical-masters' },
+  { path: '/store/stock', mod: 'store-stock', fn: 'render', perm: 'store.transfer', title: 'Store Stock', crumbs: ['Stock', 'Store Stock'], nav: 'store-stock' },
   { path: '/transfers', mod: 'transfers', fn: 'render', perm: 'inventory.view', title: 'Store → Pharmacy Transfers', crumbs: ['Stock', 'Transfers'], nav: 'transfers' },
   { path: '/discounts', mod: 'discounts', fn: 'render', perm: 'discount.approve', title: 'Discount Approvals', crumbs: ['Approvals', 'Discounts'], nav: 'discounts' },
   { path: '/users', mod: 'users', fn: 'render', perm: 'users.manage', title: 'User Accounts', crumbs: ['System', 'User Accounts'], nav: 'users' },

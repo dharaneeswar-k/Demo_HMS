@@ -16,7 +16,7 @@ const MODULE_ART = [
   [/^\/(hbill|packages|discounts|hospital\/approvals)/, { img: 'assets/images/mod-billing.jpg', tag: 'Central Billing', note: 'Lab, service counter, health packages and billing approvals' }],
   [/^\/(shifts|hospital\/closing)/, { img: 'assets/images/mod-shifts.svg', tag: 'Shifts & Closing', note: 'Drawer opening float, live receipts and shift handover' }],
   [/^\/(labels|medicines)/, { img: 'assets/images/mod-labels.svg', tag: 'Catalogue & Labels', note: 'Medicine formulary, batch barcodes and printable labels' }],
-  [/^\/(grn|inventory|batches|stock-count|transfers|adjustments|movements|suppliers)/, { img: 'assets/images/mod-inventory.jpg', tag: 'Central Store & Stock', note: 'Supplier receipts, FEFO batches, stock transfers and audits' }],
+  [/^\/(grn|inventory|batches|stock-count|transfers|adjustments|movements|suppliers|store\/stock)/, { img: 'assets/images/mod-inventory.jpg', tag: 'Central Store & Stock', note: 'Supplier receipts, FEFO batches, stock transfers and audits' }],
   [/^\/services/, { img: 'assets/images/mod-services.jpg', tag: 'Clinical Services', note: 'ECG, injections, nebulization and service reconciliation' }],
   [/^\/lab\/(stock|kits)|^\/store\/lab/, { img: 'assets/images/mod-lab-stock.svg', tag: 'Lab Reagents & Kits', note: 'Reagent packs, open-pack use-by tracking and store indents' }],
   [/^\/lab\/(reports|notifiable|tests)/, { img: 'assets/images/mod-lab-reports.svg', tag: 'Lab Diagnostics & Reports', note: 'Verified reports, notifiable register and test reference ranges' }],

@@ -48,7 +48,7 @@ The helpers `bill`, `ready`, `done`, `enter`, `informed` and `view` are at the t
 
 # Central Store tests
 
-`store.tests.js` holds **49 automated tests** for the Central Store (ST-001 … ST-073). Run them the same way:
+`store.tests.js` holds **54 automated tests** for the Central Store (ST-001 … ST-084). Run them the same way:
 
 ```js
 await (await import('./tests/store.tests.js')).runStoreTests()
@@ -63,3 +63,4 @@ await (await import('./tests/store.tests.js')).runStoreTests()
 | Batch | 6 | Quarantine, expired write-off, supplier return: rules, reasons and who may do them |
 | Links | 4 | Store stock cannot be sold at the counter; ward indents come from the pharmacy shelf; lab supplies leave the store and reach the lab |
 | Alerts | 4 | The store sees its own work (receipts, low stock, expiry) and not pharmacy refunds, bill cancellations or cash closing |
+| Store Stock | 5 | The Store Stock screen (store only); store sends lab supplies without a request, the lab confirms on arrival, shortages are flagged |

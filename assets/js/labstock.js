@@ -205,6 +205,31 @@ export function issueRequest(id, { packs = {}, note = '' }, user) {
     return r;
   });
 }
+/** The store sends lab supplies without a lab request (e.g. a weekly top-up from the Store Stock screen).
+ *  It is saved like an issued request, so the lab still confirms what arrived and shortages are caught the same way. */
+export function sendToLab({ lines, note = '' }, user) {
+  if (!canRunStore(user)) throw new Error('Only the store can send lab stock.');
+  lines = (lines || []).map((l) => ({ kitId: l.kitId, packs: Number(l.packs) })).filter((l) => l.kitId && l.packs);
+  if (!lines.length) throw new Error('Enter how many to send.');
+  if (lines.some((l) => !Number.isInteger(l.packs) || l.packs < 0)) throw new Error('Send whole packs only.');
+  const dup = lines.find((l, i) => lines.findIndex((x) => x.kitId === l.kitId) !== i); if (dup) throw new Error(`${item(dup.kitId).name} is in the list twice.`);
+  const out = [];
+  for (const l of lines) {
+    const k = item(l.kitId); if (!k) throw new Error('Unknown lab item.');
+    const pl = planIssue(l.kitId, l.packs);
+    if (pl.short > 0) throw new Error(`The store has only ${unitTxt(k, l.packs * k.packSize - pl.short)} of ${k.name} that is not expired.`);
+    out.push(...pl.lines);
+  }
+  return store.transaction(() => {
+    const at = now(); const id = store.nextId('labIndents', 'IND-');
+    out.forEach((x) => move({ kitId: x.kitId, loc: 'STORE', lotId: x.lotId, type: 'ISSUE_OUT', qty: -x.qty, ref: id, user, note: 'To lab (sent by store)', at }));
+    const r = store.insert('labIndents', { id, at, by: user.id, storeInitiated: true, urgent: false, note: note.trim(), status: 'ISSUED', lines,
+      issue: { at, by: user.id, note: note.trim(), packs: Object.fromEntries(lines.map((l) => [l.kitId, l.packs])), lines: out }, receive: null, reject: null });
+    audit(user, 'LAB_STOCK_SENT', 'LABINDENT', id, out.map((x) => `${x.qty} ${item(x.kitId).name} lot ${lot(x.lotId)?.lot}`).join(', '));
+    notify({ type: 'LAB_STOCK_ISSUED', category: 'Lab stock', severity: 'info', title: `Store sent lab supplies — ${id}`, message: lines.map((l) => `${packTxt(item(l.kitId), l.packs)} ${item(l.kitId).name}`).join(', ') + '. Check them when they arrive and press Receive.', refType: 'LABINDENT', refId: id, targetRoles: ['LAB'] });
+    return r;
+  });
+}
 export function rejectRequest(id, reason, user) {
   if (!canRunStore(user)) throw new Error('Only the store can turn down a lab request.');
   if (!reason?.trim()) throw new Error('Tell the lab why it cannot be issued.');
