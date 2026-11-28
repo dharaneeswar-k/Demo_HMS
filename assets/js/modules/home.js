@@ -1,7 +1,7 @@
 // Home — one calm page per role: what to do, four key numbers, and what needs attention.
 import { store } from '../data-service.js';
 import { currentUser, can, roleLabel } from '../auth.js';
-import { inventoryKPIs, userName, medicineStockMap } from '../calculations.js';
+import { inventoryKPIs, userName, medicineStockMap, supplierName, grnTotals } from '../calculations.js';
 import { daySummary, businessDate, pendingClosings, closingFor, billModeLabel } from '../pharmacy-calc.js';
 import { approvalItems, APPROVAL_TYPES } from '../approvals.js';
 import { countForDate } from '../stock-count.js';
@@ -223,6 +223,14 @@ export function render(view) {
   const hrecent = [...store.all('hbills')].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
   const workRecent = role === 'MRD' ? store.all('medicalRecords').slice().sort((a, b) => (b.dischargedAt || b.admittedAt).localeCompare(a.dischargedAt || a.admittedAt)).slice(0, 5).map((r) => `<a class="todo" href="#/mrd/${r.id}"><span class="todo-ic sev-info">${icon('folder-open')}</span><span class="todo-txt"><strong>${esc(store.get('patients', r.patientId)?.name)} · ${esc(r.diagnosis || '—')}</strong><small>${esc(r.mrdNo)} · ${r.dischargedAt ? 'discharged ' + relTime(r.dischargedAt) : 'admitted ' + relTime(r.admittedAt)}</small></span></a>`)
     : store.all('orders').filter((o) => (role === 'LAB' ? o.category === 'LAB' : o.category !== 'LAB') && o.status === 'COMPLETED').sort((a, b) => (b.performedAt || '').localeCompare(a.performedAt || '')).slice(0, 5).map((o) => `<a class="todo" href="${o.category === 'LAB' ? '#/lab/report/' + o.id : '#/services?tab=done'}"><span class="todo-ic sev-success">${icon('check')}</span><span class="todo-txt"><strong>${esc(o.name)} · ${esc(store.get('patients', o.patientId)?.name)}</strong><small>${o.lab?.reportNo || o.id} · ${relTime(o.performedAt)}</small></span></a>`);
+  // Store in-charge: the last stock receipts and transfers (not pharmacy sales bills, which are not the store's work)
+  const storeRecent = role === 'STORE_INCHARGE' ? (() => {
+    const rows = [...store.all('grns').filter((g) => g.status === 'POSTED').map((g) => ({ at: g.postedAt || g.updatedAt, href: `#/grn/${g.id}`, ic: 'package-check', t: `${supplierName(g.supplierId)} · ${fmtINR(grnTotals(g).grand)}`, s: `${g.id} · stock received · ${g.items.length} item(s)` })),
+      ...store.all('transfers').map((t) => ({ at: t.at, href: `#/transfers?focus=${t.id}`, ic: 'arrow-right-left', t: `Sent to pharmacy · ${fmtNum(t.totalQty)} units`, s: `${t.id} · ${t.items.length} batch line(s)` }))]
+      .sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 5);
+    return `<section class="card"><header class="card-head"><h2>Recent stock activity</h2><a class="btn btn-ghost btn-sm" href="#/movements">Stock history ${icon('arrow-right')}</a></header>
+      <div class="todo-list">${rows.map((r) => `<a class="todo" href="${r.href}"><span class="todo-ic sev-info">${icon(r.ic)}</span><span class="todo-txt"><strong>${esc(r.t)}</strong><small>${esc(r.s)} · ${relTime(r.at)}</small></span></a>`).join('') || emptyState('package', 'Nothing yet', 'Stock receipts and transfers will appear here.')}</div></section>`;
+  })() : '';
   const recentCard = hosp && !can('hbill.view') ? `<section class="card"><header class="card-head"><h2>Recently completed</h2></header><div class="todo-list">${workRecent.join('') || emptyState('inbox', 'Nothing yet')}</div></section>` : hosp ? `<section class="card"><header class="card-head"><h2>Latest hospital bills</h2><a class="btn btn-ghost btn-sm" href="#/hbills">All ${icon('arrow-right')}</a></header>
         <div class="todo-list">${hrecent.map((b) => `<a class="todo" href="#/hbills/${b.id}"><span class="todo-ic sev-info">${icon('receipt')}</span><span class="todo-txt"><strong>${esc(b.patientName)} · ${fmtINR(b.grandTotal)}</strong><small>${b.id} · ${esc(b.items.map((x) => x.name).slice(0, 2).join(', '))} · ${relTime(b.at)}</small></span>${badge(b.status === 'PAID' ? 'PAID' : b.status === 'CANCELLED' ? 'CANCELLED' : 'UNPAID', b.status === 'PAID' ? 'Paid' : b.status === 'CANCELLED' ? 'Cancelled' : b.credit ? 'Credit' : 'Due')}</a>`).join('')}</div></section>` : null;
 
@@ -250,7 +258,7 @@ export function render(view) {
       <section class="card"><header class="card-head"><h2>Needs your attention</h2><a class="btn btn-ghost btn-sm" href="#/alerts">All alerts (${alertsCount}) ${icon('arrow-right')}</a></header>
         <div class="todo-list">${todo.length ? todo.slice(0, 7).map((t) => `<a class="todo" href="${t.href}"><span class="todo-ic sev-${t.tone === 'danger' ? 'critical' : t.tone}">${icon(t.ic)}</span><span class="todo-txt"><strong>${esc(t.text)}</strong><small>${esc(t.sub)}</small></span><span class="btn btn-secondary btn-sm">${esc(t.btn)}</span></a>`).join('')
           : emptyState('party-popper', 'All caught up', 'Nothing needs your attention right now.')}</div></section>
-      ${recentCard || clin.recent || `<section class="card"><header class="card-head"><h2>${role === 'PHARMACY_STAFF' ? 'My recent bills' : 'Recent bills'}</h2><a class="btn btn-ghost btn-sm" href="#/pharmacy/bills">All bills ${icon('arrow-right')}</a></header>
+      ${recentCard || clin.recent || storeRecent || `<section class="card"><header class="card-head"><h2>${role === 'PHARMACY_STAFF' ? 'My recent bills' : 'Recent bills'}</h2><a class="btn btn-ghost btn-sm" href="#/pharmacy/bills">All bills ${icon('arrow-right')}</a></header>
         <div class="todo-list">${recent.length ? recent.map((b) => `<a class="todo" href="#/pharmacy/bills/${b.id}"><span class="todo-ic sev-info">${icon('receipt')}</span><span class="todo-txt"><strong>${esc(b.patientName)} · ${fmtINR(b.grandTotal)}</strong><small>${b.id} · ${esc(billModeLabel(b))} · ${relTime(b.at)}${role !== 'PHARMACY_STAFF' ? ' · ' + esc(userName(b.cashierId)) : ''}</small></span>${badge(b.status)}</a>`).join('') : emptyState('receipt', 'No bills yet', 'Your bills will appear here.')}</div></section>`}
     </div>`}`;
   view.querySelectorAll('.home-next tr[data-href]').forEach((tr) => { tr.onclick = (e) => { if (!e.target.closest('a')) location.hash = tr.dataset.href; }; });

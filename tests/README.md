@@ -45,3 +45,21 @@ T('LT-101', 'Group', 'What the rule is, in one sentence', () => {
 ```
 
 The helpers `bill`, `ready`, `done`, `enter`, `informed` and `view` are at the top of `lab.tests.js`. Keep one rule per test and name the test after the rule. Then the list doubles as the rule book for the production test suite.
+
+# Central Store tests
+
+`store.tests.js` holds **49 automated tests** for the Central Store (ST-001 … ST-073). Run them the same way:
+
+```js
+await (await import('./tests/store.tests.js')).runStoreTests()
+```
+
+| Group | Tests | What it proves |
+|---|---|---|
+| Seed | 5 | Store / pharmacy permissions, two stock locations, no negative stock, every movement has a reason, user, location and a correct running balance |
+| GRN | 17 | Receipt checks (supplier, invoice, documents, duplicates, dates, batches); posting goes to the store only; batch merge; owner approval for short qty, expired batches and inactive suppliers; who may post, reject, send back and cancel |
+| Transfer | 7 | Store → Pharmacy moves stock in one step; limits, expired / quarantined blocked, all-or-nothing, only the store transfers, refill suggestions |
+| Correction | 5 | Reason and description required; small ones applied at once; pharmacy raises, store approves, nobody approves their own; > 50 units or ₹5,000 needs the owner |
+| Batch | 6 | Quarantine, expired write-off, supplier return: rules, reasons and who may do them |
+| Links | 4 | Store stock cannot be sold at the counter; ward indents come from the pharmacy shelf; lab supplies leave the store and reach the lab |
+| Alerts | 4 | The store sees its own work (receipts, low stock, expiry) and not pharmacy refunds, bill cancellations or cash closing |

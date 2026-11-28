@@ -147,6 +147,7 @@ function postStock(g, user) {
 }
 
 export function rejectGrn(id, user, reason) {
+  if (!can('grn.verify', user)) throw new Error('You are not allowed to reject stock receipts.');
   if (!reason?.trim()) throw new Error('A rejection reason is required.');
   return store.transaction(() => {
     const g = store.get('grns', id);
@@ -163,6 +164,7 @@ export function cancelGrn(id, user, reason) {
   if (!reason?.trim()) throw new Error('A cancellation reason is required.');
   return store.transaction(() => {
     const g = store.get('grns', id);
+    if (!can('grn.verify', user) && !(can('grn.create', user) && [g.createdBy, g.receivedBy].includes(user.id))) throw new Error('You are not allowed to cancel this stock receipt.');
     if (!['DRAFT', 'VALIDATION_REQUIRED', 'SUBMITTED'].includes(g.status)) throw new Error(`A ${g.status} GRN cannot be cancelled. Use a supplier return or stock adjustment for corrections.`);
     g.status = 'CANCELLED'; g.updatedAt = now(); g.remarks = (g.remarks ? g.remarks + ' | ' : '') + 'Cancelled: ' + reason;
     history(g, 'CANCELLED', user, reason);
@@ -171,6 +173,8 @@ export function cancelGrn(id, user, reason) {
   });
 }
 export function sendBackGrn(id, user, reason) {
+  if (!can('grn.verify', user)) throw new Error('You are not allowed to send stock receipts back.');
+  if (!reason?.trim()) throw new Error('Write what needs to be corrected.');
   return store.transaction(() => {
     const g = store.get('grns', id);
     if (g.status !== 'SUBMITTED') throw new Error('Only submitted GRNs can be returned for correction.');
@@ -246,6 +250,8 @@ export function rejectAdjustment(id, user, reason) {
 
 // ---------------- batch operations ----------------
 export function supplierReturn(batchId, qty, reason, user, locationId = STORE_LOC()) {
+  if (!can('batch.manage', user)) throw new Error('You are not allowed to return stock to the supplier.');
+  if (!reason?.trim()) throw new Error('A reason is required for a supplier return.');
   return store.transaction(() => {
     const b = store.get('batches', batchId);
     const mv = createMovement({ batchId, type: 'SUPPLIER_RETURN', qty, reference: 'SRN-' + String(store.all('movements').filter((m) => m.type === 'SUPPLIER_RETURN').length + 1).padStart(4, '0'), user, reason, locationId });
@@ -255,10 +261,12 @@ export function supplierReturn(batchId, qty, reason, user, locationId = STORE_LO
   });
 }
 export function writeOffExpired(batchId, user, reason) {
+  if (!can('batch.manage', user)) throw new Error('You are not allowed to write off stock.');
   return store.transaction(() => {
     const b = store.get('batches', batchId);
-    if (batchStatus(b) !== 'EXPIRED') throw new Error('Only expired batches can be written off here.');
     const q = batchBalance(batchId);
+    if (q <= 0) throw new Error(`Batch ${b.batchNo} has nothing left to write off.`);
+    if (batchStatus(b) !== 'EXPIRED') throw new Error('Only expired batches can be written off here.');
     const ref = 'WO-' + String(store.all('movements').filter((m) => m.type === 'EXPIRED_WRITE_OFF').length + 1).padStart(4, '0');
     let mv;
     for (const loc of [PHARMACY(), STORE_LOC()]) { const lq = batchBalance(batchId, loc); if (lq > 0) mv = createMovement({ batchId, type: 'EXPIRED_WRITE_OFF', qty: lq, reference: ref, user, reason: reason || 'Expired stock removed for destruction', locationId: loc }); }
@@ -267,6 +275,8 @@ export function writeOffExpired(batchId, user, reason) {
   });
 }
 export function setQuarantine(batchId, on, reason, user) {
+  if (!can('batch.manage', user)) throw new Error('You are not allowed to quarantine or release batches.');
+  if (!reason?.trim()) throw new Error(on ? 'A reason is required to quarantine a batch.' : 'A reason is required to release a batch.');
   return store.transaction(() => {
     const b = store.get('batches', batchId);
     b.quarantined = on; b.notes = on ? 'Quarantined: ' + reason : (b.notes ? b.notes + ' | ' : '') + 'Released from quarantine: ' + reason;
