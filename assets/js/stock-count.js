@@ -2,6 +2,7 @@
 // Opening − billed + received ± other changes = what should be on the shelf. A shortfall means stock left
 // the pharmacy without a bill. Counts never change stock by themselves; corrections go through Stock Corrections.
 import { store } from './data-service.js';
+import { isSellable } from './stock-items.js';
 import { can } from './auth.js';
 import { PHARMACY, fefoBatches, medicineStock, medName } from './calculations.js';
 import { audit } from './services.js';
@@ -25,7 +26,7 @@ export function countRow(medicineId, date = businessDate()) {
 
 export const suggestedMedicines = (n = 10) => {
   const top = topSelling(30, n).map(([id]) => id);
-  return top.length ? top : store.all('medicines').filter((m) => m.active).slice(0, n).map((m) => m.id);
+  return top.length ? top : store.all('medicines').filter((m) => m.active && isSellable(m)).slice(0, n).map((m) => m.id);
 };
 export const countForDate = (date = businessDate()) => store.all('stockCounts').filter((c) => c.businessDate === date).sort((a, b) => b.countedAt.localeCompare(a.countedAt))[0] || null;
 

@@ -48,7 +48,7 @@ The helpers `bill`, `ready`, `done`, `enter`, `informed` and `view` are at the t
 
 # Central Store tests
 
-`store.tests.js` holds **65 automated tests** for the Central Store (ST-001 … ST-100). Run them the same way:
+`store.tests.js` holds **84 automated tests** for the Central Store (ST-001 … ST-119). Run them the same way:
 
 ```js
 await (await import('./tests/store.tests.js')).runStoreTests()
@@ -64,4 +64,8 @@ await (await import('./tests/store.tests.js')).runStoreTests()
 | Links | 4 | Store stock cannot be sold at the counter; ward indents come from the pharmacy shelf; lab supplies leave the store and reach the lab |
 | Alerts | 4 | The store sees its own work (receipts, low stock, expiry) and not pharmacy refunds, bill cancellations or cash closing |
 | Store Stock | 5 | The Store Stock screen (store only); store sends lab supplies without a request, the lab confirms on arrival, shortages are flagged |
-| Receive | 11 | No invoice now → “upload documents later” with a reason, reminder until uploaded, upload later never changes stock; GST e-invoice QR reading and mismatch warnings; CSV / Excel import (header under the firm name, Excel dates, totals row skipped); remembered item names per supplier; copy last bill; the 3-way choice on screen |
+| Receive | 11 | No invoice now → “upload documents later” with a reason, reminder until uploaded, upload later never changes stock; GST e-invoice QR reading and mismatch warnings; CSV / Excel import (header under the firm name, Excel dates, totals row skipped); remembered item names per supplier; copy last bill; the 3-way choice on screen. One bill can mix all 4 item types: medicine (batch, mfg, expiry, MRP), consumable (expiry optional), lab item (lot, expiry, packs, rate per pack, arrived cold — goes into the lab-store ledger), general item (qty + rate, auto batch, no expiry); lab lot expiry clash / duplicate lot; new lab item from the bill |
+| Item types | 4 | Every item has a type; general items never reach the pharmacy bill or refill; adding a general item needs no generic name; no-expiry stock is issued last and never raises expiry alerts |
+| Requests | 7 | A place asks only for its own place; the store gives all, less or rejects (with a reason); stock waits “on the way” until the place confirms; short arrivals are found or written off; Housekeeping is handed items directly with a name; the lab’s kits go to its own flow; alerts reach the store and the place only; the pharmacy can ask too |
+| My Stock | 2 | Use is recorded for a patient on wards, for the department elsewhere, waste needs a note; unused items go back to the store |
+| Screens | 1 | Store Stock shows the 4 sections; Receive Stock opens with a lab line; Requests inbox for the store; My Stock for reception |

@@ -19,6 +19,8 @@ import { criticalCallOk, verifyState } from '../hospital.js';
 import { canSign } from '../labrules.js';
 import { labAttention, storeAttention } from '../labstock.js';
 import { alertsFor } from '../alert-rules.js';
+import { storeInbox, onTheWay, canIssue } from '../stock-requests.js';
+import { myPlaces, placeName } from '../stock-items.js';
 
 const tile = (href, ic, title, desc, tone = 'teal', count, pill) => `<a class="task-tile tone-${tone}" href="${href}">
   <span class="tt-icon">${icon(ic)}</span><span class="tt-text"><strong>${esc(title)}</strong>${pill ? `<span class="tt-pill tt-pill-${pill.tone || tone}">${esc(pill.text)}</span>` : `<small>${esc(desc)}</small>`}</span>
@@ -74,11 +76,13 @@ export function render(view) {
     mrd: tile('#/mrd', 'folder-open', 'Medical Records', 'Code, file and retrieve records', 'teal'),
     dsum: tile('#/mrd?tab=summaries', 'file-text', 'Discharge Summaries', 'Prepare and print', 'info')
   };
-  T.receive = tile('#/grn/new', 'package-plus', 'Receive Stock', 'Enter a supplier delivery into the store', 'teal');
+  T.receive = tile('#/grn/new', 'package-plus', 'Receive Stock', 'Medicines, consumables, lab and general items — one bill', 'teal');
+  const inbox = canIssue(u) ? storeInbox().filter((x) => x.kind !== 'LAB') : [];
+  T.requests = tile('#/requests', 'inbox', 'Stock Requests', 'Wards, departments and pharmacy ask here', inbox.length ? 'danger' : 'purple', null, inbox.length ? { text: `${inbox.length} waiting`, tone: 'danger' } : null);
   const clin = clinicalHome(u, { tile, stat }); // OP / IP (modules 02, 03)
   const isClin = CLINICAL_ROLES.includes(role);
   const tiles = isClin ? clin.tiles : role === 'SUPER_ADMIN' ? [T.approvals, T.mgmt, T.sales, T.closings, T.labTests, T.users]
-    : role === 'STORE_INCHARGE' ? [T.storeStock, T.receive, T.transfer, T.labSupplies, T.approvals, T.grnList]
+    : role === 'STORE_INCHARGE' ? [T.storeStock, T.receive, T.requests, T.transfer, T.labSupplies, T.approvals]
       : role === 'RECEPTION' ? [T.hbill, T.register, T.findPatient, ...clin.tiles, T.hbills, T.shift]
         : role === 'LAB' ? [T.lab, T.labReports, T.kits, T.findPatient]
           : role === 'SERVICE_COUNTER' ? [T.svc, T.findPatient]
@@ -150,6 +154,10 @@ export function render(view) {
     la.arriving.forEach((r) => todo.push({ ic: 'truck', tone: 'info', text: `Store sent ${r.id} — receive it`, sub: `${r.issue.lines.length} lot(s) on the way. Count them and confirm.`, href: '#/lab/stock', btn: 'Receive' }));
     if (la.suggest.length) todo.push({ ic: 'trending-down', tone: 'warning', text: `${la.suggest.length} lab item(s) running low`, sub: la.suggest.slice(0, 3).map((x) => x.k.name).join(', ') + ' — the request is ready', href: '#/lab/stock', btn: 'Request' });
     if (la.packsDue.length) todo.push({ ic: 'package-open', tone: 'danger', text: `${la.packsDue.length} open pack(s) at or past use-by`, sub: 'Replace before running patient samples', href: '#/lab/stock?filter=open', btn: 'Check' }); }
+  if (canIssue(u) && role !== 'SUPER_ADMIN') inbox.forEach((x) => todo.push(x.kind === 'SHORT'
+    ? { ic: 'alert-triangle', tone: 'danger', text: `Short arrival at ${placeName(x.placeId)} — ${x.id}`, sub: 'Less arrived than was sent. Find it or write it off.', href: '#/requests?tab=inbox', btn: 'Settle' }
+    : { ic: x.urgent ? 'zap' : 'inbox', tone: x.urgent ? 'danger' : 'warning', text: `${x.urgent ? 'URGENT: ' : ''}${placeName(x.placeId)} asks for ${x.lines} item(s) — ${x.id}`, sub: `Asked by ${userName(x.by)}`, href: '#/requests?open=' + x.id, btn: 'Issue' }));
+  if (!canIssue(u)) myPlaces(u).forEach((pl) => onTheWay(pl.id).forEach((r) => todo.push({ ic: 'truck', tone: 'info', text: `Store sent ${r.id} to ${pl.name} — confirm it`, sub: `${r.lines.filter((l) => l.givenQty > 0).length} item(s) on the way. Count them and confirm.`, href: '#/my-stock?place=' + pl.id, btn: 'Confirm' })));
   if (role === 'STORE_INCHARGE') storeAttention().requests.forEach((r) => todo.push({ ic: r.urgent ? 'zap' : 'inbox', tone: r.urgent ? 'danger' : 'warning', text: `${r.urgent ? 'URGENT: ' : ''}Lab requests ${r.lines.length} item(s) — ${r.id}`, sub: `Asked by ${userName(r.by)}`, href: '#/store/lab', btn: 'Issue' }));
   if (role === 'LAB') labQ.filter((o) => o.status === 'RESULTED' && isCritical(o)).forEach((o) => todo.push({ ic: 'siren', tone: 'danger', text: `Critical result — ${o.name}`, sub: `${store.get('patients', o.patientId)?.name} · verify and inform the doctor`, href: `#/lab/orders/${o.id}`, btn: 'Open' }));
   if (role === 'MRD') store.all('medicalRecords').filter(codingOverdue).forEach((r) => todo.push({ ic: 'file-code-2', tone: 'danger', text: `Code ${r.mrdNo}`, sub: 'Overdue after discharge', href: `#/mrd/${r.id}`, btn: 'Code' }));

@@ -33,6 +33,8 @@ export function notificationLink(n) {
   if (n.refType === 'RETURN') return '#/pharmacy/returns?focus=' + n.refId;
   if (n.refType === 'DISCOUNT') return '#/discounts?focus=' + n.refId;
   if (n.refType === 'TRANSFER') return '#/transfers?focus=' + n.refId;
+  if (n.refType === 'STOCK_REQUEST') return '#/requests?open=' + n.refId;
+  if (n.refType === 'LOCATION') return '#/requests';
   if (n.refType === 'STOCKCOUNT') return '#/stock-count?focus=' + n.refId;
   if (n.refType === 'CLOSING') return '#/pharmacy/closing-report?focus=' + n.refId;
   if (n.refType === 'HBILL') return '#/hbills/' + n.refId;

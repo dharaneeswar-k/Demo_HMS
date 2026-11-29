@@ -21,7 +21,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901535116664",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0002",
@@ -45,7 +46,8 @@
     "storage": "Store below 25°C, protect from moisture",
     "barcode": "8901478991422",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0003",
@@ -69,7 +71,8 @@
     "storage": "Store below 25°C",
     "barcode": "8901410074716",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0004",
@@ -93,7 +96,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901829523242",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0005",
@@ -117,7 +121,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901287253546",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0006",
@@ -141,7 +146,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901521453983",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0007",
@@ -165,7 +171,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901705043555",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0008",
@@ -189,7 +196,8 @@
     "storage": "Store below 25°C",
     "barcode": "8901537017735",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0009",
@@ -213,7 +221,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901458084502",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0010",
@@ -237,7 +246,8 @@
     "storage": "Store in a cool dry place",
     "barcode": "8901618193633",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0011",
@@ -261,7 +271,8 @@
     "storage": "Store below 25°C",
     "barcode": "8901969496219",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0012",
@@ -285,7 +296,8 @@
     "storage": "Store below 25°C",
     "barcode": "8901406779449",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0013",
@@ -309,7 +321,8 @@
     "storage": "Store below 30°C, do not freeze",
     "barcode": "8901375800073",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0014",
@@ -333,7 +346,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901829913480",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0015",
@@ -357,7 +371,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901948762110",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0016",
@@ -381,7 +396,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901264797178",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0017",
@@ -405,7 +421,8 @@
     "storage": "Store below 25°C, protect from light",
     "barcode": "8901136689633",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0018",
@@ -429,7 +446,8 @@
     "storage": "Store below 25°C",
     "barcode": "8901724281130",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0019",
@@ -453,7 +471,8 @@
     "storage": "Refrigerate 2–8°C. Do not freeze",
     "barcode": "8901860544977",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0020",
@@ -477,7 +496,8 @@
     "storage": "Store below 30°C, protect from light",
     "barcode": "8901141793374",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0021",
@@ -501,7 +521,8 @@
     "storage": "Store below 30°C, protect from light",
     "barcode": "8901928853542",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0022",
@@ -525,7 +546,8 @@
     "storage": "Store below 25°C",
     "barcode": "8901856061734",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0023",
@@ -549,7 +571,8 @@
     "storage": "Store below 25°C",
     "barcode": "8901471027648",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0024",
@@ -573,7 +596,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901609460717",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0025",
@@ -597,7 +621,8 @@
     "storage": "Store below 25°C. Discard 1 month after opening",
     "barcode": "8901712653593",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0026",
@@ -621,7 +646,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901134848708",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0027",
@@ -645,7 +671,8 @@
     "storage": "Store below 25°C",
     "barcode": "8901959746298",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0028",
@@ -669,7 +696,8 @@
     "storage": "Store in a clean dry place",
     "barcode": "8901220702597",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "CONSUMABLE"
   },
   {
     "id": "MED-0029",
@@ -693,7 +721,8 @@
     "storage": "Store in a clean dry place",
     "barcode": "8901403214224",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "CONSUMABLE"
   },
   {
     "id": "MED-0030",
@@ -717,7 +746,8 @@
     "storage": "Store away from direct sunlight",
     "barcode": "8901569454600",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "CONSUMABLE"
   },
   {
     "id": "MED-0031",
@@ -741,7 +771,8 @@
     "storage": "Store below 30°C",
     "barcode": "8901531046750",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "MEDICINE"
   },
   {
     "id": "MED-0032",
@@ -765,6 +796,257 @@
     "storage": "Store in a clean dry place",
     "barcode": "8901305439998",
     "active": true,
-    "createdAt": "2026-07-15T10:00:00.000Z"
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "CONSUMABLE"
+  },
+  {
+    "id": "MED-0033",
+    "code": "MED-0033",
+    "brandName": "Phenyl (Black) 5 L can",
+    "genericName": "Housekeeping item",
+    "composition": "",
+    "strength": "",
+    "form": "General",
+    "manufacturer": "Local supplier",
+    "category": "Housekeeping",
+    "unit": "Can",
+    "packSize": "5 litre can",
+    "purchaseUnit": "Can",
+    "dispensingUnit": "Can",
+    "conversion": 1,
+    "hsnCode": "",
+    "gstPct": 18,
+    "reorderLevel": 6,
+    "minStockLevel": 3,
+    "storage": "",
+    "barcode": "",
+    "active": true,
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "GENERAL"
+  },
+  {
+    "id": "MED-0034",
+    "code": "MED-0034",
+    "brandName": "Floor cleaner (Lizol) 5 L",
+    "genericName": "Housekeeping item",
+    "composition": "",
+    "strength": "",
+    "form": "General",
+    "manufacturer": "Local supplier",
+    "category": "Housekeeping",
+    "unit": "Can",
+    "packSize": "5 litre can",
+    "purchaseUnit": "Can",
+    "dispensingUnit": "Can",
+    "conversion": 1,
+    "hsnCode": "",
+    "gstPct": 18,
+    "reorderLevel": 4,
+    "minStockLevel": 2,
+    "storage": "",
+    "barcode": "",
+    "active": true,
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "GENERAL"
+  },
+  {
+    "id": "MED-0035",
+    "code": "MED-0035",
+    "brandName": "Hand wash liquid 500 ml",
+    "genericName": "Housekeeping item",
+    "composition": "",
+    "strength": "",
+    "form": "General",
+    "manufacturer": "Local supplier",
+    "category": "Housekeeping",
+    "unit": "Bottle",
+    "packSize": "500 ml pump bottle",
+    "purchaseUnit": "Bottle",
+    "dispensingUnit": "Bottle",
+    "conversion": 1,
+    "hsnCode": "",
+    "gstPct": 18,
+    "reorderLevel": 20,
+    "minStockLevel": 10,
+    "storage": "",
+    "barcode": "",
+    "active": true,
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "GENERAL"
+  },
+  {
+    "id": "MED-0036",
+    "code": "MED-0036",
+    "brandName": "Garbage bags (large, black)",
+    "genericName": "Housekeeping item",
+    "composition": "",
+    "strength": "",
+    "form": "General",
+    "manufacturer": "Local supplier",
+    "category": "Housekeeping",
+    "unit": "Pack",
+    "packSize": "30 bags/pack",
+    "purchaseUnit": "Pack",
+    "dispensingUnit": "Pack",
+    "conversion": 1,
+    "hsnCode": "",
+    "gstPct": 18,
+    "reorderLevel": 10,
+    "minStockLevel": 5,
+    "storage": "",
+    "barcode": "",
+    "active": true,
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "GENERAL"
+  },
+  {
+    "id": "MED-0037",
+    "code": "MED-0037",
+    "brandName": "A4 paper (75 gsm) ream",
+    "genericName": "Stationery item",
+    "composition": "",
+    "strength": "",
+    "form": "General",
+    "manufacturer": "Local supplier",
+    "category": "Stationery",
+    "unit": "Ream",
+    "packSize": "500 sheets/ream",
+    "purchaseUnit": "Ream",
+    "dispensingUnit": "Ream",
+    "conversion": 1,
+    "hsnCode": "",
+    "gstPct": 12,
+    "reorderLevel": 10,
+    "minStockLevel": 5,
+    "storage": "",
+    "barcode": "",
+    "active": true,
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "GENERAL"
+  },
+  {
+    "id": "MED-0038",
+    "code": "MED-0038",
+    "brandName": "Thermal bill roll 79 mm",
+    "genericName": "Stationery item",
+    "composition": "",
+    "strength": "",
+    "form": "General",
+    "manufacturer": "Local supplier",
+    "category": "Stationery",
+    "unit": "Roll",
+    "packSize": "79 mm × 50 m",
+    "purchaseUnit": "Roll",
+    "dispensingUnit": "Roll",
+    "conversion": 1,
+    "hsnCode": "",
+    "gstPct": 18,
+    "reorderLevel": 20,
+    "minStockLevel": 10,
+    "storage": "",
+    "barcode": "",
+    "active": true,
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "GENERAL"
+  },
+  {
+    "id": "MED-0039",
+    "code": "MED-0039",
+    "brandName": "Ball pen (blue)",
+    "genericName": "Stationery item",
+    "composition": "",
+    "strength": "",
+    "form": "General",
+    "manufacturer": "Local supplier",
+    "category": "Stationery",
+    "unit": "Box",
+    "packSize": "10 pens/box",
+    "purchaseUnit": "Box",
+    "dispensingUnit": "Box",
+    "conversion": 1,
+    "hsnCode": "",
+    "gstPct": 18,
+    "reorderLevel": 5,
+    "minStockLevel": 2,
+    "storage": "",
+    "barcode": "",
+    "active": true,
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "GENERAL"
+  },
+  {
+    "id": "MED-0040",
+    "code": "MED-0040",
+    "brandName": "Bed sheet (white, single)",
+    "genericName": "Linen item",
+    "composition": "",
+    "strength": "",
+    "form": "General",
+    "manufacturer": "Local supplier",
+    "category": "Linen",
+    "unit": "Piece",
+    "packSize": "Cotton, 60×90 in",
+    "purchaseUnit": "Piece",
+    "dispensingUnit": "Piece",
+    "conversion": 1,
+    "hsnCode": "",
+    "gstPct": 5,
+    "reorderLevel": 20,
+    "minStockLevel": 10,
+    "storage": "",
+    "barcode": "",
+    "active": true,
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "GENERAL"
+  },
+  {
+    "id": "MED-0041",
+    "code": "MED-0041",
+    "brandName": "Patient gown",
+    "genericName": "Linen item",
+    "composition": "",
+    "strength": "",
+    "form": "General",
+    "manufacturer": "Local supplier",
+    "category": "Linen",
+    "unit": "Piece",
+    "packSize": "Free size",
+    "purchaseUnit": "Piece",
+    "dispensingUnit": "Piece",
+    "conversion": 1,
+    "hsnCode": "",
+    "gstPct": 5,
+    "reorderLevel": 15,
+    "minStockLevel": 7,
+    "storage": "",
+    "barcode": "",
+    "active": true,
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "GENERAL"
+  },
+  {
+    "id": "MED-0042",
+    "code": "MED-0042",
+    "brandName": "Tissue roll",
+    "genericName": "Housekeeping item",
+    "composition": "",
+    "strength": "",
+    "form": "General",
+    "manufacturer": "Local supplier",
+    "category": "Housekeeping",
+    "unit": "Roll",
+    "packSize": "2-ply",
+    "purchaseUnit": "Roll",
+    "dispensingUnit": "Roll",
+    "conversion": 1,
+    "hsnCode": "",
+    "gstPct": 18,
+    "reorderLevel": 20,
+    "minStockLevel": 10,
+    "storage": "",
+    "barcode": "",
+    "active": true,
+    "createdAt": "2026-07-15T10:00:00.000Z",
+    "itemType": "GENERAL"
   }
 ]

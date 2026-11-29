@@ -1,5 +1,6 @@
 // Daily Stock Count — count what is physically on the shelf and compare it with the system.
 import { store } from '../data-service.js';
+import { isSellable } from '../stock-items.js';
 import { currentUser, can } from '../auth.js';
 import { medName, userName } from '../calculations.js';
 import { businessDate } from '../pharmacy-calc.js';
@@ -56,7 +57,7 @@ function today(host, user, redraw) {
   };
   rowsEl.addEventListener('input', (e) => { const tr = e.target.closest('tr[data-id]'); if (!tr || !e.target.matches('[data-c]')) return; counted[tr.dataset.id] = e.target.value; const r = countRow(tr.dataset.id, date); tr.querySelector('[data-res]').innerHTML = e.target.value === '' ? '<span class="muted small">—</span>' : diffCell(Number(e.target.value) - r.expected); refreshIcons(tr); sum(); });
   rowsEl.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr && e.target.closest('[data-rm]')) { meds = meds.filter((x) => x !== tr.dataset.id); delete counted[tr.dataset.id]; drawRows(); } });
-  combo(host.querySelector('[data-add]'), { options: () => store.all('medicines').filter((m) => m.active && !meds.includes(m.id)).map((m) => ({ value: m.id, label: m.brandName, sub: `${m.genericName} · ${m.code}`, keywords: m.barcode })), placeholder: 'Add a medicine to count…', onChange: (v) => { meds.push(v); drawRows(); } });
+  combo(host.querySelector('[data-add]'), { options: () => store.all('medicines').filter((m) => m.active && isSellable(m) && !meds.includes(m.id)).map((m) => ({ value: m.id, label: m.brandName, sub: `${m.genericName} · ${m.code}`, keywords: m.barcode })), placeholder: 'Add a medicine to count…', onChange: (v) => { meds.push(v); drawRows(); } });
   host.querySelector('[data-submit]').onclick = async () => {
     const missing = meds.filter((id) => counted[id] === undefined || counted[id] === '');
     if (missing.length) { toast(`Enter the count for ${missing.length} medicine(s) — e.g. ${medName(missing[0])}.`, 'error'); return; }

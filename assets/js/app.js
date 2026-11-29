@@ -9,6 +9,10 @@ import { mountModuleBanner } from './module-banners.js';
 import { medName, supplierName } from './calculations.js';
 import { alertsFor } from './alert-rules.js';
 import { approvalItems } from './approvals.js';
+import { storeInbox, onTheWay, canIssue } from './stock-requests.js';
+import { myPlaces } from './stock-items.js';
+/** Store: requests waiting + short arrivals. A place: deliveries on the way to it. */
+const stockReqBadge = (u) => (canIssue(u) ? storeInbox().filter((x) => x.kind !== 'LAB').length : myPlaces(u).reduce((t, p) => t + onTheWay(p.id).length, 0));
 
 const app = document.getElementById('app');
 let cleanup = null;
@@ -160,8 +164,11 @@ const NAV = [
   { id: 'mrd', label: 'Medical Records', icon: 'folder-open', href: '#/mrd', perm: 'mrd.view' },
   { section: 'Stock' },
   { id: 'store-stock', label: 'Store Stock', icon: 'warehouse', href: '#/store/stock', perm: 'store.transfer' },
+  { id: 'requests', label: 'Stock Requests', icon: 'inbox', href: '#/requests', perm: 'stock.request', badge: 'stockreq' },
+  { id: 'my-stock', label: 'My Stock', icon: 'boxes', href: '#/my-stock', perm: 'stock.request', hide: [MANAGER] },
   { id: 'grn-new', label: 'Receive Stock', icon: 'package-plus', href: '#/grn/new', perm: 'grn.create', more: [OWNER] },
   { id: 'grn', label: 'Received Stock', icon: 'package-check', href: '#/grn', perm: 'grn.view' },
+  { id: 'medicines', label: 'Item List', icon: 'list', href: '#/medicines', perm: 'medicine.view', more: [STAFF, OWNER] },
   { id: 'stock-count', label: 'Daily Stock Count', icon: 'clipboard-check', href: '#/stock-count', perm: 'stockcount.do', more: [OWNER] },
   { id: 'store-lab', label: 'Lab Supplies', icon: 'flask-conical', href: '#/store/lab', perm: 'labstock.issue', badge: 'labreq', more: [OWNER] },
   { id: 'transfers', label: 'Store → Pharmacy', icon: 'arrow-right-left', href: '#/transfers', perm: 'inventory.view' },
@@ -176,7 +183,6 @@ const NAV = [
   { id: 'svc-recon', label: 'Service Reconciliation', icon: 'scale', href: '#/services/reconciliation', perm: 'management.view', more: [OWNER] },
   { id: 'ph-dash', label: 'Sales Insights', icon: 'trending-up', href: '#/pharmacy', perm: 'pharmacy.dashboard', more: [STAFF] },
   { id: 'insights', label: 'Stock Insights', icon: 'line-chart', href: '#/dashboard', perm: 'dashboard.view', more: [STAFF, MANAGER] },
-  { id: 'medicines', label: 'Medicines', icon: 'pill', href: '#/medicines', perm: 'medicine.view', more: [STAFF, MANAGER, OWNER] },
   { id: 'suppliers', label: 'Suppliers', icon: 'truck', href: '#/suppliers', perm: 'supplier.view', more: [STAFF, MANAGER] },
   { section: 'System' },
   { id: 'setup', label: 'Hospital Setup', icon: 'sliders-horizontal', href: '#/setup', perm: 'catalog.manage' },
@@ -351,6 +357,8 @@ function updateBadges() {
   if (nf) { const n = store.all('orders').filter((o) => o.lab?.notification?.status === 'PENDING').length; nf.textContent = n; nf.classList.toggle('hidden', !n); }
   const ap = qs('[data-badge="approvals"]');
   if (ap) { const n = approvalItems(u).length; ap.textContent = n; ap.classList.toggle('hidden', !n); }
+  const sr = qs('[data-badge="stockreq"]');
+  if (sr) { const n = stockReqBadge(u); sr.textContent = n; sr.classList.toggle('hidden', !n); }
   const ind = qs('[data-badge="indents"]');
   if (ind) { const n = store.all('ipIndents').filter((i) => i.status === 'RAISED').length; ind.textContent = n; ind.classList.toggle('hidden', !n); }
 }

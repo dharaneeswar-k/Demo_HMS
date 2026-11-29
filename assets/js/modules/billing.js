@@ -12,6 +12,7 @@ import { r2 } from '../pricing.js';
 import { batchIdFromLabel } from '../barcode.js';
 import { openPatientForm } from './patients.js';
 import { patientAge } from '../patients.js';
+import { isSellable } from '../stock-items.js';
 
 const KEY = 'nallam_hms_bill_draft';
 const blank = () => ({ saleType: 'PATIENT', patientId: '', patientName: '', uhid: '', phone: '', doctor: '', prescriptionRef: '', lines: [], billDiscountPct: 0, payMode: 'CASH', payments: [{ mode: 'CASH', amount: '', tendered: '', reference: '' }], authorizerId: null, remarks: '' });
@@ -85,7 +86,7 @@ export function render(view, params, query) {
   let results = [];
   function drawResults() {
     const q = qEl.value.trim().toLowerCase(); const cat = catEl.value;
-    let meds = store.all('medicines').filter((m) => m.active && (!cat || m.category === cat));
+    let meds = store.all('medicines').filter((m) => m.active && isSellable(m) && (!cat || m.category === cat)); // general items never reach a patient bill
     if (q) meds = meds.filter((m) => [m.brandName, m.genericName, m.code, m.composition, m.barcode].join(' ').toLowerCase().includes(q)).sort((a, b) => (b.brandName.toLowerCase().startsWith(q) ? 1 : 0) - (a.brandName.toLowerCase().startsWith(q) ? 1 : 0));
     else meds = topSelling(30, 8).map(([id]) => store.get('medicines', id)).filter((m) => m && (!cat || m.category === cat));
     results = meds.slice(0, 10);
@@ -112,7 +113,7 @@ export function render(view, params, query) {
     const code = qEl.value.trim();
     const bid = batchIdFromLabel(code);
     if (bid) { addBatch(bid); return; }
-    const byCode = code && store.all('medicines').find((m) => m.barcode && m.barcode === code);
+    const byCode = code && store.all('medicines').find((m) => m.barcode && m.barcode === code && isSellable(m));
     if (byCode) { addMedicine(byCode.id); return; }
     if (results[0]) addMedicine(results[0].id);
     else if (code) toast(`No medicine found for "${code}".`, 'error', 'Not found');

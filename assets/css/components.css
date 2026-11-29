@@ -360,3 +360,47 @@ details.faq p { margin-top: 8px; color: var(--h-ink-2); }
 .modal-backdrop { grid-template-columns: minmax(0, 1fr); }
 .modal { justify-self: center; min-width: 0; }
 .modal-body { min-width: 0; }
+
+/* ---------- item types (Item List, Receive Stock, Store Stock, Requests) ---------- */
+.type-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.type-opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--h-line); border-radius: 4px; background: var(--h-surface); cursor: pointer; }
+.type-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.type-opt > svg { width: 18px; height: 18px; color: var(--h-ink-3); flex: none; margin-top: 1px; }
+.type-opt strong { display: block; font-size: 13px; color: var(--h-title); }
+.type-opt small { display: block; font-size: 11.5px; color: var(--h-ink-3); line-height: 1.35; }
+.type-opt:hover { background: var(--h-hover); }
+.type-opt.on, .type-opt:has(input:checked) { border-color: var(--h-brand); background: var(--h-brand-50); }
+.type-opt.on > svg, .type-opt:has(input:checked) > svg { color: var(--h-brand); }
+.type-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.type-chips .chip b { font-weight: 600; margin-left: 2px; }
+.type-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--h-ink-2); white-space: nowrap; }
+.type-tag svg { width: 14px; height: 14px; }
+.type-tag.t-medicine svg { color: var(--h-blue); }
+.type-tag.t-consumable svg { color: var(--h-brand); }
+.type-tag.t-lab svg { color: var(--h-green); }
+.type-tag.t-general svg { color: var(--h-amber); }
+@media (max-width: 760px) { .type-switch { grid-template-columns: 1fr; } }
+.type-switch.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+button.type-opt { font: inherit; text-align: left; color: inherit; }
+.summary-row.sub { font-size: 12.5px; opacity: .85; padding-top: 0; }
+.lab-cold .check { margin-top: 4px; }
+
+/* ---------- stock requests / my stock ---------- */
+.req-list { display: flex; flex-direction: column; }
+.req-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-bottom: 1px solid var(--h-line-2); cursor: pointer; }
+.req-row:hover { background: var(--h-hover); }
+.req-row.is-urgent { box-shadow: inset 3px 0 0 var(--h-red); }
+.req-ic { width: 32px; height: 32px; border-radius: 4px; display: grid; place-items: center; background: var(--h-head); color: var(--h-ink-2); flex: none; }
+.req-ic svg { width: 17px; height: 17px; }
+.req-main { flex: 1; min-width: 0; }
+.req-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 2px; }
+.req-lines { color: var(--h-ink); margin-bottom: 2px; }
+.req-act { flex: none; align-self: center; }
+.req-journey { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.req-journey li { display: flex; gap: 10px; align-items: flex-start; color: var(--h-ink-3); }
+.req-journey li > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.req-journey li.done { color: var(--h-ink); }
+.req-journey li.done > svg { color: var(--h-green); }
+.req-pick .input-sm { width: 80px; }
+.place-switch { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 760px) { .req-row { flex-wrap: wrap; } .req-act { width: 100%; } }
