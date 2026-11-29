@@ -270,12 +270,13 @@ export function requestAdjustment({ batchId, physicalQty, reason, notes, attachm
       type: diff > 0 ? 'IN' : 'OUT', locationId: loc, reason, notes, attachmentId: attachmentId || null, requestedBy: user.id, requestedAt: now(),
       status: requiresOwner ? 'PENDING_OWNER_APPROVAL' : 'PENDING_APPROVAL', requiresOwner, approvedBy: null, approvedAt: null, rejectionReason: null, movementId: null });
     audit(user, 'ADJUSTMENT_REQUESTED', 'ADJUSTMENT', a.id, `${medName(b.medicineId)} ${b.batchNo}: ${diff} (${reason})`);
-    // Routine adjustments raised by an approver are approved in the same step (still recorded as a separate approval).
+    // Only the Admin or the Owner approves corrections. The store and the pharmacy raise them; they wait for a decision.
+    // (An Admin / Owner who raises one is the approving authority, so it is posted at once — still recorded as an approval.)
     const selfApprove = !requiresOwner ? can('adjustment.approve', user) : can('adjustment.approve.exceptional', user);
     if (selfApprove) { applyAdjustment(a, user); return a; }
     notify({ type: 'ADJUSTMENT_APPROVAL', category: 'Stock Adjustment Approval', severity: requiresOwner ? 'critical' : 'warning', title: `Adjustment approval — ${a.id}`,
       message: `${medName(b.medicineId)} (${b.batchNo}): ${diff > 0 ? '+' : ''}${diff}. Reason: ${reason}. Requested by ${user.name}.`, refType: 'ADJUSTMENT', refId: a.id,
-      targetRoles: requiresOwner ? ['SUPER_ADMIN'] : ['STORE_INCHARGE', 'SUPER_ADMIN'], assignedTo: requiresOwner ? 'USR-0003' : 'USR-0002' });
+      targetRoles: ['ADMIN', 'SUPER_ADMIN'], assignedTo: null });
     return a;
   });
 }

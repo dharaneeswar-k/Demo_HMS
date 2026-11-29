@@ -131,7 +131,10 @@
       "hbill.view",
       "package.view",
       "audit.view",
-      "stock.request"
+      "stock.request",
+      "adjustment.view",
+      "adjustment.approve",
+      "adjustment.approve.exceptional"
     ]
   },
   {
@@ -181,7 +184,6 @@
       "supplier.view",
       "grn.view",
       "alerts.view",
-      "reports.view",
       "dashboard.view",
       "adjustment.view",
       "adjustment.request",
@@ -217,7 +219,6 @@
       "supplier.view",
       "grn.view",
       "alerts.view",
-      "reports.view",
       "dashboard.view",
       "labstock.issue",
       "grn.create",
@@ -227,7 +228,6 @@
       "batch.manage",
       "adjustment.view",
       "adjustment.request",
-      "adjustment.approve",
       "supplier.manage",
       "medicine.manage",
       "labels.print",

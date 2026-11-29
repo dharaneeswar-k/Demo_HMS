@@ -171,8 +171,8 @@ const NAV = [
   { id: 'grn', label: 'Received Stock', icon: 'package-check', href: '#/grn', perm: 'grn.view' },
   { id: 'medicines', label: 'Item List', icon: 'list', href: '#/medicines', perm: 'medicine.view', more: [STAFF, OWNER] },
   { id: 'stock-count', label: 'Daily Stock Count', icon: 'clipboard-check', href: '#/stock-count', perm: 'stockcount.do', more: [OWNER] },
-  { id: 'store-lab', label: 'Lab Supplies', icon: 'flask-conical', href: '#/store/lab', perm: 'labstock.issue', badge: 'labreq', more: [OWNER] },
-  { id: 'transfers', label: 'Store → Pharmacy', icon: 'arrow-right-left', href: '#/transfers', perm: 'inventory.view' },
+  { id: 'transfers', label: 'Store → Pharmacy', icon: 'arrow-right-left', href: '#/transfers', perm: 'inventory.view', badge: 'phreq' },
+  { id: 'store-lab', label: 'Store → Lab', icon: 'flask-conical', href: '#/store/lab', perm: 'labstock.issue', badge: 'labreq', more: [OWNER] },
   { id: 'inventory', label: 'Stock List', icon: 'boxes', href: '#/inventory', perm: 'inventory.view', hide: [MANAGER] }, // store uses Store Stock; page still opens from alerts / links
   { id: 'batches', label: 'Expiry & Batches', icon: 'calendar-clock', href: '#/batches', perm: 'batch.view' },
   { id: 'labels', label: 'Barcode Labels', icon: 'barcode', href: '#/labels', perm: 'labels.print', more: [OWNER] },
@@ -358,6 +358,8 @@ function updateBadges() {
   if (nf) { const n = store.all('orders').filter((o) => o.lab?.notification?.status === 'PENDING').length; nf.textContent = n; nf.classList.toggle('hidden', !n); }
   const ap = qs('[data-badge="approvals"]');
   if (ap) { const n = approvalItems(u).length; ap.textContent = n; ap.classList.toggle('hidden', !n); }
+  const pr = qs('[data-badge="phreq"]'); // pharmacy requests waiting — only the store sees the count
+  if (pr) { const n = canIssue(u) ? store.all('stockRequests').filter((r) => r.placeId === (store.settings().pharmacyLocationId || 'LOC-01') && r.status === 'REQUESTED').length : 0; pr.textContent = n; pr.classList.toggle('hidden', !n); }
   const sr = qs('[data-badge="stockreq"]');
   if (sr) { const n = stockReqBadge(u); sr.textContent = n; sr.classList.toggle('hidden', !n); }
   const ind = qs('[data-badge="indents"]');

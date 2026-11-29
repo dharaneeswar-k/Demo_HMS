@@ -29,7 +29,7 @@ export const ROUTES = [
   { path: '/store-log', mod: 'store-log', fn: 'render', perm: 'store.transfer', title: 'Store Log', crumbs: ['Stock', 'Store Log'], nav: 'store-log' },
   { path: '/requests', mod: 'requests', fn: 'render', perm: 'stock.request', title: 'Stock Requests', crumbs: ['Stock', 'Stock Requests'], nav: 'requests' },
   { path: '/my-stock', mod: 'my-stock', fn: 'render', perm: 'stock.request', title: 'My Stock', crumbs: ['Stock', 'My Stock'], nav: 'my-stock' },
-  { path: '/transfers', mod: 'transfers', fn: 'render', perm: 'inventory.view', title: 'Store → Pharmacy Transfers', crumbs: ['Stock', 'Transfers'], nav: 'transfers' },
+  { path: '/transfers', mod: 'transfers', fn: 'render', perm: 'inventory.view', title: 'Store → Pharmacy', crumbs: ['Stock', 'Store → Pharmacy'], nav: 'transfers' },
   { path: '/discounts', mod: 'discounts', fn: 'render', perm: 'discount.approve', title: 'Discount Approvals', crumbs: ['Approvals', 'Discounts'], nav: 'discounts' },
   { path: '/users', mod: 'users', fn: 'render', perm: 'users.manage', title: 'User Accounts', crumbs: ['System', 'User Accounts'], nav: 'users' },
   { path: '/approvals', mod: 'approvals', fn: 'render', perm: 'grn.verify', title: 'Approvals', crumbs: ['Approvals'], nav: 'approvals' },
@@ -89,7 +89,7 @@ export const ROUTES = [
   { path: '/lab/tests/:id', mod: 'lab/master', fn: 'renderTestEditor', perm: 'labtest.view', title: 'Lab Test', crumbs: ['Laboratory', 'Test Master'], nav: 'lab-tests' },
   { path: '/lab/stock', mod: 'lab/stock', fn: 'renderLabStock', perm: 'lab.kits', title: 'Lab Stock', crumbs: ['Laboratory', 'Lab Stock'], nav: 'lab-kits' },
   { path: '/lab/kits', mod: 'lab/stock', fn: 'renderLabStock', perm: 'lab.kits', title: 'Lab Stock', crumbs: ['Laboratory', 'Lab Stock'], nav: 'lab-kits' },
-  { path: '/store/lab', mod: 'lab/storeside', fn: 'renderStoreLab', perm: 'labstock.issue', title: 'Lab Supplies', crumbs: ['Stock', 'Lab Supplies'], nav: 'store-lab' },
+  { path: '/store/lab', mod: 'lab/storeside', fn: 'renderStoreLab', perm: 'labstock.issue', title: 'Store → Lab', crumbs: ['Stock', 'Store → Lab'], nav: 'store-lab' },
   // Service counter (BRD 07)
   { path: '/services', mod: 'service-counter', fn: 'render', perm: 'orders.view', title: 'Service Counter', crumbs: ['Services', 'Service Counter'], nav: 'svc' },
   { path: '/services/reconciliation', mod: 'service-counter', fn: 'renderRecon', perm: 'management.view', title: 'Services: Requested vs Billed vs Done', crumbs: ['Business', 'Service Reconciliation'], nav: 'svc-recon' },

@@ -1,16 +1,27 @@
-// Lab Supplies — the store incharge's side of lab stock. Lab requests arrive here; the store issues them
-// (earliest-expiry lot first, picked automatically), receives reagents from suppliers with lot, expiry and a
-// cold-chain check, and sees what to reorder.
+// Store → Lab — the store incharge's side of lab stock, laid out like Store → Pharmacy:
+//   Bulk transfer — lab refill suggestions on the left, the transfer sheet on the right (earliest-expiry lots, the lab confirms arrival)
+//   Lab requests — what the lab asked for: issue all, less (with a note) or say why it cannot be issued
+//   History · Lab items in store (reorder levels, write-off)
 import { store } from '../../data-service.js';
 import { currentUser, can } from '../../auth.js';
 import { userName } from '../../calculations.js';
-import { dataTable, openModal, confirmDialog } from '../../components.js';
+import { dataTable, openModal, confirmDialog, combo } from '../../components.js';
 import { toast } from '../../notifications.js';
 import { esc, fmtDateTime, fmtNum, relTime, refreshIcons } from '../../utils.js';
 import {
   KINDS, MOVE, items, item, lot, storeBalance, labBalance, storeState, lotsAt, nextExpiry, unitTxt, packTxt, packInfo, storeAttention,
-  planIssue, issueRequest, rejectRequest, storeDiscard, canRunStore, requestedUnits
+  planIssue, issueRequest, rejectRequest, storeDiscard, canRunStore, requestedUnits, suggestion, sendToLab, usableLots
 } from '../../labstock.js';
+
+/** Lab items the lab is low on that the store can send now: { k, packs, inStorePacks, bal }. */
+export function labRefillSuggestions() {
+  return items().map((k) => {
+    const s = suggestion(k); if (!s) return null;
+    const inStorePacks = Math.floor(usableLots(k.id, 'STORE').reduce((t, x) => t + x.qty, 0) / (k.packSize || 1));
+    const packs = Math.min(s.packs, inStorePacks);
+    return packs > 0 ? { k, packs, inStorePacks, bal: s.bal } : null;
+  }).filter(Boolean).sort((a, b) => a.bal / (a.k.reorderLevel || 1) - b.bal / (b.k.reorderLevel || 1));
+}
 import { coldTag, qtyBlock, levelBar, expiryTxt, lotChip, reqJourney, reqLines, openItem } from './stockui.js';
 import { icon, emptyState } from './bi.js';
 import { labKindSVG, zoneSVG, pillHTML, statePillFor } from '../../store-svg.js';
@@ -19,12 +30,12 @@ const labArt = (k, size = 'sm') => (k ? labKindSVG(k.kind, { size, name: k.name,
 
 export function renderStoreLab(view, params, query) {
   const user = currentUser(); const run = canRunStore(user);
-  const S = { tab: query.tab || 'requests', kind: '', q: '' };
+  const S = { tab: query.tab || (storeAttention().requests.length || !run ? 'requests' : 'bulk'), kind: '', q: '' };
 
   view.innerHTML = `
     <div class="page-head inv-top-bar">
       <div>
-        <p class="muted" style="margin:0">Central Store desk for laboratory supplies. Issue kits oldest-expiry first, monitor store reorder levels, and review lab deliveries.</p>
+        <p class="muted" style="margin:0">Send reagents, kits and tubes from the <strong>Central Store</strong> to the <strong>Laboratory</strong> — earliest expiry first — and answer what the lab asks for. The lab confirms what arrives.</p>
       </div>
       <div class="page-actions">
         ${run && can('grn.create', user) ? `<a class="btn btn-primary" href="#/grn/new?add=LAB" title="Lab items are received with the supplier bill in Receive Stock">${icon('package-plus')}Receive from supplier</a>` : ''}
@@ -55,16 +66,18 @@ export function renderStoreLab(view, params, query) {
         </div>
       </button>`;
 
+    const refill = labRefillSuggestions();
     view.querySelector('[data-hello]').innerHTML = `
-      ${card('requests', 'requests', 'tone-warn', a.requests.length, 'Lab Requests Waiting', a.requests.some((r) => r.urgent) ? `${a.requests.filter((r) => r.urgent).length} urgent` : a.requests.length ? 'Issue to lab oldest first' : 'All requests issued')}
+      ${card(run ? 'bulk' : 'requests', 'refill', 'tone-warn', refill.length, 'Need Lab Refill', refill.length ? 'Below the lab’s reorder level' : 'Lab shelves well stocked')}
+      ${card('requests', 'requests', 'tone-warn', a.requests.length, 'Lab Requests Waiting', a.requests.some((r) => r.urgent) ? `${a.requests.filter((r) => r.urgent).length} urgent` : a.requests.length ? 'Issue to lab oldest first' : 'Nothing waiting')}
       ${card('requests', 'inTransit', 'tone-teal', sent, 'On the Way to Lab', sent ? 'Lab confirms arrival' : 'Nothing in transit')}
-      ${card('stock', 'lab', 'tone-danger', a.toOrder.length, 'Order from Supplier', a.toOrder.length ? 'At or below store reorder' : 'Store stock healthy')}
-      ${card('stock', 'vault', 'tone-navy', a.expiring.length, 'Expiring ≤ 60 Days', a.expiring.length ? 'Issue these lots first' : 'No near-expiry lots')}`;
+      ${card('stock', 'lab', 'tone-danger', a.toOrder.length, 'Order from Supplier', a.toOrder.length ? `At or below store reorder${a.expiring.length ? ` · ${a.expiring.length} lot(s) expiring` : ''}` : 'Store stock healthy')}`;
 
     const tDefs = [
+      ...(run ? [['bulk', 'Bulk transfer', null]] : []),
       ['requests', 'Lab requests', a.requests.length],
-      ['stock', 'Lab items in store', items().length],
-      ['history', 'History', null]
+      ['history', 'History', null],
+      ['stock', 'Lab items in store', items().length]
     ];
     view.querySelector('[data-tabs]').innerHTML = tDefs.map(([id, lbl, cnt]) =>
       `<button type="button" class="inv-seg-tab ${S.tab === id ? 'active' : ''}" data-go="${id}">${lbl}${cnt ? ` <span class="inv-cnt ${id === 'requests' && a.requests.length ? 'warn' : ''}">${cnt}</span>` : ''}</button>`
@@ -76,8 +89,89 @@ export function renderStoreLab(view, params, query) {
   };
 
   const drawBody = () => {
-    ({ requests: requestsTab, stock: stockTab, history: historyTab })[S.tab](body, user, S, drawAll);
+    if (S.tab === 'bulk' && !run) S.tab = 'requests';
+    ({ bulk: bulkTab, requests: requestsTab, stock: stockTab, history: historyTab })[S.tab](body, user, S, drawAll);
     refreshIcons(body);
+  };
+  drawAll();
+}
+
+// ================= Bulk transfer (same layout as Store → Pharmacy) =================
+function bulkTab(host, user, S, redraw) {
+  const lines = S.sheet ||= []; // { kitId, packs }
+  host.innerHTML = `<div class="card-body">
+    <div class="st-tr-grid">
+      <div class="st-panel-sub">
+        <div class="st-panel-head"><h3>Refill suggestions</h3><span data-sug-all-host></span></div>
+        <div class="st-sug-list" data-sug></div>
+      </div>
+      <div class="st-panel-sub">
+        <div class="st-panel-head"><h3>Transfer sheet</h3><div data-add style="width:270px;max-width:100%"></div></div>
+        <div data-lines></div>
+        <div class="card-body" style="border-top:1px solid var(--h-line-2)">
+          <div class="form-grid"><div class="field col-12"><label>Note for the lab</label><input class="input" data-note placeholder="e.g. Weekly top-up" value="${esc(S.note || '')}"></div></div>
+        </div>
+        <div class="st-tr-foot">
+          <div class="muted small" data-total></div>
+          <button type="button" class="btn btn-primary btn-lg" data-send>${icon('send')}Send to Lab</button>
+        </div>
+      </div>
+    </div></div>`;
+
+  const inStorePacks = (k) => Math.floor(usableLots(k.id, 'STORE').reduce((t, x) => t + x.qty, 0) / (k.packSize || 1));
+  const add = (kitId, packs = 1) => { const l = lines.find((x) => x.kitId === kitId); if (l) l.packs = Number(l.packs || 0) + packs; else lines.push({ kitId, packs }); };
+  const drawSug = () => {
+    const sug = labRefillSuggestions().filter((x) => !lines.some((l) => l.kitId === x.k.id));
+    host.querySelector('[data-sug-all-host]').innerHTML = sug.length ? `<button type="button" class="btn btn-secondary btn-sm" data-sug-all>${icon('list-plus')}Add all (${sug.length})</button>` : '';
+    host.querySelector('[data-sug]').innerHTML = sug.length
+      ? sug.map((x) => `<div class="st-sug-row">
+          <div class="st-sug-ic">${labArt(x.k, 'sm')}</div>
+          <div class="st-sug-body"><strong title="${esc(x.k.name)}">${esc(x.k.name)}</strong>
+            <div class="st-sug-meta">Lab ${unitTxt(x.k, labBalance(x.k.id))} / Min ${x.k.reorderLevel} · Store ${packTxt(x.k, x.inStorePacks)}</div></div>
+          <button type="button" class="btn btn-secondary btn-sm" data-sug-add="${x.k.id}" data-q="${x.packs}">${icon('plus')}${packTxt(x.k, x.packs)}</button>
+        </div>`).join('')
+      : emptyState('check-circle-2', 'Lab shelves are well stocked', 'No lab item is below its reorder level — or the store has none of it to send.');
+    host.querySelectorAll('[data-sug-add]').forEach((b) => { b.onclick = () => { add(b.dataset.sugAdd, Number(b.dataset.q)); drawAll(); }; });
+    host.querySelector('[data-sug-all]')?.addEventListener('click', () => { sug.forEach((x) => add(x.k.id, x.packs)); drawAll(); });
+  };
+  const planHTML = (l) => {
+    const k = item(l.kitId); const n = Math.max(0, Math.floor(Number(l.packs) || 0));
+    if (!n) return '<span class="muted small">Enter packs</span>';
+    const p = planIssue(l.kitId, n);
+    return p.short > 0 ? `<span class="text-danger small">${icon('alert-triangle')}Store has only ${packTxt(k, inStorePacks(k))}</span>`
+      : p.lines.map((x) => `<div class="small">${unitTxt(k, x.qty)} · ${lotChip(lot(x.lotId))} ${expiryTxt(lot(x.lotId), { short: true })}</div>`).join('');
+  };
+  const total = () => {
+    const ok = lines.filter((l) => Number(l.packs) > 0);
+    host.querySelector('[data-total]').innerHTML = ok.length ? `<strong>${ok.length}</strong> item(s) · <strong>${fmtNum(ok.reduce((t, l) => t + Number(l.packs), 0))}</strong> pack(s) · earliest expiry lots first` : 'Add items to build the transfer';
+  };
+  const drawLines = () => {
+    const el = host.querySelector('[data-lines]');
+    el.innerHTML = lines.length ? `<div class="table-scroll"><table class="table dense"><thead><tr><th style="min-width:200px">Item</th><th>Lots to send (FEFO)</th><th class="ta-right">In store</th><th style="width:96px">Packs</th><th></th></tr></thead><tbody>
+      ${lines.map((l, i) => { const k = item(l.kitId); return `<tr data-i="${i}">
+        <td><div class="inv-tbl-med"><div class="inv-tbl-ic">${labArt(k, 'sm')}</div><div><div class="cell-main">${esc(k.name)}</div><div class="cell-sub">${esc(packInfo(k))}${k.storage === 'COLD' ? ' · cold' : ''} · lab has ${unitTxt(k, labBalance(k.id))}</div></div></div></td>
+        <td data-plan>${planHTML(l)}</td>
+        <td class="ta-right mono ws-nowrap">${packTxt(k, inStorePacks(k))}</td>
+        <td><input class="input input-sm ta-right mono" style="min-width:68px" type="number" min="1" step="1" data-qty value="${l.packs}"></td>
+        <td><button type="button" class="btn btn-ghost btn-sm text-danger" data-rm>${icon('x')}</button></td></tr>`; }).join('')}</tbody></table></div>`
+      : emptyState('package-open', 'No items on the transfer sheet', 'Add from the suggestions on the left or search above.');
+    total(); refreshIcons(el);
+  };
+  const drawAll = () => { drawSug(); drawLines(); refreshIcons(host); };
+  const L = host.querySelector('[data-lines]');
+  L.addEventListener('input', (e) => { const tr = e.target.closest('tr[data-i]'); if (tr && e.target.matches('[data-qty]')) { lines[+tr.dataset.i].packs = e.target.value; tr.querySelector('[data-plan]').innerHTML = planHTML(lines[+tr.dataset.i]); total(); refreshIcons(tr); } });
+  L.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-i]'); if (tr && e.target.closest('[data-rm]')) { lines.splice(+tr.dataset.i, 1); drawAll(); } });
+  host.querySelector('[data-note]').oninput = (e) => { S.note = e.target.value; };
+  combo(host.querySelector('[data-add]'), { options: () => items().filter((k) => inStorePacks(k) > 0).map((k) => ({ value: k.id, label: k.name, sub: `Store ${packTxt(k, inStorePacks(k))} · Lab ${unitTxt(k, labBalance(k.id))}`, keywords: KINDS[k.kind]?.label || '' })), placeholder: 'Add lab item from store…', onChange: (v) => { if (v) { add(v, 1); drawAll(); } } });
+  host.querySelector('[data-send]').onclick = async () => {
+    const send = lines.map((l) => ({ kitId: l.kitId, packs: Math.floor(Number(l.packs) || 0) })).filter((l) => l.packs > 0);
+    if (!send.length) { toast('Enter how many packs to send.', 'error'); return; }
+    if (!(await confirmDialog({ title: 'Send to the Lab?', iconName: 'send', confirmLabel: 'Send', message: `<strong>${send.length}</strong> item(s), <strong>${fmtNum(send.reduce((t, l) => t + l.packs, 0))}</strong> pack(s) leave the Central Store now. The lab confirms what arrives.` }))) return;
+    try {
+      const r = sendToLab({ lines: send, note: S.note || '' }, user);
+      S.sheet = []; S.note = ''; S.tab = 'requests';
+      toast(`${r.id} is on the way to the lab. It shows in the lab's stock once they confirm.`, 'success', 'Sent to lab'); redraw();
+    } catch (e) { toast(e.message, 'error'); }
   };
   drawAll();
 }

@@ -1,13 +1,20 @@
-// Store → Pharmacy transfers (BRD module 05): Store −qty, Pharmacy +qty in one transaction, with full history.
+// Store → Pharmacy (BRD module 05). Same desk layout as Store → Lab:
+//   Bulk transfer — refill suggestions on the left, the transfer sheet on the right (Store −qty, Pharmacy +qty in one step)
+//   Pharmacy requests — what the pharmacy asked the store for: give all, give less, or reject with a reason
+//   Transfer history
 import { store } from '../data-service.js';
 import { currentUser, can } from '../auth.js';
 import { STORE_LOC, medicineStock, batchBalance, batchStatus, fefoBatches, medName, userName } from '../calculations.js';
 import { transferStock } from '../services.js';
 import { emptyState, combo, dataTable, openModal, confirmDialog } from '../components.js';
 import { toast } from '../notifications.js';
-import { esc, icon, fmtINR, fmtNum, fmtDate, fmtDateTime, refreshIcons } from '../utils.js';
-import { isSellable } from '../stock-items.js';
-import { medFormSVG, zoneSVG, statePillFor, classifyStorage } from '../store-svg.js';
+import { esc, icon, fmtINR, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons } from '../utils.js';
+import { isSellable, PHARMACY_ID } from '../stock-items.js';
+import { requests as stockRequests, planFrom, issueRequest, rejectRequest, canIssue, STATUS as REQ_STATUS } from '../stock-requests.js';
+import { medFormSVG, zoneSVG, statePillFor, pillHTML, classifyStorage } from '../store-svg.js';
+
+/** Requests the pharmacy raised to the store (oldest urgent first). */
+export const pharmacyRequests = () => stockRequests((r) => r.placeId === PHARMACY_ID() && r.status === 'REQUESTED').sort((a, b) => (b.urgent - a.urgent) || a.at.localeCompare(b.at));
 
 const storeBatches = (mid) => fefoBatches(mid, STORE_LOC()).filter((b) => batchStatus(b) !== 'EXPIRED');
 export function refillSuggestions() {
@@ -18,10 +25,10 @@ export function refillSuggestions() {
 export function render(view, params, query) {
   const user = currentUser();
   const canMove = can('store.transfer');
-  let tab = query.focus ? 'history' : canMove ? 'new' : 'history';
+  const reqs = pharmacyRequests();
+  let tab = query.tab || (query.focus ? 'history' : canMove ? (reqs.length ? 'requests' : 'new') : 'requests');
   const sug = refillSuggestions();
-  const month = new Date().toISOString().slice(0, 7);
-  const thisMonth = store.all('transfers').filter((t) => t.at.slice(0, 7) === month);
+  const onWay = stockRequests((r) => r.placeId === PHARMACY_ID() && r.status === 'ISSUED');
   const storeUnits = store.all('medicines').reduce((t, m) => t + medicineStock(m.id).store, 0);
   const shelfUnits = store.all('medicines').reduce((t, m) => t + medicineStock(m.id).pharmacy, 0);
   const allTr = store.all('transfers');
@@ -29,12 +36,15 @@ export function render(view, params, query) {
   view.innerHTML = `
     <div class="page-head inv-top-bar">
       <div>
-        <p class="muted" style="margin:0">All supplier stock arrives in the <strong>Central Store</strong>. Move sellable medicines and consumables to the <strong>Pharmacy</strong> shelf in one FEFO step.</p>
+        <p class="muted" style="margin:0">All supplier stock arrives in the <strong>Central Store</strong>. Move sellable medicines and consumables to the <strong>Pharmacy</strong> shelf in one FEFO step, and answer what the pharmacy asks for.</p>
+      </div>
+      <div class="page-actions">
+        ${!canMove && can('stock.request') ? `<a class="btn btn-primary" href="#/my-stock?place=${PHARMACY_ID()}">${icon('send')}Ask the store</a>` : ''}
       </div>
     </div>
 
     <section class="inv-zones" aria-label="Store to Pharmacy overview">
-      <div class="inv-zone-card static">
+      <div class="inv-zone-card static" data-tab="new" role="button">
         <div class="inv-zone-ic ${sug.length ? 'tone-warn' : 'tone-ok'}">${zoneSVG('refill')}</div>
         <div class="inv-zone-body">
           <span class="inv-zone-lbl">Need Pharmacy Refill</span>
@@ -42,12 +52,12 @@ export function render(view, params, query) {
           <span class="inv-zone-sub">${sug.length ? 'Below reorder level on shelf' : 'Pharmacy shelves well stocked'}</span>
         </div>
       </div>
-      <div class="inv-zone-card static">
-        <div class="inv-zone-ic tone-teal">${zoneSVG('inTransit')}</div>
+      <div class="inv-zone-card static" data-tab="requests" role="button">
+        <div class="inv-zone-ic ${reqs.length ? 'tone-warn' : 'tone-ok'}">${zoneSVG('requests')}</div>
         <div class="inv-zone-body">
-          <span class="inv-zone-lbl">Transfers This Month</span>
-          <strong class="inv-zone-val">${fmtNum(thisMonth.length)}</strong>
-          <span class="inv-zone-sub">${fmtNum(thisMonth.reduce((t, x) => t + x.totalQty, 0))} units moved</span>
+          <span class="inv-zone-lbl">Pharmacy Requests Waiting</span>
+          <strong class="inv-zone-val">${fmtNum(reqs.length)}</strong>
+          <span class="inv-zone-sub">${reqs.some((r) => r.urgent) ? `${reqs.filter((r) => r.urgent).length} urgent` : onWay.length ? `${onWay.length} on the way — pharmacy confirms` : reqs.length ? 'Answer oldest first' : 'Nothing waiting'}</span>
         </div>
       </div>
       <div class="inv-zone-card static">
@@ -71,7 +81,8 @@ export function render(view, params, query) {
     <section class="inv-workbench card">
       <div class="inv-seg-header">
         <div class="inv-seg-tabs" role="tablist">
-          ${canMove ? `<button type="button" class="inv-seg-tab ${tab === 'new' ? 'active' : ''}" data-tab="new">New transfer</button>` : ''}
+          ${canMove ? `<button type="button" class="inv-seg-tab ${tab === 'new' ? 'active' : ''}" data-tab="new">Bulk transfer</button>` : ''}
+          <button type="button" class="inv-seg-tab ${tab === 'requests' ? 'active' : ''}" data-tab="requests">Pharmacy requests${reqs.length ? ` <span class="inv-cnt warn">${reqs.length}</span>` : ''}</button>
           <button type="button" class="inv-seg-tab ${tab === 'history' ? 'active' : ''}" data-tab="history">Transfer history <span class="inv-cnt">${allTr.length}</span></button>
         </div>
       </div>
@@ -80,11 +91,14 @@ export function render(view, params, query) {
 
   const body = view.querySelector('[data-body]');
   const draw = () => {
+    if (tab === 'new' && !canMove) tab = 'requests';
     view.querySelectorAll('[data-tab]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tab === tab);
+      if (b.classList.contains('inv-seg-tab')) b.classList.toggle('active', b.dataset.tab === tab);
       b.onclick = () => { tab = b.dataset.tab; draw(); };
     });
-    tab === 'new' ? newTransfer(body, user, () => { tab = 'history'; draw(); }) : history(body, query.focus);
+    if (tab === 'new') newTransfer(body, user, () => { tab = 'history'; draw(); });
+    else if (tab === 'requests') requestsTab(body, user, () => render(view, params, { tab: 'requests' }));
+    else history(body, query.focus);
     refreshIcons(view);
   };
   draw();
@@ -156,7 +170,7 @@ function newTransfer(host, user, done) {
         return `<tr data-i="${i}"><td><div class="inv-tbl-med"><div class="inv-tbl-ic">${m ? medFormSVG(m, m.category, { size: 'sm' }) : ''}</div><div class="cell-main">${esc(medName(b.medicineId))}</div></div></td>
           <td><select class="input input-sm" data-batch>${storeBatches(b.medicineId).map((x) => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>${esc(x.batchNo)} · exp ${fmtDate(x.expiryDate)}</option>`).join('')}</select></td>
           <td class="ta-right mono">${fmtNum(batchBalance(b.id, STORE_LOC()))}</td><td class="ta-right mono">${fmtNum(s.pharmacy)}</td>
-          <td><input class="input input-sm ta-right mono" type="number" min="1" step="1" data-qty value="${l.qty}"></td>
+          <td><input class="input input-sm ta-right mono" style="min-width:72px" type="number" min="1" step="1" data-qty value="${l.qty}"></td>
           <td><button type="button" class="btn btn-ghost btn-sm text-danger" data-rm>${icon('x')}</button></td></tr>`;
       }).join('')}</tbody></table></div>`
       : emptyState('package-open', 'No items on transfer sheet', 'Add from suggestions on the left or search above.');
@@ -178,6 +192,66 @@ function newTransfer(host, user, done) {
     try { const t = transferStock({ items, remarks: host.querySelector('[data-remarks]').value, receivedBy: host.querySelector('[data-rcv]').value }, user); toast(`${t.id} completed. Pharmacy stock updated.`); showNote(t); done(); } catch (e) { toast(e.message, 'error'); }
   };
   drawAll();
+}
+
+// ================= Pharmacy requests =================
+/** What the pharmacy asked the store for. The store gives all, less (with a note) or rejects with a reason;
+ *  what is given is "on the way" until the pharmacy confirms it in My Stock. */
+function requestsTab(host, user, redraw) {
+  const run = canIssue(user);
+  const waiting = pharmacyRequests();
+  const earlier = stockRequests((r) => r.placeId === PHARMACY_ID() && r.status !== 'REQUESTED').slice(0, 10);
+  host.innerHTML = `<div class="ls">
+    ${waiting.length ? `<div class="ls-reqs">${waiting.map((r) => phCard(r, run)).join('')}</div>`
+      : `<div class="ls-reqs"><div class="ls-allgood">${icon('badge-check')}<div class="grow"><b>No pharmacy requests waiting.</b><span>When the pharmacy asks the store for stock, it appears here with the batches to send already picked (earliest expiry first).</span></div></div></div>`}
+    ${earlier.length ? `<h3 class="ls-subhead">Earlier requests</h3><div class="ls-reqs">${earlier.map((r) => `<article class="ls-req ls-req-${r.status.toLowerCase()}">
+        <header><div><h3><a href="#/requests?open=${r.id}">${esc(r.id)}</a> ${r.urgent ? pillHTML('Urgent', 'danger', 'zap') : ''}</h3><small class="muted">from ${esc(userName(r.by))} · ${relTime(r.at)}${r.issue ? ` · given by ${esc(userName(r.issue.by))}` : ''}${r.receive ? ` · received by ${esc(userName(r.receive.by))}` : ''}</small></div>${statePillFor(r.status, REQ_STATUS[r.status]?.label)}</header>
+        <div class="small">${r.lines.map((l) => `${esc(medName(l.medicineId))} <b>${l.givenQty != null ? `${fmtNum(l.givenQty)} of ` : ''}${fmtNum(l.qty)}</b>`).join(' · ')}</div>
+        ${r.reject ? `<p class="ls-note">${icon('message-square')}<span><b>Store:</b> ${esc(r.reject.reason)}</span></p>` : ''}
+      </article>`).join('')}</div>` : ''}</div>`;
+
+  if (run) host.querySelectorAll('[data-ph-card]').forEach((card) => { // the pharmacy sees its request, without the store's controls
+    const r = stockRequests().find((x) => x.id === card.dataset.phCard);
+    const upd = () => r.lines.forEach((l) => {
+      const n = Math.max(0, Math.floor(+card.querySelector(`[data-p="${l.medicineId}"]`).value || 0));
+      const p = planFrom(l.medicineId, n);
+      card.querySelector(`[data-plan="${l.medicineId}"]`).innerHTML = n === 0 ? '<span class="muted small">Not sending</span>'
+        : p.short > 0 ? `<span class="text-danger small">${icon('alert-triangle')}Store has only ${fmtNum(n - p.short)} usable — send fewer</span>`
+          : p.lines.map((x) => `<div class="small">${fmtNum(x.qty)} from batch <span class="mono">${esc(x.batchNo)}</span>${x.expiryDate ? ` · exp ${fmtDate(x.expiryDate)}` : ''}</div>`).join('');
+      refreshIcons(card);
+    });
+    card.querySelectorAll('[data-p]').forEach((i) => { i.oninput = upd; });
+    card.querySelectorAll('[data-pm]').forEach((b) => { b.onclick = () => { const i = card.querySelector(`[data-p="${b.dataset.k}"]`); i.value = Math.max(0, (+i.value || 0) + (+b.dataset.pm)); upd(); }; });
+    upd();
+    card.querySelector('[data-go]')?.addEventListener('click', () => {
+      const give = Object.fromEntries(r.lines.map((l) => [l.medicineId, card.querySelector(`[data-p="${l.medicineId}"]`).value]));
+      const less = r.lines.some((l) => Number(give[l.medicineId]) < l.qty); const note = card.querySelector('[data-note]').value;
+      if (less && !note.trim()) { toast('You are giving less than asked — write a short note for the pharmacy.', 'warning'); card.querySelector('[data-note]').focus(); return; }
+      try { issueRequest(r.id, { give, note }, user); toast(`${r.id} is on the way. The pharmacy confirms it in My Stock.`, 'success', 'Sent to pharmacy'); redraw(); } catch (e) { toast(e.message, 'error'); }
+    });
+    card.querySelector('[data-no]')?.addEventListener('click', async () => {
+      const res = await confirmDialog({ title: `Cannot give ${r.id}?`, tone: 'danger', iconName: 'x-circle', reason: true, reasonLabel: 'Tell the pharmacy why', reasonPlaceholder: 'e.g. Out of stock — ordered from supplier', confirmLabel: 'Send to pharmacy' });
+      if (!res) return; try { rejectRequest(r.id, res.reason, user); toast('The pharmacy has been told.'); redraw(); } catch (e) { toast(e.message, 'error'); }
+    });
+  });
+}
+
+function phCard(r, run) {
+  return `<article class="ls-req ls-req-requested ls-issue ${r.urgent ? 'urgent' : ''}" data-ph-card="${r.id}">
+    <header><div><h3>${esc(r.id)} ${r.urgent ? pillHTML('Urgent', 'danger', 'zap') : ''}</h3><small class="muted">from ${esc(userName(r.by))} (Pharmacy) · asked ${relTime(r.at)} · ${fmtDateTime(r.at)}</small></div>${statePillFor('REQUESTED')}</header>
+    ${r.note ? `<p class="ls-note">${icon('message-square')}<span><b>Pharmacy:</b> ${esc(r.note)}</span></p>` : ''}
+    <div class="ls-issue-lines">${r.lines.map((l) => {
+      const m = store.get('medicines', l.medicineId); const s = medicineStock(l.medicineId); const can = s.store;
+      return `<div class="ls-issue-line">
+        <div class="st-ls-line-ic">${m ? medFormSVG(m, m.category, { size: 'sm', cold: classifyStorage(m.storage).key === 'cold' }) : ''}</div>
+        <div class="ls-line-name"><b>${esc(medName(l.medicineId))}</b><small>shelf has ${fmtNum(s.pharmacy)}${m?.reorderLevel ? ` · min ${m.reorderLevel}` : ''}</small></div>
+        <div class="ls-asked"><small>Pharmacy asked</small><b>${fmtNum(l.qty)}</b></div>
+        <div class="ls-asked"><small>In store</small><b class="${can < l.qty ? 'text-danger' : ''}">${fmtNum(can)}</b></div>
+        ${run ? `<div class="ls-step"><button class="icon-btn" data-pm="-1" data-k="${l.medicineId}" aria-label="Fewer">${icon('minus')}</button><input class="input" type="number" min="0" max="${l.qty}" value="${Math.min(l.qty, can)}" data-p="${l.medicineId}" aria-label="Quantity to give"><button class="icon-btn" data-pm="1" data-k="${l.medicineId}" aria-label="More">${icon('plus')}</button></div>` : '<div></div>'}
+        <div class="ls-plan" data-plan="${l.medicineId}"></div></div>`;
+    }).join('')}</div>
+    ${run ? `<footer class="ls-compose-foot"><input class="input grow" data-note placeholder="Note for the pharmacy (needed if you give less than asked)"><button class="btn btn-ghost" data-no>${icon('x-circle')}Cannot give</button><button class="btn btn-primary btn-lg" data-go>${icon('send')}Send to pharmacy</button></footer>` : ''}
+  </article>`;
 }
 
 function noteHTML(t) {

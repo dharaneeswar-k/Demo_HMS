@@ -64,13 +64,14 @@ function stock(med = 'Dolo 650', qty = 40, shelf = 0, extra = {}) {
 const expire = (b) => { store.get('batches', b.id).expiryDate = addDays(-3); store.touch(); };
 
 // ================= S — set-up and ledger =================
-T('ST-001', 'Seed', 'Store user has the store permissions (receive, post, transfer, approve corrections, lab issue)', () => {
+T('ST-001', 'Seed', 'Store user has the store permissions (receive, post, transfer, raise corrections, lab issue) — but no reports and no approving corrections', () => {
   const u = st(); eq(u.role, 'STORE_INCHARGE');
-  ['grn.create', 'grn.post', 'store.transfer', 'adjustment.approve', 'batch.manage', 'labstock.issue', 'medicine.manage', 'supplier.manage'].forEach((p) => ok(A.can(p, u), 'missing ' + p));
+  ['grn.create', 'grn.post', 'store.transfer', 'adjustment.request', 'batch.manage', 'labstock.issue', 'medicine.manage', 'supplier.manage'].forEach((p) => ok(A.can(p, u), 'missing ' + p));
+  ['reports.view', 'adjustment.approve', 'adjustment.approve.exceptional'].forEach((p) => ok(!A.can(p, u), 'should not have ' + p));
 });
 T('ST-002', 'Seed', 'Pharmacy staff can see stock but cannot post receipts, transfer, or manage batches', () => {
   const u = ph(); ok(A.can('inventory.view', u));
-  ['grn.post', 'store.transfer', 'batch.manage', 'adjustment.approve'].forEach((p) => ok(!A.can(p, u), 'should not have ' + p));
+  ['grn.post', 'store.transfer', 'batch.manage', 'adjustment.approve', 'reports.view'].forEach((p) => ok(!A.can(p, u), 'should not have ' + p));
 });
 T('ST-003', 'Seed', 'Central Store and Pharmacy are two different stock locations', () => {
   ok(STORE() !== SHELF()); ok(store.get('locations', STORE())); ok(store.get('locations', SHELF()));
@@ -208,28 +209,32 @@ T('ST-040', 'Correction', 'A correction needs a reason and a description, and mu
   throws(() => SV.requestAdjustment({ batchId: b.id, physicalQty: 9, reason: 'Damaged stock', notes: ' ', locationId: STORE() }, st()), /Describe/);
   throws(() => SV.requestAdjustment({ batchId: b.id, physicalQty: 10, reason: 'Damaged stock', notes: 'x', locationId: STORE() }, st()), /no adjustment needed/);
 });
-T('ST-041', 'Correction', 'A small store correction by the store in-charge is applied at once, to the store only', () => {
+T('ST-041', 'Correction', 'A store correction waits for the Admin / Owner — stock does not change until they approve, then only the store changes', () => {
   const b = stock('Dolo 650', 10, 4);
   const a = SV.requestAdjustment({ batchId: b.id, physicalQty: 4, reason: 'Damaged stock', notes: 'Wet', locationId: STORE() }, st());
-  eq(a.status, 'APPROVED'); eq(bal(b, STORE()), 4); eq(bal(b, SHELF()), 4);
+  eq(a.status, 'PENDING_APPROVAL'); eq(bal(b, STORE()), 6); ok(!SV.canDecideAdjustment(a, st()), 'store cannot approve');
+  throws(() => SV.approveAdjustment(a.id, st()), /not allowed/);
+  SV.approveAdjustment(a.id, adminU()); eq(bal(b, STORE()), 4); eq(bal(b, SHELF()), 4);
 });
-T('ST-042', 'Correction', 'Pharmacy staff raise, the store approves; nobody approves their own', () => {
+T('ST-042', 'Correction', 'Pharmacy staff raise, the Admin approves; neither the pharmacy nor the store can', () => {
   const b = stock('Dolo 650', 10, 6);
   const a = SV.requestAdjustment({ batchId: b.id, physicalQty: 5, reason: 'Damaged stock', notes: 'Torn strip', locationId: SHELF() }, ph());
-  eq(a.status, 'PENDING_APPROVAL'); ok(!SV.canDecideAdjustment(a, ph()));
-  SV.approveAdjustment(a.id, st()); eq(bal(b, SHELF()), 5);
+  eq(a.status, 'PENDING_APPROVAL'); ok(!SV.canDecideAdjustment(a, ph())); ok(!SV.canDecideAdjustment(a, st()));
+  ok(store.all('notifications').some((n) => n.refId === a.id && (n.targetRoles || []).includes('ADMIN') && !(n.targetRoles || []).includes('STORE_INCHARGE')), 'admin told, store not');
+  SV.approveAdjustment(a.id, adminU()); eq(bal(b, SHELF()), 5);
 });
-T('ST-043', 'Correction', 'More than 50 units (or ₹5,000) needs the owner', () => {
+T('ST-043', 'Correction', 'More than 50 units (or ₹5,000) is marked high value; Admin or Owner approves, never the store', () => {
   const b = stock('Dolo 650', 120);
   const a = SV.requestAdjustment({ batchId: b.id, physicalQty: 10, reason: 'Count mismatch', notes: 'Recount', locationId: STORE() }, st());
-  eq(a.status, 'PENDING_OWNER_APPROVAL'); ok(!SV.canDecideAdjustment(a, st()));
+  eq(a.status, 'PENDING_OWNER_APPROVAL'); ok(!SV.canDecideAdjustment(a, st())); ok(SV.canDecideAdjustment(a, adminU())); ok(SV.canDecideAdjustment(a, owner()));
   SV.approveAdjustment(a.id, owner()); eq(bal(b, STORE()), 10);
 });
-T('ST-044', 'Correction', 'Rejecting a correction needs a reason and leaves the stock as it was', () => {
+T('ST-044', 'Correction', 'Rejecting a correction needs a reason and leaves the stock as it was; the store cannot reject', () => {
   const b = stock('Dolo 650', 10, 6);
   const a = SV.requestAdjustment({ batchId: b.id, physicalQty: 5, reason: 'Damaged stock', notes: 'x', locationId: SHELF() }, ph());
-  throws(() => SV.rejectAdjustment(a.id, st(), ''), /reason/);
-  eq(SV.rejectAdjustment(a.id, st(), 'Found it').status, 'REJECTED'); eq(bal(b, SHELF()), 6);
+  throws(() => SV.rejectAdjustment(a.id, adminU(), ''), /reason/);
+  throws(() => SV.rejectAdjustment(a.id, st(), 'No'), /not allowed/);
+  eq(SV.rejectAdjustment(a.id, adminU(), 'Found it').status, 'REJECTED'); eq(bal(b, SHELF()), 6);
 });
 
 // ================= B — batches: quarantine, expiry, supplier return =================
@@ -734,6 +739,64 @@ T('ST-123', 'Store Log', 'Every line adds up: after = before − given (or + ret
   A.logout(); A.login('pharmacy', 'demo123', false);
   try { const t2 = await screen('#/store-log', 800); ok(!/Recorded automatically/.test(t2), 'pharmacy cannot open the store log'); }
   finally { A.logout(); A.login('owner', 'demo123', false); }
+});
+
+// ================= Store → Pharmacy and Store → Lab — one desk layout =================
+T('ST-124', 'Desks', 'Store → Pharmacy lists what the pharmacy asked for; the store sees Bulk transfer / Pharmacy requests / History, the pharmacy sees “Ask the store”', async () => {
+  await mods(); const TR = await import('../assets/js/modules/transfers.js');
+  const { request: r } = RQ.raiseRequest({ placeId: W.ph, lines: [{ medicineId: M('Pan 40').id, qty: 6 }], urgent: true }, ph());
+  ok(TR.pharmacyRequests().some((x) => x.id === r.id), 'request listed for the store');
+  A.logout(); A.login('store', 'demo123', false);
+  try {
+    const t1 = await screen('#/transfers?tab=requests', 1200);
+    ok(/Bulk transfer/.test(t1) && /Pharmacy requests/.test(t1) && /Transfer history/.test(t1), 'three tabs');
+    ok(t1.includes(r.id) && /Pharmacy asked/i.test(t1) && /Send to pharmacy/.test(t1), 'request card with give / reject');
+  } finally { A.logout(); A.login('owner', 'demo123', false); }
+  A.logout(); A.login('pharmacy', 'demo123', false);
+  try { const t2 = await screen('#/transfers', 1000); ok(/Ask the store/.test(t2), 'pharmacy: Ask the store ' + t2.slice(0, 160)); ok(!/Bulk transfer/.test(t2), 'pharmacy: no bulk transfer'); ok(!/Send to pharmacy/.test(t2), 'pharmacy: no send button'); }
+  finally { A.logout(); A.login('owner', 'demo123', false); }
+  RQ.rejectRequest(r.id, 'Test over', st());
+  ok(!TR.pharmacyRequests().some((x) => x.id === r.id), 'gone once answered');
+});
+T('ST-125', 'Desks', 'Store → Lab refill suggestions: lab items below the lab’s reorder level, never more packs than the store has', async () => {
+  const SS = await import('../assets/js/modules/lab/storeside.js');
+  const sug = SS.labRefillSuggestions();
+  sug.forEach((x) => {
+    ok(LS.labBalance(x.k.id) <= x.k.reorderLevel, x.k.name + ' is low in the lab');
+    ok(x.packs >= 1 && x.packs <= x.inStorePacks, x.k.name + ': packs within store stock');
+  });
+  const k = sug[0]?.k; if (!k) return;
+  const before = LS.storeBalance(k.id);
+  const s = LS.sendToLab({ lines: [{ kitId: k.id, packs: sug[0].packs }] }, st());
+  eq(before - LS.storeBalance(k.id), sug[0].packs * k.packSize, 'store goes down by the packs sent');
+  ok(!SS.labRefillSuggestions().some((x) => x.k.id === k.id), 'not suggested again while on the way');
+  ok(s.status === 'ISSUED', 'lab still confirms arrival');
+});
+T('ST-126', 'Desks', 'Store → Lab has the same tabs as Store → Pharmacy, and both sit together in the menu', async () => {
+  A.logout(); A.login('store', 'demo123', false);
+  try {
+    const t = await screen('#/store/lab?tab=bulk', 1200);
+    ok(/Bulk transfer/.test(t) && /Lab requests/.test(t) && /History/.test(t), 'tabs');
+    ok(/Refill suggestions/.test(t) && /Transfer sheet/.test(t) && /Send to Lab/.test(t), 'bulk transfer sheet');
+    const nav = [...document.querySelectorAll('aside a, nav a')].map((a) => a.textContent.trim().replace(/\s*\d+$/, ''));
+    const i = nav.indexOf('Store → Pharmacy'); ok(i >= 0 && nav[i + 1] === 'Store → Lab', 'menu: Store → Pharmacy then Store → Lab');
+  } finally { A.logout(); A.login('owner', 'demo123', false); }
+});
+
+// ================= Who sees what =================
+T('ST-127', 'Access', 'Reports are hidden from the store and the pharmacy (menu and page); the owner still has them', async () => {
+  const navText = () => [...document.querySelectorAll('aside a, nav a')].map((a) => a.textContent.trim());
+  for (const who of ['store', 'pharmacy']) {
+    A.logout(); A.login(who, 'demo123', false);
+    try {
+      await screen('#/home', 900);
+      ok(!navText().some((x) => /^Reports/.test(x)), who + ': no Reports in menu');
+      const t = await screen('#/reports', 900);
+      ok(!/Export/.test(t) || /not allowed|no access|permission/i.test(t), who + ': reports page blocked');
+    } finally { A.logout(); A.login('owner', 'demo123', false); }
+  }
+  ok(A.can('reports.view', owner()), 'owner keeps reports');
+  ok(A.can('adjustment.approve', adminU()) && A.can('adjustment.approve.exceptional', adminU()), 'admin approves corrections');
 });
 
 // ---------------- runner ----------------

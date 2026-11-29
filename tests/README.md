@@ -48,7 +48,7 @@ The helpers `bill`, `ready`, `done`, `enter`, `informed` and `view` are at the t
 
 # Central Store tests
 
-`store.tests.js` holds **88 automated tests** for the Central Store (ST-001 … ST-123). Run them the same way:
+`store.tests.js` holds **92 automated tests** for the Central Store (ST-001 … ST-127). Run them the same way:
 
 ```js
 await (await import('./tests/store.tests.js')).runStoreTests()
@@ -59,7 +59,7 @@ await (await import('./tests/store.tests.js')).runStoreTests()
 | Seed | 5 | Store / pharmacy permissions, two stock locations, no negative stock, every movement has a reason, user, location and a correct running balance |
 | GRN | 17 | Receipt checks (supplier, invoice, documents, duplicates, dates, batches); posting goes to the store only; batch merge; owner approval for short qty, expired batches and inactive suppliers; who may post, reject, send back and cancel |
 | Transfer | 7 | Store → Pharmacy moves stock in one step; limits, expired / quarantined blocked, all-or-nothing, only the store transfers, refill suggestions |
-| Correction | 5 | Reason and description required; small ones applied at once; pharmacy raises, store approves, nobody approves their own; > 50 units or ₹5,000 needs the owner |
+| Correction | 5 | Reason and description required; store and pharmacy only raise — the Admin or the Owner approves or rejects, stock changes only after that; > 50 units or ₹5,000 is marked high value |
 | Batch | 6 | Quarantine, expired write-off, supplier return: rules, reasons and who may do them |
 | Links | 4 | Store stock cannot be sold at the counter; ward indents come from the pharmacy shelf; lab supplies leave the store and reach the lab |
 | Alerts | 4 | The store sees its own work (receipts, low stock, expiry) and not pharmacy refunds, bill cancellations or cash closing |
@@ -69,4 +69,6 @@ await (await import('./tests/store.tests.js')).runStoreTests()
 | Requests | 7 | A place asks only for its own place; the store gives all, less or rejects (with a reason); stock waits “on the way” until the place confirms; short arrivals are found or written off; Housekeeping is handed items directly with a name; the lab’s kits go to its own flow; alerts reach the store and the place only; the pharmacy can ask too |
 | My Stock | 2 | Use is recorded for a patient on wards, for the department elsewhere, waste needs a note; unused items go back to the store |
 | Store Log | 3 | Every hand-over is logged by itself from the ledgers: who gave, to which place, who received (or still on the way), store stock before → after; direct hand-overs name the person; returns, pharmacy transfers and lab issues are in the same log; numbers always add up; store / owner only |
+| Desks | 3 | Store → Pharmacy and Store → Lab share one layout (Bulk transfer · Requests · History); pharmacy requests answered from the pharmacy desk; lab refill suggestions never exceed store stock; the two sit together in the menu |
+| Access | 1 | Reports hidden from the store and the pharmacy (menu and page); owner keeps them; admin approves corrections |
 | Screens | 1 | Store Stock shows the 4 sections; Receive Stock opens with a lab line; Requests inbox for the store; My Stock for reception |

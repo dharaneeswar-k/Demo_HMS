@@ -49,6 +49,7 @@ export function render(view) {
     ret: tile('#/pharmacy/returns', 'undo-2', 'Return / Refund', 'Take back medicines from a bill', 'warning'),
     close: tile('#/pharmacy/closing', 'lock', 'Counter Closing', closingFor(today, u.id) ? 'Your counter is closed today' : 'Count cash and submit', 'purple', null, closingFor(today, u.id) ? { text: 'Closed today', tone: 'success' } : null),
     approvals: tile('#/approvals', 'inbox', 'Approvals', 'Nothing waiting', approvals.length ? 'danger' : 'success', null, approvals.length ? { text: `${approvals.length} waiting`, tone: 'danger' } : null),
+    corrections: (() => { const n = store.all('adjustments').filter((a) => String(a.status).startsWith('PENDING')).length; return tile('#/adjustments', 'scale', 'Stock Corrections', 'Approve or reject stock corrections', n ? 'danger' : 'teal', null, n ? { text: `${n} to approve`, tone: 'danger' } : null); })(),
     reports: tile('#/reports', 'bar-chart-3', 'Reports', 'Sales, stock and expiry reports', 'info'),
     closings: tile('#/pharmacy/closing-report', 'clipboard-list', 'Day Closings', 'Cash and collection by staff', 'purple'),
     sales: tile('#/pharmacy', 'trending-up', 'Sales Today', 'Charts and payment modes', 'teal'),
@@ -68,7 +69,7 @@ export function render(view) {
     lab: tile('#/lab', 'test-tube', 'Lab Worklist', 'Collect → receive → results → verify → send', 'teal'),
     labReports: tile('#/lab/reports', 'file-check-2', 'Lab Reports', 'Find and reprint reports', 'info'),
     kits: tile('#/lab/stock', 'boxes', 'Lab Stock', 'Reagents, cards, tubes, QC', labAttention().low.length ? 'danger' : 'navy', labAttention().arriving.length || null, labAttention().low.length ? { text: `${labAttention().low.length} item${labAttention().low.length === 1 ? '' : 's'} low`, tone: 'danger' } : null),
-    labSupplies: tile('#/store/lab', 'flask-conical', 'Lab Supplies', 'Lab requests and reagent stock', storeAttention().requests.length ? 'danger' : 'purple', null, storeAttention().requests.length ? { text: `${storeAttention().requests.length} lab request${storeAttention().requests.length > 1 ? 's' : ''}`, tone: 'danger' } : null),
+    labSupplies: tile('#/store/lab', 'flask-conical', 'Send to Lab', 'Store → Lab transfer and lab requests', storeAttention().requests.length ? 'danger' : 'purple', null, storeAttention().requests.length ? { text: `${storeAttention().requests.length} lab request${storeAttention().requests.length > 1 ? 's' : ''}`, tone: 'danger' } : null),
     labTests: tile('#/lab/tests', 'list-checks', 'Lab Test Master', 'Tests, prices, normal ranges, kits', 'purple'),
     addTest: tile('#/lab/tests/new', 'plus-circle', 'Add a Lab Test', 'New test — billable at reception at once', 'teal'),
     audit: tile('#/audit', 'history', 'Audit Log', 'Who changed what, and when', 'navy'),
@@ -87,7 +88,7 @@ export function render(view) {
         : role === 'LAB' ? [T.lab, T.labReports, T.kits, T.findPatient]
           : role === 'SERVICE_COUNTER' ? [T.svc, T.findPatient]
             : role === 'MRD' ? [T.mrd, T.dsum, T.labReports, T.findPatient]
-              : role === 'ADMIN' ? [T.labTests, T.addTest, T.labReports, T.audit]
+              : role === 'ADMIN' ? [T.corrections, T.labTests, T.addTest, T.labReports, T.audit]
               : [T.bill, T.findPatient, T.find, T.ret, T.close, T.shift];
 
   // ---------------- numbers ----------------
