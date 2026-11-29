@@ -22,6 +22,8 @@ const MED_FORMS_ORDER = ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Drops', 'Cr
 /** Row type → item type. */
 const ROW_TYPE = { MEDICINE: 'MED', CONSUMABLE: 'CONS', GENERAL: 'GEN' };
 const LAB_KINDS_ORDER = ['REAGENT', 'CARTRIDGE', 'RAPID', 'STRIP', 'CONTROL', 'CONSUMABLE'];
+/** Section labels, used by the table, cards and dialogs. */
+const SEC = { MED: { label: 'Medicine', k: 'medicine', icon: 'pill' }, CONS: { label: 'Consumable', k: 'consumable', icon: 'syringe' }, LAB: { label: 'Lab item', k: 'lab', icon: 'flask-conical' }, GEN: { label: 'General item', k: 'general', icon: 'package' } };
 
 const safeMedPacks = (m, qty) => {
   const conv = Number(m.conversion) || 0;
@@ -127,8 +129,8 @@ const canSend = (r) => (r.type === 'LAB' ? LS.canRunStore(currentUser()) && r.qt
 function renderItemSVG(r, size = 'md') {
   const isCold = r.storageMeta?.key === 'cold';
   const isFrozen = r.storageMeta?.key === 'frozen';
-  if (r.type === 'LAB') return labKindSVG(r.kit.kind, { size, cold: isCold, frozen: isFrozen });
-  return medFormSVG(r.med?.form, r.group, { size, cold: isCold });
+  if (r.type === 'LAB') return labKindSVG(r.kit.kind, { size, cold: isCold, frozen: isFrozen, name: r.name });
+  return medFormSVG(r.med || r.med?.form, r.group, { size, cold: isCold, name: r.name, genericName: r.med?.genericName, itemType: r.med?.itemType });
 }
 
 export function render(view, params, query) {
@@ -245,9 +247,9 @@ export function render(view, params, query) {
       </div>
 
       <section class="inv-zones" aria-label="Central store — four sections">
-        ${[['MED', 'meds', 'tone-navy', 'Medicines', 'For the pharmacy'], ['CONS', 'store', 'tone-teal', 'Consumables', 'Syringes, cannulas, gloves'], ['LAB', 'lab', 'tone-ok', 'Lab items', 'Reagents, kits, tubes'], ['GEN', 'vault', 'tone-neutral', 'General items', 'Cleaning, stationery, linen']].map(([z, svg, tone, label, sub]) => `
+        ${[['MED', 'meds', 'tone-navy', 'Medicines', 'For the pharmacy'], ['CONS', 'consumables', 'tone-teal', 'Consumables', 'Syringes, cannulas, gloves'], ['LAB', 'lab', 'tone-ok', 'Lab items', 'Reagents, kits, tubes'], ['GEN', 'general', 'tone-neutral', 'General items', 'Cleaning, stationery, linen']].map(([z, svg, tone, label, sub]) => `
         <button type="button" class="inv-zone-card ${zone === z ? 'active' : ''}" data-zone="${z}">
-          <div class="inv-zone-ic ${tone}">${z === 'GEN' || z === 'CONS' ? icon(ITEM_TYPES[z === 'GEN' ? 'GENERAL' : 'CONSUMABLE'].icon) : zoneSVG(svg)}</div>
+          <div class="inv-zone-ic ${tone}">${zoneSVG(svg)}</div>
           <div class="inv-zone-body">
             <span class="inv-zone-lbl">${label}</span>
             <strong class="inv-zone-val">${fmtNum(S4[z].n)} <small>items</small></strong>
@@ -572,8 +574,6 @@ function details(r, redraw) {
   });
 }
 
-/** Section labels, used by the table, cards and dialogs. */
-const SEC = { MED: { label: 'Medicine', k: 'medicine', icon: 'pill' }, CONS: { label: 'Consumable', k: 'consumable', icon: 'syringe' }, LAB: { label: 'Lab item', k: 'lab', icon: 'flask-conical' }, GEN: { label: 'General item', k: 'general', icon: 'package' } };
 /** Medicines (and consumables) go to the pharmacy shelf; lab items to the lab; general items to any place. */
 function send(r, redraw) { return r.type === 'LAB' ? sendLab(r, redraw) : r.type === 'GEN' ? issueDirectDialog(currentUser(), redraw) : sendPharmacy(r, redraw); }
 

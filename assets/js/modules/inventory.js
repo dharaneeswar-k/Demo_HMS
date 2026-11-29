@@ -123,7 +123,7 @@ export function renderOverview(view, params, query) {
       size: 'md',
       body: `
         <div class="inv-qt-head">
-          <div class="inv-med-well sm">${medFormSVG(med.form, med.category, { size: 'sm', cold: classifyStorage(med.storage).key === 'cold' })}</div>
+          <div class="inv-med-well sm">${medFormSVG(med, med.category, { size: 'sm', cold: classifyStorage(med.storage).key === 'cold' })}</div>
           <div>
             <strong>${esc(med.brandName)}</strong>
             <div class="muted small">${esc(med.genericName)} · ${esc(med.packSize || med.dispensingUnit)}</div>
@@ -392,7 +392,7 @@ export function renderOverview(view, params, query) {
     return `<article class="inv-card ${st === 'OUT_OF_STOCK' ? 'is-out' : needsShelfRefill ? 'is-refill' : ''}" data-open-med="${m.id}">
       <div class="inv-card-top">
         <div class="inv-med-well ${isCold ? 'is-cold' : ''}">
-          ${medFormSVG(m.form, m.category, { size: 'md', cold: isCold })}
+          ${medFormSVG(m, m.category, { size: 'md', cold: isCold })}
           <span class="inv-form-cap" title="${esc(m.form)}">${esc(m.form)}</span>
         </div>
         <div class="inv-card-id">
@@ -475,7 +475,7 @@ export function renderOverview(view, params, query) {
           ${rows.map((r) => `
             <article class="inv-vault-card is-${r.bs.toLowerCase()}" data-open-med="${r.x.m.id}">
               <div class="inv-vault-l">
-                <div class="inv-med-well sm">${medFormSVG(r.x.m.form, r.x.m.category, { size: 'sm', cold: r.x.storageMeta.key === 'cold' })}</div>
+                <div class="inv-med-well sm">${medFormSVG(r.x.m, r.x.m.category, { size: 'sm', cold: r.x.storageMeta.key === 'cold' })}</div>
                 <div>
                   <a class="inv-card-name" href="#/inventory/${r.x.m.id}">${esc(r.x.m.brandName)}</a>
                   <div class="muted small">Batch <strong class="mono">${esc(r.b.batchNo)}</strong> · ${esc(supplierName(r.b.supplierId))}</div>
@@ -529,7 +529,7 @@ export function renderOverview(view, params, query) {
             label: 'Medicine & Form',
             value: (r) => r.m.brandName,
             render: (r) => `<div class="inv-tbl-med">
-              <div class="inv-tbl-ic">${medFormSVG(r.m.form, r.m.category, { size: 'sm', cold: r.storageKey === 'cold' })}</div>
+              <div class="inv-tbl-ic">${medFormSVG(r.m, r.m.category, { size: 'sm', cold: r.storageKey === 'cold' })}</div>
               <div>
                 <div class="cell-main">${esc(r.m.brandName)}</div>
                 <div class="cell-sub">${esc(r.m.genericName)} · ${esc(r.m.form)} · ${esc(r.m.packSize)}</div>
@@ -701,7 +701,7 @@ export function renderMedicine(view, params) {
     <div class="inv-detail-hero card-flat">
       <div class="inv-dh-left">
         <div class="inv-med-well lg ${storageMeta.key === 'cold' ? 'is-cold' : ''}">
-          ${medFormSVG(m.form, m.category, { size: 'lg', cold: storageMeta.key === 'cold' })}
+          ${medFormSVG(m, m.category, { size: 'lg', cold: storageMeta.key === 'cold' })}
         </div>
         <div>
           <div class="inv-dh-badges">

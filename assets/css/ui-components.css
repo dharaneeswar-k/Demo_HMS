@@ -1945,6 +1945,11 @@ html[data-theme="dark"] .ss-card.is-lab .inv-card-top .inv-med-well {
   font-size: 13px;
   color: var(--h-ink-2);
 }
+.grn-sum-rows > div.is-sub {
+  font-size: 12px;
+  padding-left: 8px;
+  opacity: .9;
+}
 .grn-sum-rows strong {
   color: var(--h-title);
   font-weight: 600;
@@ -2408,4 +2413,190 @@ html[data-theme="dark"] .ss-card.is-lab .inv-card-top .inv-med-well {
   .inv-zones, .grn-pipe-bar, .grn-list-row { grid-template-columns: 1fr; }
   .inv-grid, .inv-vault-grid { grid-template-columns: 1fr; }
   .grn-decision-grid, .grn-signoff-checks { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   Unified Store Workbench Extensions
+   (Requests · Item List · Lab Supplies · Transfers · Expiry Batches · Labels · Corrections)
+   ========================================================================== */
+
+/* Shared Queue Rows (Requests Inbox, Transfers Suggestions, Lab Indents) */
+.st-q-row {
+  display: grid;
+  grid-template-columns: minmax(210px, 1.15fr) minmax(240px, 1.55fr) auto auto;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--h-line-2);
+  cursor: pointer;
+  transition: background .12s ease;
+}
+.st-q-row:last-child { border-bottom: 0; }
+.st-q-row:hover { background: var(--h-soft); }
+.st-q-row.is-urgent {
+  background: linear-gradient(90deg, rgba(196, 40, 28, .04) 0%, transparent 18%);
+  box-shadow: inset 3px 0 0 var(--h-red);
+}
+.st-q-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.st-q-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--h-soft);
+  border: 1px solid var(--h-line-2);
+  color: var(--h-brand);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.st-q-ic svg { width: 18px; height: 18px; }
+.st-q-ic.is-warn { background: var(--h-red-50); border-color: rgba(196, 40, 28, .22); color: var(--h-red); }
+.st-q-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.st-q-title strong { font-size: 13.5px; color: var(--h-title); }
+.st-q-items { font-size: 13px; color: var(--h-ink); line-height: 1.4; min-width: 0; }
+.st-q-sub { font-size: 11.5px; color: var(--h-ink-3); margin-top: 2px; }
+.st-q-pills { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.st-q-act { display: flex; justify-content: flex-end; }
+
+/* Store -> Pharmacy Transfer Split Workbench */
+.st-tr-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.st-panel-sub {
+  border-radius: 12px;
+  border: 1px solid var(--h-line-2);
+  background: var(--h-surface);
+  overflow: hidden;
+}
+.st-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 15px;
+  background: var(--h-soft);
+  border-bottom: 1px solid var(--h-line-2);
+}
+.st-panel-head h3 { margin: 0; font-size: 13px; color: var(--h-title); }
+.st-sug-list { max-height: 500px; overflow-y: auto; }
+.st-sug-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--h-line-2);
+  transition: background .12s ease;
+}
+.st-sug-row:last-child { border-bottom: 0; }
+.st-sug-row:hover { background: var(--h-soft); }
+.st-sug-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--h-soft);
+  border: 1px solid var(--h-line-2);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.st-sug-body { min-width: 0; flex: 1; }
+.st-sug-body strong { display: block; font-size: 13px; color: var(--h-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-sug-meta { font-size: 11.5px; color: var(--h-ink-3); }
+.st-tr-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  border-top: 1px solid var(--h-line-2);
+  background: var(--h-soft);
+}
+
+/* Barcode Studio Layout */
+.st-lbl-grid {
+  display: grid;
+  grid-template-columns: 370px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.st-lbl-ctrl {
+  border-radius: 14px;
+  border: 1px solid var(--h-line-2);
+  background: var(--h-surface);
+  overflow: hidden;
+}
+.st-lbl-preview-card {
+  border-radius: 14px;
+  border: 1px solid var(--h-line-2);
+  background: var(--h-surface);
+  overflow: hidden;
+}
+.st-lbl-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--h-line-2);
+  background: var(--h-soft);
+}
+.st-lbl-board {
+  padding: 20px;
+  min-height: 440px;
+  background-color: var(--h-bg);
+  background-image: radial-gradient(var(--h-line) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.st-lbl-item-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--h-line-2);
+  background: var(--h-soft);
+}
+.st-lbl-item-chip strong { display: block; font-size: 12.5px; color: var(--h-title); }
+
+/* Lab Supplies Workbench Alignment (harmonized with Store Workbench) */
+.st-ls-wrap .inv-zones { margin-bottom: 14px; }
+.st-ls-line-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--h-soft);
+  border: 1px solid var(--h-line-2);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+/* Uniform Item Master Grid View */
+.st-med-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+/* Batch Pipe Ribbon (6 segments: All + 5 Batch Statuses) */
+.st-pipe-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+@media (max-width: 1120px) {
+  .st-q-row { grid-template-columns: 1fr; gap: 10px; }
+  .st-q-pills, .st-q-act { justify-content: flex-start; }
+  .st-tr-grid, .st-lbl-grid { grid-template-columns: 1fr; }
+  .st-pipe-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .st-pipe-6, .st-med-grid { grid-template-columns: 1fr; }
+}
+@media print {
+  body.printing-labels .st-lbl-grid { display: block; }
+  body.printing-labels .st-lbl-preview-card { border: 0; background: none; }
+  body.printing-labels .st-lbl-board { background: none; padding: 0; min-height: 0; }
 }

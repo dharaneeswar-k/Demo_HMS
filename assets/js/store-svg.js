@@ -1,12 +1,48 @@
 // Studio-grade vector SVG artwork for Store Stocks (dosage forms, storage conditions, and segregation zones).
 // Uses unique per-call gradient IDs so inline SVGs never clash across card grids.
+import { esc, icon, titleCase } from './utils.js';
 
 let _uid = 0;
 const gid = (p) => `${p}-${++_uid}`;
 
-function normForm(form, category = '') {
-  const f = String(form || '').toLowerCase();
-  const c = String(category || '').toLowerCase();
+function normForm(formOrItem, category = '', opts = {}) {
+  const isObj = formOrItem && typeof formOrItem === 'object';
+  const rawForm = isObj ? (formOrItem.form || '') : (formOrItem || '');
+  const rawCat = isObj ? (formOrItem.category || category || '') : (category || '');
+  const rawType = isObj ? (formOrItem.itemType || opts.itemType || '') : (opts.itemType || '');
+  const rawName = isObj
+    ? `${formOrItem.brandName || formOrItem.name || ''} ${formOrItem.genericName || ''}`
+    : `${opts.name || ''} ${opts.genericName || ''}`;
+
+  const f = String(rawForm).toLowerCase();
+  const c = String(rawCat).toLowerCase();
+  const t = String(rawType).toUpperCase();
+  const n = String(rawName).toLowerCase();
+
+  const isGeneral = t === 'GENERAL' || f === 'general' || /\b(stationery|housekeeping|linen|kitchen|pantry|facility|utility)\b/.test(c);
+  if (isGeneral) {
+    if (/\b(a4|a3|a5|ream|bond\s*paper|copier)\b/.test(n)) return 'gen_a4';
+    if (/\b(thermal|bill\s*roll|receipt\s*roll|pos\s*roll)\b/.test(n)) return 'gen_billroll';
+    if (/\b(tissue|toilet|napkin|paper\s*towel|wipes)\b/.test(n)) return 'gen_tissue';
+    if (/\b(ball\s*pen|pen|pencil|marker|highlighter)\b/.test(n)) return 'gen_pen';
+    if (/\b(bed\s*sheet|sheet|blanket|pillow|towel|curtain|drape)\b/.test(n)) return 'gen_linen';
+    if (/\b(gown|scrub|uniform|coat|apron)\b/.test(n)) return 'gen_gown';
+    if (/\b(cleaner|lizol|phenyl|disinfectant|bleach|detergent|5\s*l|jerry)\b/.test(n)) return 'gen_can';
+    if (/\b(hand\s*wash|handwash|sanitizer|sanitiser|pump|liquid\s*soap|shampoo)\b/.test(n)) return 'gen_pump';
+    if (/\b(garbage|trash|waste\s*bag|bin\s*bag|liner)\b/.test(n)) return 'gen_bag';
+    return 'general';
+  }
+
+  const isConsumable = t === 'CONSUMABLE' || f.includes('consum') || c.includes('consum');
+  if (isConsumable) {
+    if (/\b(cannula|venflon|intracath|butterfly)\b/.test(n)) return 'cons_cannula';
+    if (/\b(syringe|dispovan|hypodermic)\b/.test(n) || f.includes('syringe')) return 'cons_syringe';
+    if (/\b(glove|gloves|latex|nitrile)\b/.test(n) || f.includes('glove')) return 'cons_gloves';
+    if (/\b(cotton|gauze|bandage|crepe|dressing|swab)\b/.test(n) || f.includes('gauze')) return 'cons_cotton';
+    if (/\b(mask|n95|respirator|shield)\b/.test(n)) return 'cons_mask';
+    return 'consumable';
+  }
+
   if (f.includes('tablet') || f.includes('tab')) return 'tablet';
   if (f.includes('caps')) return 'capsule';
   if (f.includes('syrup') || f.includes('susp') || f.includes('elixir') || f.includes('solution') || f.includes('liquid')) return 'syrup';
@@ -14,9 +50,11 @@ function normForm(form, category = '') {
   if (f.includes('drop') || c.includes('ophthalmic') || c.includes('ent')) return 'drops';
   if (f.includes('cream') || f.includes('oint') || f.includes('gel') || f.includes('lotion')) return 'cream';
   if (f.includes('iv') || f.includes('fluid') || f.includes('infusion') || c.includes('iv fluid')) return 'iv_fluid';
-  if (f.includes('consum') || f.includes('syringe') || f.includes('glove') || f.includes('gauze') || c.includes('consum')) return 'consumable';
+  if (f.includes('syringe')) return 'cons_syringe';
+  if (f.includes('glove')) return 'cons_gloves';
+  if (f.includes('gauze')) return 'cons_cotton';
   if (f.includes('inhal') || f.includes('spray') || f.includes('resp')) return 'inhaler';
-  return 'tablet';
+  return t === 'MEDICINE' ? 'medicine' : 'medicine';
 }
 
 export function classifyStorage(storage = '') {
@@ -41,11 +79,12 @@ function tempBadgeSVG(cold, frozen) {
 }
 
 /**
- * Studio-illustrated medicine dosage form SVG (56x56 viewBox).
+ * Studio-illustrated Store item SVG (56x56 viewBox).
+ * Supports Medicine dosage forms, Consumable devices & sterile pack fallback, and General items & utility crate fallback.
  * size: 'xs' (20px pill tab), 'sm' (28px compact), 'md' (48px card), 'lg' (64px detail hero)
  */
-export function medFormSVG(form, category = '', opts = {}) {
-  const kind = normForm(form, category);
+export function medFormSVG(formOrItem, category = '', opts = {}) {
+  const kind = normForm(formOrItem, category, opts);
   const size = opts.size || 'md';
   const cls = `inv-form-svg is-${size} is-${kind}`;
 
@@ -229,7 +268,7 @@ export function medFormSVG(form, category = '', opts = {}) {
         <rect x="31" y="45" width="4" height="4.5" rx="1" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.1"/>`;
       break;
 
-    case 'consumable':
+    case 'cons_syringe':
       inner = `
         <defs>
           <linearGradient id="${a}" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -251,6 +290,272 @@ export function medFormSVG(form, category = '', opts = {}) {
           <rect x="20" y="38" width="16" height="2.4" rx="1" fill="#CBD5E1" stroke="#0F2C44" stroke-width="1.1"/>
           <rect x="22.5" y="46.5" width="11" height="2.6" rx="1" fill="#0A7C86" stroke="#0F2C44" stroke-width="1.1"/>
         </g>`;
+      break;
+
+    case 'cons_cannula':
+      inner = `
+        <defs>
+          <linearGradient id="${a}" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#E6F4F5"/>
+            <stop offset="100%" stop-color="#CCFBF1"/>
+          </linearGradient>
+        </defs>
+        <g transform="rotate(-28 28 28)">
+          <!-- Fixation butterfly wings -->
+          <path d="M12 24c0-2.5 2-4 5.5-4h21c3.5 0 5.5 1.5 5.5 4v6c0 2.2-2 3.5-5.5 3.5h-21c-3.5 0-5.5-1.3-5.5-3.5V24Z" fill="url(#${a})" stroke="#0A7C86" stroke-width="1.25"/>
+          <circle cx="16.5" cy="27" r="1.4" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1"/>
+          <circle cx="39.5" cy="27" r="1.4" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1"/>
+          <!-- Injection port turret & snap cap -->
+          <rect x="23.5" y="13.5" width="9" height="5.5" rx="1.5" fill="#0A7C86" stroke="#0F2C44" stroke-width="1.2"/>
+          <rect x="24.5" y="19" width="7" height="14" rx="1.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.25"/>
+          <!-- Catheter needle & sheath above -->
+          <path d="M26 7h4v6.5h-4Z" fill="#CBD5E1" stroke="#0F2C44" stroke-width="1.1"/>
+          <line x1="28" y1="2.5" x2="28" y2="7" stroke="#0F2C44" stroke-width="1.35" stroke-linecap="round"/>
+          <!-- Luer lock rear plug below -->
+          <rect x="24" y="33" width="8" height="10" rx="1.5" fill="#0F2C44"/>
+          <rect x="23" y="42.5" width="10" height="3.5" rx="1.2" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.1"/>
+        </g>`;
+      break;
+
+    case 'cons_gloves':
+      inner = `
+        <defs>
+          <linearGradient id="${a}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="100%" stop-color="#E6F4F5"/>
+          </linearGradient>
+          <linearGradient id="${b}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#E0F2FE"/>
+            <stop offset="100%" stop-color="#BAE6FD"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="28" cy="49" rx="15" ry="2" fill="#0F2C44" opacity="0.1"/>
+        <!-- Rear glove -->
+        <path d="M29 11.5c0-1.2.9-2 2-2s2 .8 2 2v9l1-7.5c.2-1.1 1.1-1.8 2.1-1.7 1 .1 1.8 1 1.7 2.1l-1 8.6 1.5-5.8c.3-1 1.3-1.6 2.2-1.3 1 .3 1.5 1.3 1.2 2.3l-2.4 9.5v8.5l-12 2V24l-2.4-2.5c-.7-.8-.7-2 .1-2.7.8-.7 2-.6 2.7.2l1.3 1.4v-8.9Z" fill="url(#${b})" stroke="#0A7C86" stroke-width="1.15" stroke-linejoin="round"/>
+        <!-- Front surgical glove -->
+        <path d="M18.5 13.5c0-1.2 1-2.2 2.2-2.2 1.2 0 2.2 1 2.2 2.2v10l.5-8.5c.1-1.2 1-2.1 2.2-2.1 1.2.1 2.1 1 2 2.2l-.4 8.8 1.3-6.4c.2-1.1 1.3-1.9 2.4-1.6 1.1.2 1.8 1.3 1.6 2.4l-1.5 7.4 1.6-3.4c.5-1 1.7-1.4 2.7-.9.9.5 1.3 1.7.8 2.6L32 33v7.5H17.5V29l-3.6-4.2c-.8-.9-.7-2.2.2-3 .9-.7 2.2-.6 3 .2l1.4 1.6V13.5Z" fill="url(#${a})" stroke="#0F2C44" stroke-width="1.3" stroke-linejoin="round"/>
+        <!-- Cuff rim -->
+        <rect x="16.5" y="40.5" width="16.5" height="4.5" rx="1.6" fill="#0A7C86" stroke="#0F2C44" stroke-width="1.2"/>
+        <circle cx="24.5" cy="33" r="3" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1"/>`;
+      break;
+
+    case 'cons_cotton':
+      inner = `
+        <defs>
+          <linearGradient id="${a}" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="65%" stop-color="#F1F5F9"/>
+            <stop offset="100%" stop-color="#E2E8F0"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="28" cy="47.5" rx="17" ry="2.2" fill="#0F2C44" opacity="0.1"/>
+        <!-- Unrolled soft cotton flap on right -->
+        <path d="M29 33h16.5c1.4 0 2.5 1.1 2.5 2.5v4.5a3 3 0 0 1-3 3H25V33Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.25" stroke-linejoin="round"/>
+        <!-- Rolled cylinder -->
+        <path d="M12 16.5h22c4.5 0 7.5 4.8 7.5 12S38.5 43 34 43H12Z" fill="url(#${a})" stroke="#0F2C44" stroke-width="1.35" stroke-linejoin="round"/>
+        <!-- Paper wrapper belly band -->
+        <path d="M20 16.5h10v26.5H20Z" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.1"/>
+        <path d="M25 26.5v5.5M22.25 29.25h5.5" stroke="#0A7C86" stroke-width="1.5" stroke-linecap="round"/>
+        <!-- Left spiral face -->
+        <ellipse cx="13.5" cy="29.75" rx="5.5" ry="13.25" fill="#F8FAFC" stroke="#0F2C44" stroke-width="1.3"/>
+        <path d="M13.5 23.5c-1.8 0-3 2.8-3 6.2 0 3.5 1.3 6.3 3 6.3 1.4 0 2.4-2 2.4-4.5 0-2-.8-3.4-1.8-3.4-.8 0-1.4 1.1-1.4 2.4" fill="none" stroke="#0A7C86" stroke-width="1.25" stroke-linecap="round"/>`;
+      break;
+
+    case 'cons_mask':
+      inner = `
+        <path d="M13 21c-3.5 0-5 2.5-5 6.5s1.5 6.5 5 6.5M43 21c3.5 0 5 2.5 5 6.5s-1.5 6.5-5 6.5" fill="none" stroke="#0F2C44" stroke-width="1.4" stroke-linecap="round"/>
+        <rect x="13" y="16" width="30" height="23" rx="5" fill="#E0F2FE" stroke="#0F2C44" stroke-width="1.35"/>
+        <rect x="19" y="18.5" width="18" height="2" rx="1" fill="#0A7C86"/>
+        <path d="M15.5 23.5h25M15.5 28h25M15.5 32.5h25" stroke="#0A7C86" stroke-width="1.2" stroke-linecap="round"/>`;
+      break;
+
+    case 'consumable':
+      inner = `
+        <!-- Common Medical Consumables Sterile Pouch / Kit -->
+        <defs>
+          <linearGradient id="${a}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="100%" stop-color="#E6F4F5"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="28" cy="48.5" rx="14.5" ry="2" fill="#0F2C44" opacity="0.1"/>
+        <rect x="11" y="9" width="34" height="38" rx="4.5" fill="url(#${a})" stroke="#0F2C44" stroke-width="1.35"/>
+        <!-- Tear seal rim -->
+        <line x1="11" y1="15.5" x2="45" y2="15.5" stroke="#0A7C86" stroke-width="1.15" stroke-dasharray="2.5 2"/>
+        <path d="M45 13l-2.5 2.5L45 18" fill="none" stroke="#0A7C86" stroke-width="1.2" stroke-linecap="round"/>
+        <!-- Clear sterile window & medical cross -->
+        <rect x="15.5" y="19.5" width="25" height="22" rx="3" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1.1"/>
+        <circle cx="28" cy="28.5" r="6.8" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.15"/>
+        <path d="M28 24.8v7.4M24.3 28.5h7.4" stroke="#0A7C86" stroke-width="2" stroke-linecap="round"/>
+        <path d="M19.5 38.5h17" stroke="#64748B" stroke-width="1.1" stroke-linecap="round"/>`;
+      break;
+
+    case 'gen_a4':
+      inner = `
+        <defs>
+          <linearGradient id="${a}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="100%" stop-color="#E2E8F0"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="28" cy="48.5" rx="16" ry="2.2" fill="#0F2C44" opacity="0.1"/>
+        <!-- Ream base stack (500 sheets thickness) -->
+        <path d="M10 38v4.5c0 1.3 1 2.3 2.3 2.3h31.4c1.3 0 2.3-1 2.3-2.3V38" fill="#CBD5E1" stroke="#0F2C44" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M10 33.5h36v4.5H10z" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.2"/>
+        <!-- Top clean crisp A4 sheet pack -->
+        <path d="M10 11.5h26.5L46 21v12.5H10V11.5Z" fill="url(#${a})" stroke="#0F2C44" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M36.5 11.5V21H46" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.25" stroke-linejoin="round"/>
+        <!-- A4 teal wrap belly band & badge -->
+        <rect x="10" y="21.5" width="36" height="8.5" fill="#0A7C86" stroke="#0F2C44" stroke-width="1.1"/>
+        <text x="28" y="28" text-anchor="middle" fill="#FFFFFF" font-size="7.2" font-weight="800" font-family="system-ui,sans-serif">A4</text>
+        <path d="M14.5 16.5h15" stroke="#94A3B8" stroke-width="1.2" stroke-linecap="round"/>`;
+      break;
+
+    case 'gen_billroll':
+      inner = `
+        <ellipse cx="27" cy="48.5" rx="15" ry="2.2" fill="#0F2C44" opacity="0.1"/>
+        <!-- Unrolled printed receipt slip -->
+        <path d="M33 20v23l-2.5-1.5-2.5 1.5-2.5-1.5-2.5 1.5V27" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M25 31.5h6M25 35h5M25 38.5h6" stroke="#0A7C86" stroke-width="1.1" stroke-linecap="round"/>
+        <!-- Wound roll body -->
+        <rect x="10" y="13" width="23" height="22" rx="10" fill="#F8FAFC" stroke="#0F2C44" stroke-width="1.35"/>
+        <path d="M21 13h14c4 0 7 4.9 7 11s-3 11-7 11H21" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.35"/>
+        <!-- Hollow roll core -->
+        <ellipse cx="19" cy="24" rx="5.8" ry="8.5" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.15"/>
+        <ellipse cx="19" cy="24" rx="2.6" ry="3.8" fill="#0A7C86"/>`;
+      break;
+
+    case 'gen_tissue':
+      inner = `
+        <ellipse cx="28" cy="48" rx="15" ry="2.2" fill="#0F2C44" opacity="0.1"/>
+        <!-- Trailing tissue sheet -->
+        <path d="M33.5 23v19.5c0 1.4 1.1 2.5 2.5 2.5h8V25.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M34 34h10" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2"/>
+        <!-- Perforated tissue roll -->
+        <rect x="11" y="13" width="25" height="28" rx="4.5" fill="#F8FAFC" stroke="#0F2C44" stroke-width="1.35"/>
+        <ellipse cx="23.5" cy="14" rx="12.5" ry="4.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.3"/>
+        <ellipse cx="23.5" cy="14" rx="4.2" ry="1.6" fill="#0A7C86"/>
+        <path d="M16 25h15M16 30h12" stroke="#0A7C86" stroke-width="1.15" stroke-linecap="round" opacity="0.5"/>`;
+      break;
+
+    case 'gen_pen':
+      inner = `
+        <ellipse cx="28" cy="48" rx="14" ry="2" fill="#0F2C44" opacity="0.1"/>
+        <!-- Subtle memo corner behind -->
+        <rect x="11" y="13" width="26" height="33" rx="3.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.25"/>
+        <path d="M16 21h14M16 26.5h11M16 32h9" stroke="#CBD5E1" stroke-width="1.3" stroke-linecap="round"/>
+        <!-- Studio Ballpoint Pen diagonal -->
+        <g transform="translate(31 28) rotate(35)">
+          <rect x="-3.5" y="-17" width="7" height="25" rx="2.5" fill="#0A7C86" stroke="#0F2C44" stroke-width="1.3"/>
+          <rect x="-3.5" y="-17" width="7" height="6" rx="2" fill="#0F2C44"/>
+          <line x1="2.2" y1="-11" x2="2.2" y2="-2" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
+          <path d="M-3.5 8h7L0 17-3.5 8Z" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.2" stroke-linejoin="round"/>
+          <circle cx="0" cy="16.5" r="1" fill="#0F2C44"/>
+        </g>`;
+      break;
+
+    case 'gen_linen':
+      inner = `
+        <defs>
+          <linearGradient id="${a}" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="100%" stop-color="#E6F4F5"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="28" cy="48" rx="18" ry="2.2" fill="#0F2C44" opacity="0.1"/>
+        <!-- Bottom folded sheet -->
+        <rect x="9" y="33" width="38" height="11" rx="4.5" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.3"/>
+        <line x1="15" y1="38.5" x2="41" y2="38.5" stroke="#94A3B8" stroke-width="1.1"/>
+        <!-- Middle folded sheet -->
+        <rect x="10" y="23" width="36" height="11" rx="4.5" fill="url(#${a})" stroke="#0F2C44" stroke-width="1.3"/>
+        <line x1="16" y1="28.5" x2="40" y2="28.5" stroke="#0A7C86" stroke-width="1.15" opacity="0.65"/>
+        <!-- Top crisp folded cotton bed sheet -->
+        <rect x="11" y="13" width="34" height="11" rx="4.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.35"/>
+        <rect x="23" y="15.5" width="10" height="5.5" rx="1.2" fill="#0A7C86"/>
+        <path d="M28 16.8v2.9M26.55 18.25h2.9" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>`;
+      break;
+
+    case 'gen_gown':
+      inner = `
+        <ellipse cx="28" cy="48.5" rx="14" ry="2" fill="#0F2C44" opacity="0.1"/>
+        <path d="M20 11h16l8 7-4 6.5-4-3v23.5H20V21.5l-4 3L12 18l8-7Z" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M23 11c1.2 2.8 8.8 2.8 10 0" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.2"/>
+        <line x1="20" y1="28.5" x2="36" y2="28.5" stroke="#0A7C86" stroke-width="1.4"/>
+        <rect x="29" y="17.5" width="4.5" height="5" rx="1" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1"/>`;
+      break;
+
+    case 'gen_can':
+      inner = `
+        <defs>
+          <linearGradient id="${a}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#E6F4F5"/>
+            <stop offset="100%" stop-color="#BAE6FD"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="28" cy="48.5" rx="15" ry="2.2" fill="#0F2C44" opacity="0.1"/>
+        <!-- Spout cap -->
+        <rect x="17" y="8" width="9" height="4.5" rx="1.4" fill="#0A7C86" stroke="#0F2C44" stroke-width="1.2"/>
+        <!-- Molded 5L Jerrycan body -->
+        <path d="M16 12.5h18c4.2 0 7.5 3.3 7.5 7.5v22a4 4 0 0 1-4 4H16.5a4 4 0 0 1-4-4V18a5.5 5.5 0 0 1 3.5-5.5Z" fill="url(#${a})" stroke="#0F2C44" stroke-width="1.35" stroke-linejoin="round"/>
+        <!-- Integrated carry handle cutout -->
+        <rect x="29" y="16" width="8" height="4.5" rx="2" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.2"/>
+        <!-- Front product label + hygiene drop -->
+        <rect x="16.5" y="24.5" width="21" height="16.5" rx="2.5" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1.1"/>
+        <path d="M27 27.5s3.5 3.8 3.5 6a3.5 3.5 0 1 1-7 0c0-2.2 3.5-6 3.5-6Z" fill="#0A7C86" opacity="0.85"/>`;
+      break;
+
+    case 'gen_pump':
+      inner = `
+        <ellipse cx="28" cy="48.5" rx="13" ry="2.2" fill="#0F2C44" opacity="0.1"/>
+        <!-- Pump nozzle & neck -->
+        <path d="M24 9.5h12l1.5 2.5h-9.5v4.5h-4V9.5Z" fill="#0F2C44" stroke="#0F2C44" stroke-width="1" stroke-linejoin="round"/>
+        <rect x="23" y="16.5" width="10" height="4" rx="1.2" fill="#0A7C86" stroke="#0F2C44" stroke-width="1.2"/>
+        <!-- Bottle -->
+        <rect x="15" y="20.5" width="26" height="25.5" rx="6" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.35"/>
+        <rect x="19" y="26.5" width="18" height="13.5" rx="2" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1"/>
+        <path d="M28 29.2s3.2 3.4 3.2 5.4a3.2 3.2 0 1 1-6.4 0c0-2 3.2-5.4 3.2-5.4Z" fill="#0A7C86"/>`;
+      break;
+
+    case 'gen_bag':
+      inner = `
+        <ellipse cx="28" cy="48.5" rx="15" ry="2.2" fill="#0F2C44" opacity="0.1"/>
+        <!-- Tied garbage bag roll & liner -->
+        <path d="M21 15l3-4.5h8l3 4.5 5 8.5v19a3.5 3.5 0 0 1-3.5 3.5h-17A3.5 3.5 0 0 1 16 42.5v-19L21 15Z" fill="#334155" stroke="#0F2C44" stroke-width="1.35" stroke-linejoin="round"/>
+        <rect x="20" y="14.5" width="16" height="3" rx="1.5" fill="#0A7C86" stroke="#0F2C44" stroke-width="1"/>
+        <path d="M23 27l5 5 5-5" fill="none" stroke="#94A3B8" stroke-width="1.2" stroke-linecap="round"/>
+        <rect x="21" y="34" width="14" height="6" rx="1.5" fill="#FFFFFF" opacity="0.9"/>
+        <path d="M24 37h8" stroke="#0A7C86" stroke-width="1.4" stroke-linecap="round"/>`;
+      break;
+
+    case 'general':
+      inner = `
+        <!-- Common General Supplies Carton / Utility Crate -->
+        <defs>
+          <linearGradient id="${a}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="100%" stop-color="#E2E8F0"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="28" cy="48" rx="17" ry="2.2" fill="#0F2C44" opacity="0.1"/>
+        <rect x="10" y="18" width="36" height="27" rx="4" fill="url(#${a})" stroke="#0F2C44" stroke-width="1.35"/>
+        <!-- Reinforced top lid -->
+        <rect x="8.5" y="12.5" width="39" height="6.5" rx="2.5" fill="#0F2C44"/>
+        <rect x="21" y="23.5" width="14" height="3.2" rx="1.5" fill="#0A7C86"/>
+        <!-- Inventory label tag -->
+        <rect x="15" y="30" width="26" height="10" rx="2" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1"/>
+        <path d="M18.5 33.5h11M18.5 36.8h7" stroke="#0A7C86" stroke-width="1.25" stroke-linecap="round"/>
+        <circle cx="36" cy="35" r="2.2" fill="#0A7C86"/>`;
+      break;
+
+    case 'medicine':
+      inner = `
+        <!-- Common Pharmaceutical Medicine Pack -->
+        <ellipse cx="28" cy="48" rx="16" ry="2.2" fill="#0F2C44" opacity="0.1"/>
+        <rect x="10" y="13" width="36" height="31" rx="4.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.35"/>
+        <rect x="10" y="13" width="36" height="8" rx="3" fill="#0A7C86" stroke="#0F2C44" stroke-width="1.2"/>
+        <circle cx="20" cy="32.5" r="6" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.2"/>
+        <path d="M20 29.5v6M17 32.5h6" stroke="#0A7C86" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M30 29.5h10M30 34.5h7" stroke="#0F2C44" stroke-width="1.5" stroke-linecap="round"/>`;
       break;
 
     case 'inhaler':
@@ -376,20 +681,39 @@ export function labKindSVG(kind = 'REAGENT', opts = {}) {
       break;
 
     case 'CONSUMABLE':
-    default:
-      inner = `
-        <!-- Vacutainer Specimen Tubes in Rack -->
-        <rect x="9" y="34" width="38" height="12" rx="2.5" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.3"/>
-        <line x1="9" y1="38.5" x2="47" y2="38.5" stroke="#94A3B8" stroke-width="1.1"/>
-        <!-- Tube 1: Lavender EDTA -->
-        <rect x="15" y="11" width="10" height="4.5" rx="1.5" fill="#7C3AED" stroke="#0F2C44" stroke-width="1.15"/>
-        <path d="M16 15.5h8v20.5a4 4 0 0 1-8 0V15.5Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.2"/>
-        <path d="M16.5 27h7v8.5a3.5 3.5 0 0 1-7 0V27Z" fill="#DDD6FE"/>
-        <!-- Tube 2: Serum Red -->
-        <rect x="31" y="11" width="10" height="4.5" rx="1.5" fill="#DC2626" stroke="#0F2C44" stroke-width="1.15"/>
-        <path d="M32 15.5h8v20.5a4 4 0 0 1-8 0V15.5Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.2"/>
-        <path d="M32.5 25h7v10.5a3.5 3.5 0 0 1-7 0V25Z" fill="#FECACA"/>`;
+    default: {
+      const nm = String(opts.name || '').toLowerCase();
+      if (/\b(urine|container|specimen\s*cup)\b/.test(nm)) {
+        inner = `
+          <ellipse cx="28" cy="48.5" rx="12.5" ry="2" fill="#0F2C44" opacity="0.1"/>
+          <rect x="13.5" y="10" width="29" height="6.5" rx="2" fill="#0A7C86" stroke="#0F2C44" stroke-width="1.3"/>
+          <path d="M17 12v3M22 12v3M28 12v3M34 12v3M39 12v3" stroke="#99F6E4" stroke-width="1" opacity="0.7"/>
+          <path d="M16 16.5h24l-2.5 27a3.5 3.5 0 0 1-3.5 3.2H22a3.5 3.5 0 0 1-3.5-3.2l-2.5-27Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.35" stroke-linejoin="round"/>
+          <rect x="19" y="24" width="18" height="12" rx="1.5" fill="#FEF3C7" stroke="#D97706" stroke-width="0.9"/>
+          <path d="M22 28h12M22 31.5h8" stroke="#0F2C44" stroke-width="1.15" stroke-linecap="round"/>`;
+      } else {
+        const single = /\bedta|lavender\b/.test(nm) ? ['#7C3AED', '#DDD6FE'] : /\bserum|plain|red\b/.test(nm) ? ['#DC2626', '#FECACA'] : /\bfluoride|grey|gray\b/.test(nm) ? ['#64748B', '#E2E8F0'] : null;
+        inner = single ? `
+          <rect x="15" y="36" width="26" height="10" rx="2.5" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.3"/>
+          <rect x="21" y="9" width="14" height="6" rx="2" fill="${single[0]}" stroke="#0F2C44" stroke-width="1.25"/>
+          <path d="M22.5 15h11v23.5a5.5 5.5 0 0 1-11 0V15Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.3"/>
+          <path d="M23.5 27h9v11a4.5 4.5 0 0 1-9 0V27Z" fill="${single[1]}"/>
+          <rect x="24" y="19" width="8" height="6.5" rx="1" fill="#F8FAFC" stroke="#94A3B8" stroke-width="0.8"/>`
+        : `
+          <!-- Vacutainer Specimen Tubes in Rack -->
+          <rect x="9" y="34" width="38" height="12" rx="2.5" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.3"/>
+          <line x1="9" y1="38.5" x2="47" y2="38.5" stroke="#94A3B8" stroke-width="1.1"/>
+          <!-- Tube 1: Lavender EDTA -->
+          <rect x="15" y="11" width="10" height="4.5" rx="1.5" fill="#7C3AED" stroke="#0F2C44" stroke-width="1.15"/>
+          <path d="M16 15.5h8v20.5a4 4 0 0 1-8 0V15.5Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.2"/>
+          <path d="M16.5 27h7v8.5a3.5 3.5 0 0 1-7 0V27Z" fill="#DDD6FE"/>
+          <!-- Tube 2: Serum Red -->
+          <rect x="31" y="11" width="10" height="4.5" rx="1.5" fill="#DC2626" stroke="#0F2C44" stroke-width="1.15"/>
+          <path d="M32 15.5h8v20.5a4 4 0 0 1-8 0V15.5Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.2"/>
+          <path d="M32.5 25h7v10.5a3.5 3.5 0 0 1-7 0V25Z" fill="#FECACA"/>`;
+      }
       break;
+    }
   }
 
   return `<svg class="${cls}" viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">${inner}${tempBadgeSVG(opts.cold, opts.frozen)}</svg>`;
@@ -456,6 +780,65 @@ export function zoneSVG(zone) {
         <path d="M15 24v4M13 26h4" stroke="#0A7C86" stroke-width="1.4" stroke-linecap="round"/>
         <rect x="23" y="22.5" width="10" height="2.6" rx="1.2" fill="#0F2C44"/>
         <rect x="23" y="27.5" width="7" height="2.6" rx="1.2" fill="#0A7C86"/>
+      </svg>`;
+
+    case 'consumables': // Medical Consumables Sterile Tray & Glove/Syringe Emblem
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="8" y="8" width="28" height="28" rx="4.5" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.45"/>
+        <line x1="8" y1="14" x2="36" y2="14" stroke="#0A7C86" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+        <rect x="12" y="17.5" width="20" height="14.5" rx="2.5" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1.2"/>
+        <path d="M22 21v7.5M18.25 24.75h7.5" stroke="#0A7C86" stroke-width="2" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'general': // General Utility & Facility Supply Crate
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="7" y="14" width="30" height="21" rx="3.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <rect x="5.5" y="10" width="33" height="5.5" rx="2" fill="#0F2C44"/>
+        <rect x="17" y="18.5" width="10" height="2.6" rx="1.2" fill="#0A7C86"/>
+        <rect x="12" y="24" width="20" height="7.5" rx="1.5" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.1"/>
+        <path d="M15.5 27.8h8" stroke="#0F2C44" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'requests': // Stock Requests & Internal Dispatch Clipboard
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="9" y="8" width="24" height="29" rx="4" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <rect x="15" y="5.5" width="12" height="4.5" rx="1.5" fill="#0A7C86" stroke="#0F2C44" stroke-width="1.1"/>
+        <path d="M14 17h13M14 22.5h10M14 28h7" stroke="#0F2C44" stroke-width="1.35" stroke-linecap="round"/>
+        <circle cx="32" cy="30" r="6.5" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.35"/>
+        <path d="M29.5 30h5M32.5 27.5 35 30l-2.5 2.5" fill="none" stroke="#0A7C86" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+
+    case 'batches': // Layered Expiry & Batch Inventory Stack
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="8" y="24" width="28" height="12" rx="3" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.3"/>
+        <rect x="8" y="15" width="28" height="12" rx="3" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.3"/>
+        <rect x="8" y="6" width="28" height="12" rx="3" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <rect x="12" y="9.5" width="9" height="4.5" rx="1.2" fill="#0A7C86"/>
+        <path d="M24 12h8M13 21h14M13 30h10" stroke="#0F2C44" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'adjust': // Stock Balance Scales / Audit Correction
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <path d="M22 8v26M14 34h16" stroke="#0F2C44" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M10 14h24" stroke="#0A7C86" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M10 14l-3.5 9h7L10 14ZM34 14l-3.5 9h7L34 14Z" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="22" cy="14" r="2.5" fill="#0A7C86"/>
+      </svg>`;
+
+    case 'barcode': // Barcode Label Sticker Roll
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="7" y="10" width="30" height="24" rx="4" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <rect x="7" y="10" width="30" height="6" rx="2" fill="#0A7C86"/>
+        <path d="M12 20v9M15 20v9M17.5 20v9M21 20v9M23 20v9M26.5 20v9M29 20v9M32 20v9" stroke="#0F2C44" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'inTransit': // Ward / Lab Delivery Shuttle
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="6" y="13" width="20" height="16" rx="3" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.4"/>
+        <path d="M26 17h7l5 5.5V29H26V17Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.4" stroke-linejoin="round"/>
+        <circle cx="14" cy="31.5" r="3.5" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1.5"/>
+        <circle cx="32" cy="31.5" r="3.5" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1.5"/>
+        <path d="M12 21h8" stroke="#0A7C86" stroke-width="1.4" stroke-linecap="round"/>
       </svg>`;
 
     default: // Unified Stock Portfolio
@@ -589,4 +972,42 @@ export function grnActionSVG(kind = 'qr') {
         <line x1="9" y1="26" x2="43" y2="26" stroke="#0A7C86" stroke-width="1.6" stroke-dasharray="3 2"/>
       </svg>`;
   }
+}
+
+const PILL_META = {
+  IN_STOCK: ['In stock', 'ok', 'check-circle-2'],
+  LOW_STOCK: ['Running low', 'warn', 'alert-triangle'],
+  OUT_OF_STOCK: ['Out of stock', 'danger', 'x-circle'],
+  ACTIVE: ['Active', 'ok', 'check-circle-2'],
+  INACTIVE: ['Inactive', 'neutral', 'pause-circle'],
+  NEAR_EXPIRY: ['Near expiry', 'warn', 'calendar-clock'],
+  EXPIRED: ['Expired', 'danger', 'calendar-x'],
+  QUARANTINED: ['Quarantined', 'purple', 'shield-off'],
+  DEPLETED: ['Depleted', 'neutral', 'archive'],
+  RETURNED: ['Returned', 'neutral', 'undo-2'],
+  COMPLETED: ['Completed', 'ok', 'check-circle-2'],
+  APPROVED: ['Approved', 'ok', 'check-circle-2'],
+  REJECTED: ['Rejected', 'danger', 'x-circle'],
+  CANCELLED: ['Cancelled', 'neutral', 'ban'],
+  PENDING: ['Pending', 'warn', 'hourglass'],
+  PENDING_MANAGER: ['Pending manager', 'warn', 'hourglass'],
+  PENDING_OWNER: ['Pending owner', 'purple', 'shield-alert'],
+  REQUESTED: ['Requested', 'info', 'inbox'],
+  ISSUED: ['On the way', 'warn', 'truck'],
+  RECEIVED: ['Received', 'ok', 'package-check'],
+  SHORT: ['Short arrival', 'danger', 'alert-triangle'],
+  OK: ['In stock', 'ok', 'check-circle-2'],
+  LOW: ['Running low', 'warn', 'alert-triangle'],
+  OUT: ['Out of stock', 'danger', 'x-circle']
+};
+
+/** Dot-free semantic pill used uniformly across Store, Lab Supplies, Transfers & Batches screens. */
+export function pillHTML(label, tone = 'neutral', ic = '') {
+  return `<span class="grn-pill is-${tone}">${ic ? icon(ic) : ''}<span>${esc(label)}</span></span>`;
+}
+
+/** Map a domain status key into a clean dot-free pill badge. */
+export function statePillFor(status, customLabel = '') {
+  const [defLabel, tone, ic] = PILL_META[status] || [titleCase(status || 'Unknown'), 'neutral', 'circle'];
+  return pillHTML(customLabel || defLabel, tone, ic);
 }

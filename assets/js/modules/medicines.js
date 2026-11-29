@@ -4,12 +4,13 @@ import { store } from '../data-service.js';
 import { currentUser, can } from '../auth.js';
 import { medicineStockMap, stockStatus } from '../calculations.js';
 import { audit } from '../services.js';
-import { badge, dataTable, exportTable, openModal, confirmDialog, emptyState } from '../components.js';
+import { dataTable, exportTable, openModal, confirmDialog, emptyState } from '../components.js';
 import { validateForm } from '../validation.js';
 import { toast } from '../notifications.js';
 import { esc, icon, fmtNum, ymd, debounce, refreshIcons } from '../utils.js';
 import { navigate } from '../router.js';
 import { ITEM_TYPES, GENERAL_GROUPS, itemTypeOf, typeLabel } from '../stock-items.js';
+import { medFormSVG, zoneSVG, statePillFor, classifyStorage, storageMiniSVG } from '../store-svg.js';
 
 const FORMS = ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Ointment', 'Drops', 'IV Fluid', 'Powder', 'Inhaler', 'Consumable'];
 const UNITS = ['Strip', 'Bottle', 'Vial', 'Ampoule', 'Tube', 'Piece', 'Pair', 'Box', 'Roll', 'Sachet', 'Pack', 'Can', 'Ream', 'Litre', 'Kg', 'Set'];
@@ -80,7 +81,8 @@ export function openMedicineForm(m, done, opts = {}) {
   const user = currentUser();
   let type = m ? itemTypeOf(m) : opts.type || 'MEDICINE';
   const keep = {}; // what was typed survives a type switch
-  openModal({ title: m ? `Edit ${m.brandName}` : 'Add item', size: 'lg', body: formHTML(m || {}, type, !!opts.lockType),
+  openModal({
+    title: m ? `Edit ${m.brandName}` : 'Add item', size: 'lg', body: formHTML(m || {}, type, !!opts.lockType),
     onOpen: (wrap) => {
       const wire = () => wrap.querySelectorAll('[name=itemType]').forEach((r) => r.addEventListener('change', () => {
         const form = wrap.querySelector('[data-mf]');
@@ -103,70 +105,178 @@ export function openMedicineForm(m, done, opts = {}) {
           toast(`${d.brandName} updated.`); close(); done?.(m.id);
         } else { const nm = createMedicine({ ...d, itemType: type }, user); toast(`${nm.brandName} added as ${nm.code} (${typeLabel(type)}).`); close(); done?.(nm.id); }
       } catch (e) { toast(e.message, 'error'); }
-    } }] });
+    } }]
+  });
 }
 
 export function render(view, params, query) {
   const manage = can('medicine.manage');
   const map = medicineStockMap();
   let tf = LIST_TYPES.includes(query.type) ? query.type : '';
+  let viewMode = 'table'; // 'table' | 'cards'
   const count = (t) => store.all('medicines').filter((m) => m.active && (!t || itemTypeOf(m) === t)).length;
   const labCount = store.all('labKits').filter((k) => k.active !== false).length;
+
   view.innerHTML = `
-    <div class="page-head"><div><p class="muted">Everything the hospital buys, in one list. Each item has a type — it decides what Receive Stock asks for and where the item can go. ${manage ? '' : '<span class="tag tag-neutral">Read-only for your role</span>'}</p></div>
-      <div class="page-actions"><button class="btn btn-secondary" data-export>${icon('download')}Export CSV</button>${manage ? `<button class="btn btn-primary" data-add>${icon('plus')}Add item</button>` : ''}</div></div>
-    <div class="type-chips mb-2" role="tablist">
-      <button class="chip ${tf === '' ? 'active' : ''}" data-tf="">All <b>${count('')}</b></button>
-      ${LIST_TYPES.map((t) => `<button class="chip ${tf === t ? 'active' : ''}" data-tf="${t}">${icon(ITEM_TYPES[t].icon)}${ITEM_TYPES[t].many} <b>${count(t)}</b></button>`).join('')}
-      <a class="chip" href="#/lab/stock" title="Lab items are kept with the lab's tests">${icon('flask-conical')}Lab items <b>${labCount}</b>${icon('arrow-up-right')}</a>
+    <div class="page-head inv-top-bar">
+      <div>
+        <p class="muted" style="margin:0">Everything the hospital buys, in one catalog. Each item’s type decides what Receive Stock asks for and where the item can go. ${manage ? '' : '<span class="grn-pill is-neutral">Read-only</span>'}</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-secondary" href="#/lab/stock" title="Lab items are kept with the lab's tests">${icon('flask-conical')}Lab items (${labCount})</a>
+        <button class="btn btn-secondary" data-export>${icon('download')}Export CSV</button>
+        ${manage ? `<button class="btn btn-primary" data-add>${icon('plus')}Add item</button>` : ''}
+      </div>
     </div>
-    <section class="card"><div class="toolbar">
-      <div class="search">${icon('search')}<input class="input" type="search" placeholder="Search name, generic, code, maker…" data-f="q"></div>
-      <select class="input" data-f="category"><option value="">All categories</option>${[...store.all('categories'), ...GENERAL_GROUPS].map((c) => `<option>${esc(c)}</option>`).join('')}</select>
-      <select class="input" data-f="form"><option value="">All forms</option>${FORMS.map((f) => `<option>${f}</option>`).join('')}</select>
-      <select class="input" data-f="active"><option value="">Active & inactive</option><option value="1" selected>Active only</option><option value="0">Inactive only</option></select>
-    </div><div data-table></div></section>`;
+
+    <section class="inv-zones" aria-label="Catalog item types">
+      ${[
+        ['', 'all', 'tone-teal', 'All Items', 'Full catalog'],
+        ['MEDICINE', 'meds', 'tone-navy', 'Medicines', 'Tablets, syrups, IV'],
+        ['CONSUMABLE', 'consumables', 'tone-ok', 'Consumables', 'Syringes, gloves, cotton'],
+        ['GENERAL', 'general', 'tone-neutral', 'General Items', 'Stationery, linen, cleaning']
+      ].map(([t, svg, tone, label, sub]) => `
+        <button type="button" class="inv-zone-card ${tf === t ? 'active' : ''}" data-tf="${t}">
+          <div class="inv-zone-ic ${tone}">${zoneSVG(svg)}</div>
+          <div class="inv-zone-body">
+            <span class="inv-zone-lbl">${label}</span>
+            <strong class="inv-zone-val">${fmtNum(count(t))} <small>items</small></strong>
+            <span class="inv-zone-sub">${sub}</span>
+          </div>
+        </button>`).join('')}
+    </section>
+
+    <section class="inv-workbench card">
+      <div class="inv-seg-header">
+        <div class="inv-seg-tabs" role="tablist">
+          <button type="button" class="inv-seg-tab ${tf === '' ? 'active' : ''}" data-tf="">All <span class="inv-cnt">${count('')}</span></button>
+          ${LIST_TYPES.map((t) => `<button type="button" class="inv-seg-tab ${tf === t ? 'active' : ''}" data-tf="${t}">${ITEM_TYPES[t].many} <span class="inv-cnt">${count(t)}</span></button>`).join('')}
+        </div>
+        <div class="inv-view-toggle" role="group" aria-label="View mode">
+          <button type="button" class="inv-vt-btn active" data-vmode="table">${icon('list')}Table</button>
+          <button type="button" class="inv-vt-btn" data-vmode="cards">${icon('layout-grid')}Cards</button>
+        </div>
+      </div>
+
+      <div class="toolbar inv-toolbar">
+        <div class="search">${icon('search')}<input class="input" type="search" placeholder="Search name, generic, code, maker…" data-f="q"></div>
+        <select class="input" data-f="category"><option value="">All categories</option>${[...store.all('categories'), ...GENERAL_GROUPS].map((c) => `<option>${esc(c)}</option>`).join('')}</select>
+        <select class="input" data-f="form"><option value="">All forms</option>${FORMS.map((f) => `<option>${f}</option>`).join('')}</select>
+        <select class="input" data-f="active"><option value="">Active & inactive</option><option value="1" selected>Active only</option><option value="0">Inactive only</option></select>
+      </div>
+      <div data-table></div>
+    </section>`;
+
   const columns = [
     { key: 'code', label: 'Code', render: (m) => `<span class="mono">${esc(m.code)}</span>` },
-    { key: 'brandName', label: 'Name', render: (m) => `<div class="cell-main">${esc(m.brandName)}</div><div class="cell-sub">${esc(m.composition || m.packSize || '')}</div>` },
+    {
+      key: 'brandName', label: 'Item',
+      render: (m) => `<div class="inv-tbl-med"><div class="inv-tbl-ic">${medFormSVG(m, m.category, { size: 'sm', cold: classifyStorage(m.storage).key === 'cold' })}</div><div><div class="cell-main">${esc(m.brandName)}</div><div class="cell-sub">${esc(m.composition || m.packSize || m.genericName || '')}</div></div></div>`,
+      csv: (m) => m.brandName
+    },
     { key: 'itemType', label: 'Type', value: (m) => typeLabel(itemTypeOf(m)), render: (m) => `<span class="type-tag t-${itemTypeOf(m).toLowerCase()}">${icon(ITEM_TYPES[itemTypeOf(m)].icon)}${typeLabel(itemTypeOf(m))}</span>` },
-    { key: 'genericName', label: 'Generic Name' },
-    { key: 'strength', label: 'Strength' },
-    { key: 'form', label: 'Form' },
+    { key: 'genericName', label: 'Generic / Role' },
+    { key: 'strength', label: 'Strength / Size' },
     { key: 'category', label: 'Category' },
-    { key: 'manufacturer', label: 'Manufacturer', render: (m) => `<span class="cell-sub">${esc(m.manufacturer)}</span>` },
     { key: 'unit', label: 'Unit', render: (m) => `${esc(m.unit)}<div class="cell-sub">${esc(m.packSize)}</div>`, csv: (m) => m.unit },
     { key: 'gstPct', label: 'GST %', align: 'right' },
     { key: 'reorderLevel', label: 'Reorder', align: 'right' },
-    { key: 'stock', label: 'Stock', value: (m) => map[m.id].available, render: (m) => `${fmtNum(map[m.id].available)} ${badge(stockStatus(m, map[m.id].available))}`, csv: (m) => map[m.id].available },
-    { key: 'active', label: 'Status', value: (m) => (m.active ? 'Active' : 'Inactive'), render: (m) => badge(m.active ? 'ACTIVE' : 'INACTIVE') },
+    { key: 'stock', label: 'Stock', value: (m) => map[m.id].available, render: (m) => `<strong>${fmtNum(map[m.id].available)}</strong> ${statePillFor(stockStatus(m, map[m.id].available))}`, csv: (m) => map[m.id].available },
+    { key: 'active', label: 'Status', value: (m) => (m.active ? 'Active' : 'Inactive'), render: (m) => statePillFor(m.active ? 'ACTIVE' : 'INACTIVE') },
     { key: '', label: 'Actions', sortable: false, csv: false, align: 'right', render: (m) => `<div class="row-actions"><a class="btn btn-ghost btn-sm" href="#/inventory/${m.id}" title="View">${icon('eye')}</a>${manage ? `<button class="btn btn-ghost btn-sm" data-edit="${m.id}" title="Edit">${icon('pencil')}</button><button class="btn btn-ghost btn-sm" data-toggle="${m.id}" title="${m.active ? 'Deactivate' : 'Activate'}">${icon(m.active ? 'toggle-right' : 'toggle-left')}</button>` : ''}</div>` }
   ];
-  const table = dataTable({ columns, pageSize: 25, sort: { key: 'brandName' }, onRowClick: (m) => navigate('#/inventory/' + m.id), empty: emptyState('pill', 'No items found') });
-  view.querySelector('[data-table]').appendChild(table.el);
+
   const f = (n) => view.querySelector(`[data-f="${n}"]`);
-  const apply = () => {
+  const getFiltered = () => {
     const q = f('q').value.trim().toLowerCase();
-    table.setRows(store.all('medicines').filter((m) => (!tf || itemTypeOf(m) === tf) && (!q || [m.brandName, m.genericName, m.code, m.manufacturer, m.composition].join(' ').toLowerCase().includes(q))
-      && (!f('category').value || m.category === f('category').value) && (!f('form').value || m.form === f('form').value)
-      && (f('active').value === '' || String(+m.active) === f('active').value)));
+    return store.all('medicines')
+      .filter((m) => (!tf || itemTypeOf(m) === tf) && (!q || [m.brandName, m.genericName, m.code, m.manufacturer, m.composition].join(' ').toLowerCase().includes(q))
+        && (!f('category').value || m.category === f('category').value) && (!f('form').value || m.form === f('form').value)
+        && (f('active').value === '' || String(+m.active) === f('active').value))
+      .sort((a, b) => a.brandName.localeCompare(b.brandName));
   };
+
+  let lastRows = [];
+  const host = view.querySelector('[data-table]');
+  const apply = () => {
+    lastRows = getFiltered();
+    view.querySelectorAll('[data-tf]').forEach((x) => x.classList.toggle('active', x.dataset.tf === tf));
+    if (viewMode === 'table') {
+      const table = dataTable({ rows: lastRows, columns, pageSize: 25, sort: { key: 'brandName' }, onRowClick: (m) => navigate('#/inventory/' + m.id), empty: emptyState('pill', 'No items found') });
+      host.innerHTML = ''; host.appendChild(table.el);
+    } else {
+      host.innerHTML = lastRows.length ? `<div class="st-med-grid">${lastRows.map((m) => {
+        const sm = classifyStorage(m.storage); const st = stockStatus(m, map[m.id].available); const t = itemTypeOf(m);
+        return `<article class="inv-card ss-card" data-open-med="${m.id}">
+          <div class="inv-card-top">
+            <div class="inv-med-well ${sm.key === 'cold' ? 'is-cold' : ''}">
+              ${medFormSVG(m, m.category, { size: 'md', cold: sm.key === 'cold' })}
+              <span class="inv-form-cap">${esc(m.form || typeLabel(t))}</span>
+            </div>
+            <div class="inv-card-id">
+              <div class="inv-card-title-row">
+                <strong class="inv-card-name" title="${esc(m.brandName)}">${esc(m.brandName)}</strong>
+                ${statePillFor(st)}
+              </div>
+              <div class="inv-card-gen" title="${esc(m.genericName)}">${esc(m.genericName || m.packSize || '')}</div>
+              <div class="inv-card-meta">
+                <span class="inv-meta-cat">${esc(m.category)}</span>
+                <span class="inv-storage-chip is-${sm.key}">${storageMiniSVG(sm.key)}${esc(sm.short)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="ss-split-box">
+            <div class="ss-split-col">
+              <span class="ss-col-lbl">On Hand</span>
+              <strong class="ss-col-val">${fmtNum(map[m.id].available)} <small>${esc(m.unit)}</small></strong>
+              <span class="ss-col-sub">Reorder at ${fmtNum(m.reorderLevel)}</span>
+            </div>
+            <div class="ss-split-col is-dest">
+              <span class="ss-col-lbl">Tax / Code</span>
+              <strong class="ss-col-val mono">${esc(m.code)}</strong>
+              <span class="ss-col-sub">GST ${m.gstPct}% · ${esc(m.packSize || m.unit)}</span>
+            </div>
+          </div>
+          <div class="inv-card-foot">
+            <span class="muted small">${m.active ? 'Active in catalog' : 'Inactive'}</span>
+            <div class="row" style="gap:6px">
+              <a class="btn btn-ghost btn-sm" href="#/inventory/${m.id}">${icon('eye')}</a>
+              ${manage ? `<button class="btn btn-secondary btn-sm" data-edit="${m.id}">${icon('pencil')}Edit</button>` : ''}
+            </div>
+          </div>
+        </article>`;
+      }).join('')}</div>` : emptyState('pill', 'No items found');
+    }
+    refreshIcons(host);
+  };
+
   view.querySelectorAll('[data-f]').forEach((el) => el.addEventListener(el.type === 'search' ? 'input' : 'change', debounce(apply, 120)));
   const rerender = () => render(view, params, { type: tf });
-  view.querySelectorAll('[data-tf]').forEach((b) => { b.onclick = () => { tf = b.dataset.tf; view.querySelectorAll('[data-tf]').forEach((x) => x.classList.toggle('active', x === b)); apply(); }; });
+  view.querySelectorAll('[data-tf]').forEach((b) => { b.onclick = () => { tf = b.dataset.tf; apply(); }; });
+  view.querySelectorAll('[data-vmode]').forEach((b) => {
+    b.onclick = () => {
+      viewMode = b.dataset.vmode;
+      view.querySelectorAll('[data-vmode]').forEach((x) => x.classList.toggle('active', x === b));
+      apply();
+    };
+  });
   view.querySelector('[data-add]')?.addEventListener('click', () => openMedicineForm(null, rerender, { type: tf || 'MEDICINE' }));
-  view.querySelector('[data-export]').onclick = () => { exportTable(`item-list-${ymd()}.csv`, columns, table.getRows()); toast('Item list exported.'); };
-  view.querySelector('[data-table]').addEventListener('click', async (e) => {
+  view.querySelector('[data-export]').onclick = () => { exportTable(`item-list-${ymd()}.csv`, columns, lastRows); toast('Item list exported.'); };
+  host.addEventListener('click', async (e) => {
     const ed = e.target.closest('[data-edit]'); const tg = e.target.closest('[data-toggle]');
-    if (ed) openMedicineForm(store.get('medicines', ed.dataset.edit), rerender);
+    if (ed) { e.stopPropagation(); openMedicineForm(store.get('medicines', ed.dataset.edit), rerender); return; }
     if (tg) {
+      e.stopPropagation();
       const m = store.get('medicines', tg.dataset.toggle);
       const stock = map[m.id].onHand;
       if (!(await confirmDialog({ title: `${m.active ? 'Deactivate' : 'Activate'} ${m.brandName}?`, iconName: m.active ? 'toggle-left' : 'toggle-right', tone: m.active ? 'danger' : 'primary',
         message: m.active ? `Inactive medicines cannot be added to new GRNs.${stock ? ` Existing stock (${fmtNum(stock)} units) remains visible.` : ''}` : 'The medicine will be available for new GRNs again.', confirmLabel: m.active ? 'Deactivate' : 'Activate' }))) return;
       store.transaction(() => { m.active = !m.active; audit(currentUser(), m.active ? 'MEDICINE_ACTIVATED' : 'MEDICINE_DEACTIVATED', 'MEDICINE', m.id, m.brandName); });
       toast(`${m.brandName} ${m.active ? 'activated' : 'deactivated'}.`); rerender();
+      return;
     }
+    const card = e.target.closest('[data-open-med]');
+    if (card && !e.target.closest('a, button')) navigate('#/inventory/' + card.dataset.openMed);
   });
   apply();
   if (query.edit && manage && store.get('medicines', query.edit)) openMedicineForm(store.get('medicines', query.edit), rerender);

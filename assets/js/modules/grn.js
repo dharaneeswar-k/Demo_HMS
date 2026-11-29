@@ -66,11 +66,11 @@ function grnZoneKind(g) {
 function lineItemSVG(it, size = 'sm') {
   if (it?.kitId) {
     const k = store.get('labKits', it.kitId);
-    return labKindSVG(k?.kind || 'REAGENT', { size, cold: k?.storage === 'COLD', frozen: k?.storage === 'FROZEN' });
+    return labKindSVG(k?.kind || 'REAGENT', { size, cold: k?.storage === 'COLD', frozen: k?.storage === 'FROZEN', name: k?.name });
   }
   const m = it?.medicineId && store.get('medicines', it.medicineId);
   if (!m) return '';
-  return medFormSVG(m.form, m.category, { size, cold: classifyStorage(m.storage).key === 'cold' });
+  return medFormSVG(m, m.category, { size, cold: classifyStorage(m.storage).key === 'cold' });
 }
 
 // =====================================================================
@@ -805,9 +805,9 @@ export function renderWizard(view, params, query = {}) {
     };
     const medThumbHTML = (r) => {
       const m = medOf(r);
-      const k = kitOf(r); if (k) return `<div class="grn-imp-thumb">${labKindSVG(k.kind || 'REAGENT', { size: 'sm', cold: k.storage === 'COLD', frozen: k.storage === 'FROZEN' })}</div>`;
+      const k = kitOf(r); if (k) return `<div class="grn-imp-thumb">${labKindSVG(k.kind || 'REAGENT', { size: 'sm', cold: k.storage === 'COLD', frozen: k.storage === 'FROZEN', name: k.name })}</div>`;
       if (!m) return `<div class="grn-imp-thumb is-empty">${icon('pill')}</div>`;
-      return `<div class="grn-imp-thumb">${medFormSVG(m.form, m.category, { size: 'sm', cold: classifyStorage(m.storage).key === 'cold' })}</div>`;
+      return `<div class="grn-imp-thumb">${medFormSVG(m, m.category, { size: 'sm', cold: classifyStorage(m.storage).key === 'cold' })}</div>`;
     };
     const lastRates = (r) => { const m = medOf(r); const b = m && lastMedRates(m.id); return b && itemTypeOf(m) === 'GENERAL' ? { ptr: b.ptr } : b; }; // general items have no MRP
     const rateCellHTML = (val, fallback) => {
