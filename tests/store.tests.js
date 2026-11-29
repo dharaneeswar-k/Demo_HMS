@@ -466,12 +466,12 @@ T('ST-100', 'Receive', 'The Receive Stock screen offers Import / Copy last bill 
   A.logout(); A.login('store', 'demo123', false);
   try {
     const t1 = await screen('#/grn/new');
-    ok(/Scan GST QR/.test(t1), t1.slice(0, 200)); ok(/Add Items/.test(t1) && /Documents/.test(t1));
+    ok(/Scan GST QR/.test(t1), t1.slice(0, 200)); ok(/Items, Batches & Lots/.test(t1) && /Review & Post Stock/.test(t1), 'three steps');
+    ok(/later/i.test(t1), 'documents can be uploaded later'); ok(!/&amp;/.test(t1), 'no escaped & on screen');
+    ok(!/On the way/.test([...document.querySelectorAll('#view [data-k=locationId] option')].map((o) => o.textContent).join()), 'only store / pharmacy receive from suppliers');
     document.querySelector('[data-act=next]').click(); await sleep(300);
     const t2 = document.querySelector('#view').innerText;
-    ok(/How do you want to add the items/.test(t2)); ok(/Import supplier’s file/.test(t2)); ok(/Copy last bill/.test(t2)); ok(/Type manually/.test(t2));
-    document.querySelector('[data-act=next]').click(); await sleep(300);
-    ok(/Upload documents later/.test(document.querySelector('#view').innerText));
+    ok(/Add items from this delivery/.test(t2)); ok(/Import Supplier Excel/.test(t2)); ok(/Copy Previous Bill/.test(t2)); ok(/Enter Items Manually/.test(t2));
   } finally { A.logout(); A.login('owner', 'demo123', false); }
 });
 

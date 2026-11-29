@@ -478,3 +478,115 @@ export function storageMiniSVG(key) {
   }
   return `<svg class="inv-st-ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="3" y="4" width="10" height="8" rx="1.5" fill="#F1F5F9" stroke="#64748B" stroke-width="1.2"/><path d="M6 7h4" stroke="#64748B" stroke-width="1.2" stroke-linecap="round"/></svg>`;
 }
+
+/**
+ * Studio vector artwork (44x44) for Receive Stock (GRN) zone cards & card tiles.
+ */
+export function grnZoneSVG(kind = 'all') {
+  switch (kind) {
+    case 'pending': // Inspection Checklist & Shield
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="8" y="8" width="24" height="28" rx="4" fill="#FFFBEB" stroke="#0F2C44" stroke-width="1.4"/>
+        <rect x="14" y="6" width="12" height="4" rx="1.5" fill="#D97706" stroke="#0F2C44" stroke-width="1.1"/>
+        <path d="M13 17h10M13 22.5h12M13 28h7" stroke="#0F2C44" stroke-width="1.35" stroke-linecap="round"/>
+        <circle cx="32" cy="30" r="7" fill="#FFFFFF" stroke="#D97706" stroke-width="1.4"/>
+        <path d="M32 26.8v3.5l2.2 1.4" fill="none" stroke="#B45309" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'posted': // Delivered Parcel + Verified Seal
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <path d="M7 15 22 8l15 7v16l-15 7-15-7V15Z" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.45" stroke-linejoin="round"/>
+        <path d="M7 15 22 22l15-7M22 22v16M14.5 11.5 29.5 18.5" fill="none" stroke="#0F2C44" stroke-width="1.2"/>
+        <circle cx="33" cy="31" r="7" fill="#059669" stroke="#FFFFFF" stroke-width="1.6"/>
+        <path d="M30 31.2l2 2.1 4-4.2" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+
+    case 'docs': // Invoice Paper + Camera Overlay
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <path d="M10 7h15l7 7v23H10V7Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M25 7v7h7" fill="#E2E8F0" stroke="#0F2C44" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M14 19h13M14 24h9M14 29h6" stroke="#0A7C86" stroke-width="1.35" stroke-linecap="round"/>
+        <rect x="23" y="24" width="15" height="12" rx="3" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.3"/>
+        <circle cx="30.5" cy="30" r="3" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.2"/>
+      </svg>`;
+
+    case 'draft': // Draft Box with Pencil
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="8" y="10" width="26" height="26" rx="4" fill="#F8FAFC" stroke="#0F2C44" stroke-width="1.4" stroke-dasharray="3 2"/>
+        <path d="M15 29l1.5-5 11-11 3.5 3.5-11 11L15 29Z" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.35" stroke-linejoin="round"/>
+      </svg>`;
+
+    default: // All GRNs / Dock Parcel Box
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="7" y="13" width="30" height="23" rx="4" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <path d="M7 19h30" stroke="#0F2C44" stroke-width="1.3"/>
+        <path d="M16 13V9h12v4" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.3"/>
+        <rect x="13" y="23.5" width="12" height="3" rx="1.2" fill="#0A7C86"/>
+        <rect x="13" y="29" width="8" height="3" rx="1.2" fill="#94A3B8"/>
+        <circle cx="31" cy="27.5" r="4" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.3"/>
+        <path d="M29.4 27.5l1.1 1.2 2.2-2.3" fill="none" stroke="#0A7C86" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>`;
+  }
+}
+
+/**
+ * Studio intake & document action illustrations (52x52) for the Receive Stock Workbench.
+ */
+export function grnActionSVG(kind = 'qr') {
+  switch (kind) {
+    case 'import':
+      return `<svg class="grn-act-svg" viewBox="0 0 52 52" width="48" height="48" aria-hidden="true">
+        <path d="M12 7h19l9 9v28a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V10a3 3 0 0 1 3-3Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45" stroke-linejoin="round"/>
+        <path d="M31 7v9h9" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.3" stroke-linejoin="round"/>
+        <rect x="13" y="21" width="22" height="19" rx="2" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.2"/>
+        <line x1="13" y1="27" x2="35" y2="27" stroke="#0A7C86" stroke-width="1.1"/>
+        <line x1="13" y1="33" x2="35" y2="33" stroke="#0A7C86" stroke-width="1.1"/>
+        <line x1="21" y1="21" x2="21" y2="40" stroke="#0A7C86" stroke-width="1.1"/>
+      </svg>`;
+
+    case 'copy':
+      return `<svg class="grn-act-svg" viewBox="0 0 52 52" width="48" height="48" aria-hidden="true">
+        <rect x="9" y="12" width="22" height="28" rx="3.5" fill="#F1F5F9" stroke="#64748B" stroke-width="1.3"/>
+        <rect x="18" y="8" width="24" height="31" rx="3.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <rect x="22" y="14" width="15" height="3.5" rx="1.2" fill="#0A7C86"/>
+        <path d="M22 22h16M22 27h16M22 32h10" stroke="#0F2C44" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'manual':
+      return `<svg class="grn-act-svg" viewBox="0 0 52 52" width="48" height="48" aria-hidden="true">
+        <rect x="7" y="16" width="38" height="24" rx="4" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <path d="M12 22h4M19 22h4M26 22h4M33 22h4M12 28h5M20 28h5M28 28h9" stroke="#0A7C86" stroke-width="2" stroke-linecap="round"/>
+        <rect x="15" y="33" width="22" height="3" rx="1.2" fill="#0F2C44" opacity="0.75"/>
+      </svg>`;
+
+    case 'invoiceDoc':
+      return `<svg class="grn-act-svg" viewBox="0 0 52 52" width="46" height="46" aria-hidden="true">
+        <path d="M13 7h19l8 8v29a2.5 2.5 0 0 1-2.5 2.5h-24A2.5 2.5 0 0 1 11 44V9.5A2.5 2.5 0 0 1 13.5 7Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M32 7v8h8" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.2"/>
+        <path d="M16 20h15M16 25h18M16 30h12" stroke="#64748B" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="34" cy="36" r="6" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.3"/>
+        <path d="M32 36l1.5 1.5 3-3" fill="none" stroke="#0A7C86" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'photoProof':
+      return `<svg class="grn-act-svg" viewBox="0 0 52 52" width="46" height="46" aria-hidden="true">
+        <rect x="8" y="14" width="36" height="26" rx="4.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <path d="M18 14l2.5-4h11L34 14" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.35" stroke-linejoin="round"/>
+        <circle cx="26" cy="27" r="7.5" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.4"/>
+        <circle cx="26" cy="27" r="3" fill="#0F2C44"/>
+        <circle cx="37.5" cy="19.5" r="1.5" fill="#0A7C86"/>
+      </svg>`;
+
+    default: // 'qr'
+      return `<svg class="grn-act-svg" viewBox="0 0 52 52" width="44" height="44" aria-hidden="true">
+        <path d="M8 15V9h6M38 9h6v6M8 37v6h6M44 37v6h-6" fill="none" stroke="#0F2C44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="13" y="13" width="10" height="10" rx="1.5" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.4"/>
+        <rect x="29" y="13" width="10" height="10" rx="1.5" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.4"/>
+        <rect x="13" y="29" width="10" height="10" rx="1.5" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.4"/>
+        <rect x="16.5" y="16.5" width="3" height="3" fill="#0F2C44"/>
+        <rect x="32.5" y="16.5" width="3" height="3" fill="#0F2C44"/>
+        <rect x="16.5" y="32.5" width="3" height="3" fill="#0F2C44"/>
+        <line x1="9" y1="26" x2="43" y2="26" stroke="#0A7C86" stroke-width="1.6" stroke-dasharray="3 2"/>
+      </svg>`;
+  }
+}
