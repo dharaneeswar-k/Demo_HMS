@@ -138,12 +138,20 @@ export async function initData() {
     } catch { /* corrupt — fall back to seed */ }
   }
   if (!db) db = clone(seed);
+  fillMissing(db);
   rollForward(db);
   persist(false);
   // keep several open tabs in sync
   window.addEventListener('storage', (e) => {
-    if (e.key === LS_KEY && e.newValue) { db = JSON.parse(e.newValue); version++; emit(); }
+    if (e.key === LS_KEY && e.newValue) { db = fillMissing(JSON.parse(e.newValue)); version++; emit(); }
   });
+}
+
+/** Data saved by an older version (or by another open tab running older code) may lack a collection that was added later.
+ *  Add any missing one from the seed so no screen reads an undefined list. */
+function fillMissing(d) {
+  for (const key of Object.keys(seed)) if (d[key] == null) d[key] = clone(seed[key]);
+  return d;
 }
 
 function persist(notify = true) {
@@ -160,9 +168,9 @@ function emit() { listeners.forEach((fn) => { try { fn(version); } catch (e) { c
 
 export const store = {
   get version() { return version; },
-  all(col) { return db[col]; },
-  get(col, id) { return db[col].find((r) => r.id === id) || null; },
-  where(col, pred) { return db[col].filter(pred); },
+  all(col) { return db[col] || []; },
+  get(col, id) { return (db[col] || []).find((r) => r.id === id) || null; },
+  where(col, pred) { return (db[col] || []).filter(pred); },
   insert(col, rec) { db[col].push(rec); return rec; },
   update(col, id, patch) {
     const r = this.get(col, id);
