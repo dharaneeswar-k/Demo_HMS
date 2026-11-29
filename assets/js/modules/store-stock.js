@@ -240,7 +240,7 @@ export function render(view, params, query) {
         </div>
         <div class="page-actions">
           <button class="btn btn-secondary" data-export>${icon('download')}Export CSV</button>
-          ${can('store.transfer') ? `<a class="btn btn-secondary" href="#/transfers">${icon('list-plus')}Bulk Transfer</a>` : ''}
+          ${can('store.transfer') ? `<a class="btn btn-secondary" href="#/transfers">${icon('list-plus')}Bulk Transfer</a><a class="btn btn-secondary" href="#/store-log">${icon('history')}Store Log</a>` : ''}
           ${R.canIssue(currentUser()) ? `<a class="btn btn-secondary" href="#/requests">${icon('inbox')}Requests${inbox.length ? ` <span class="inv-cnt warn">${inbox.length}</span>` : ''}</a><button class="btn btn-secondary" data-direct>${icon('hand')}Issue to a place</button>` : ''}
           ${can('grn.create') ? `<a class="btn btn-primary" href="#/grn/new">${icon('package-plus')}Receive Stock</a>` : ''}
         </div>

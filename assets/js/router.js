@@ -26,6 +26,7 @@ export const ROUTES = [
   { path: '/hospital/approvals', mod: 'hospital-cash', fn: 'renderApprovals', perm: 'hospital.approve', title: 'Billing Approvals', crumbs: ['Approvals', 'OP / IP Billing'], nav: 'hosp-approvals' },
   { path: '/clinical/masters', mod: 'clinical-masters', fn: 'render', perm: 'clinical.masters', title: 'Doctors, Beds & Tariff', crumbs: ['System', 'Doctors, Beds & Tariff'], nav: 'clinical-masters' },
   { path: '/store/stock', mod: 'store-stock', fn: 'render', perm: 'store.transfer', title: 'Store Stock', crumbs: ['Stock', 'Store Stock'], nav: 'store-stock' },
+  { path: '/store-log', mod: 'store-log', fn: 'render', perm: 'store.transfer', title: 'Store Log', crumbs: ['Stock', 'Store Log'], nav: 'store-log' },
   { path: '/requests', mod: 'requests', fn: 'render', perm: 'stock.request', title: 'Stock Requests', crumbs: ['Stock', 'Stock Requests'], nav: 'requests' },
   { path: '/my-stock', mod: 'my-stock', fn: 'render', perm: 'stock.request', title: 'My Stock', crumbs: ['Stock', 'My Stock'], nav: 'my-stock' },
   { path: '/transfers', mod: 'transfers', fn: 'render', perm: 'inventory.view', title: 'Store → Pharmacy Transfers', crumbs: ['Stock', 'Transfers'], nav: 'transfers' },
