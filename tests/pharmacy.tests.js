@@ -52,7 +52,7 @@ function draftFor(lines, extra = {}) {
 const sell = (lines, user = ph(), extra = {}) => PH.completeBill(draftFor(lines, extra), user);
 const firstItem = (bill) => PC.billItems(bill.id)[0];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function screen(hash, wait = 1100) { location.hash = '#/home'; await sleep(150); location.hash = hash; await sleep(wait); return document.querySelector('#view')?.innerText || ''; }
+async function screen(hash, wait = 1100) { document.querySelector('.shell')?.remove(); /* redraw the menu for the user signed in now */ location.hash = '#/home'; await sleep(150); location.hash = hash; await sleep(wait); return document.querySelector('#view')?.innerText || ''; }
 async function as(username, fn) { A.logout(); A.login(username, 'demo123', false); try { return await fn(); } finally { A.logout(); A.login('owner', 'demo123', false); } }
 
 // ================= Roles =================
@@ -220,7 +220,9 @@ T('PT-060', 'Approvals', 'The Admin’s Approvals page lists pharmacy returns, c
 T('PT-061', 'Screens', 'Pharmacy menu: sale, bills, returns, closing, stock — no Received Stock, My Stock, Stock Requests or Reports', async () => {
   await as('pharmacy', async () => {
     await screen('#/home', 900);
-    const nav = [...document.querySelectorAll('aside a, nav a')].map((a) => a.textContent.trim().replace(/\s*\d+$/, ''));
+    const read = () => [...document.querySelectorAll('aside a, nav a')].map((a) => a.textContent.trim().replace(/\s*\d+$/, ''));
+    for (let i = 0; i < 10 && !read().includes('Pharmacy Sale'); i++) await sleep(200); // the menu redraws after the login switch
+    const nav = read();
     ['Pharmacy Sale', 'Pharmacy Bills', 'Sales Returns', 'Counter Closing', 'Stock List', 'Store → Pharmacy'].forEach((x) => ok(nav.includes(x), 'menu has ' + x));
     ['Received Stock', 'My Stock', 'Stock Requests', 'Reports', 'Receive Stock', 'Approvals'].forEach((x) => ok(!nav.includes(x), 'menu should not have ' + x));
     const t = await screen('#/transfers', 900); ok(/Ask the store/.test(t), 'pharmacy asks the store from Store → Pharmacy');

@@ -841,6 +841,134 @@ export function zoneSVG(zone) {
         <path d="M12 21h8" stroke="#0A7C86" stroke-width="1.4" stroke-linecap="round"/>
       </svg>`;
 
+    case 'posCart': // Pharmacy Dispensing Counter & Receipt
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <path d="M10 8h19l6 6v22a2.5 2.5 0 0 1-2.5 2.5h-22A2.5 2.5 0 0 1 8 36V10.5A2.5 2.5 0 0 1 10.5 8Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45" stroke-linejoin="round"/>
+        <path d="M29 8v6h6" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.25" stroke-linejoin="round"/>
+        <circle cx="17" cy="21" r="4.2" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.2"/>
+        <path d="M17 19v4M15 21h4" stroke="#0A7C86" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M24 20h6M14 29h14M14 33h9" stroke="#0F2C44" stroke-width="1.35" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'cashNote': // Cash Drawer / Banknote Settlement
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="6" y="13" width="32" height="20" rx="3.5" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.45"/>
+        <rect x="9.5" y="16.5" width="25" height="13" rx="2" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1.15"/>
+        <circle cx="22" cy="23" r="4.2" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.25"/>
+        <path d="M13 21v4M31 21v4" stroke="#0F2C44" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'upiScan': // Digital UPI & Card Payments
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="13" y="6" width="18" height="32" rx="3.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <rect x="16" y="11" width="12" height="19" rx="1.5" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.1"/>
+        <path d="M19 20.5l2.2 2.2 4-4.2" fill="none" stroke="#0A7C86" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="34" r="1.3" fill="#0F2C44"/>
+      </svg>`;
+
+    case 'refund': // Sales Returns & Credit Shield
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="8" y="10" width="28" height="24" rx="4" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <path d="M27 20H16l3.5-3.5M16 20l3.5 3.5" fill="none" stroke="#0A7C86" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M17 27h11" stroke="#0F2C44" stroke-width="1.5" stroke-linecap="round" opacity="0.65"/>
+      </svg>`;
+
+    case 'closing': // Counter Lock & Shift Audit
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <path d="M15 19v-4a7 7 0 0 1 14 0v4" fill="none" stroke="#0F2C44" stroke-width="1.7" stroke-linecap="round"/>
+        <rect x="10" y="19" width="24" height="18" rx="4" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.45"/>
+        <circle cx="22" cy="27" r="2.6" fill="#0A7C86"/>
+        <path d="M22 29.5v3.5" stroke="#0A7C86" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'patients': // Patient Profile & UHID Identity Card
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="6" y="9" width="32" height="26" rx="4.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <circle cx="16" cy="20" r="4.2" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.3"/>
+        <path d="M10.5 30c1-3.2 3-4.6 5.5-4.6s4.5 1.4 5.5 4.6" fill="none" stroke="#0A7C86" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M24 18h9M24 23h7M24 28h5" stroke="#0F2C44" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'opQueue': // Outpatient Token & Stethoscope Queue
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="8" y="8" width="28" height="28" rx="5" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.45"/>
+        <path d="M14 13v7a6 6 0 0 0 12 0v-7" fill="none" stroke="#0F2C44" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M20 26v3.5a3.5 3.5 0 0 0 7 0V24" fill="none" stroke="#0A7C86" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="29" cy="22" r="3" fill="#0A7C86"/>
+      </svg>`;
+
+    case 'beds': // Hospital Bed & Ward Occupancy
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <path d="M7 16v18M37 22v12M7 28h30" stroke="#0F2C44" stroke-width="1.6" stroke-linecap="round"/>
+        <rect x="10" y="21" width="7" height="5" rx="2" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1.3"/>
+        <path d="M18 21h14a4 4 0 0 1 4 4v3H18v-7Z" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.35"/>
+      </svg>`;
+
+    case 'tpa': // Insurance & Cashless Shield
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <path d="M22 6 35 11v11c0 8.5-5.6 15.2-13 17-7.4-1.8-13-8.5-13-17V11L22 6Z" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.45" stroke-linejoin="round"/>
+        <path d="M22 15v10M17 20h10" stroke="#0A7C86" stroke-width="2" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'mrd': // Medical Records Folder
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <path d="M7 11a3 3 0 0 1 3-3h8l3 4h13a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V11Z" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <rect x="12" y="18" width="20" height="12" rx="2" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.2"/>
+        <path d="M22 21v6M19 24h6" stroke="#0A7C86" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'services': // Clinical Services & Vital Monitor
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="7" y="9" width="30" height="22" rx="4" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <path d="M10 21h5l2.5-6 3.5 11 3-7 2 2h7" fill="none" stroke="#0A7C86" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M16 35h12" stroke="#0F2C44" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'packages': // Health Checkup Package
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <path d="M22 7 35 14v16l-13 7-13-7V14L22 7Z" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.45" stroke-linejoin="round"/>
+        <path d="M9 14l13 7 13-7M22 21v16" fill="none" stroke="#0A7C86" stroke-width="1.4"/>
+      </svg>`;
+
+    case 'suppliers': // Vendor Warehouse & Transport
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="7" y="10" width="22" height="22" rx="3.5" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <path d="M13 17h10M13 22h7" stroke="#0A7C86" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M29 18h6l4 4.5V32H29V18Z" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.35" stroke-linejoin="round"/>
+        <circle cx="15" cy="34" r="3" fill="#0A7C86"/>
+        <circle cx="33" cy="34" r="3" fill="#0A7C86"/>
+      </svg>`;
+
+    case 'analytics': // Executive Trends & Reports
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <rect x="7" y="9" width="30" height="26" rx="4" fill="#FFFFFF" stroke="#0F2C44" stroke-width="1.45"/>
+        <rect x="12" y="23" width="4.5" height="7" rx="1" fill="#0A7C86"/>
+        <rect x="19.5" y="18" width="4.5" height="12" rx="1" fill="#0F2C44"/>
+        <rect x="27" y="14" width="4.5" height="16" rx="1" fill="#0A7C86" opacity=".75"/>
+      </svg>`;
+
+    case 'alerts': // Priority Alerts Bell
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <path d="M22 8a9 9 0 0 0-9 9v7l-2.5 3.5h23L31 24v-7a9 9 0 0 0-9-9Z" fill="#FFF5E0" stroke="#0F2C44" stroke-width="1.45" stroke-linejoin="round"/>
+        <path d="M19 31.5a3 3 0 0 0 6 0" fill="none" stroke="#A45A00" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="31" cy="12" r="4" fill="#C4281C" stroke="#FFFFFF" stroke-width="1.3"/>
+      </svg>`;
+
+    case 'users': // Staff Accounts & Role Badge
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <circle cx="18" cy="17" r="5" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.45"/>
+        <path d="M9 32c1-5 4.2-7.5 9-7.5s8 2.5 9 7.5" fill="none" stroke="#0F2C44" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="31" cy="18" r="3.5" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1.3"/>
+        <path d="M35 31c-.6-3.2-2.4-5-5.2-5" fill="none" stroke="#0A7C86" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'settings': // Configuration & Masters
+      return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <circle cx="22" cy="22" r="10" fill="#E6F4F5" stroke="#0F2C44" stroke-width="1.45"/>
+        <circle cx="22" cy="22" r="4" fill="#FFFFFF" stroke="#0A7C86" stroke-width="1.5"/>
+        <path d="M22 8v4M22 32v4M8 22h4M32 22h4M12.5 12.5l2.8 2.8M28.7 28.7l2.8 2.8M31.5 12.5l-2.8 2.8M15.3 28.7l-2.8 2.8" stroke="#0F2C44" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>`;
+
     default: // Unified Stock Portfolio
       return `<svg class="inv-zone-svg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
         <rect x="8" y="9" width="28" height="26" rx="4" fill="#E6F4F5" stroke="#0A7C86" stroke-width="1.5"/>
@@ -998,7 +1126,13 @@ const PILL_META = {
   SHORT: ['Short arrival', 'danger', 'alert-triangle'],
   OK: ['In stock', 'ok', 'check-circle-2'],
   LOW: ['Running low', 'warn', 'alert-triangle'],
-  OUT: ['Out of stock', 'danger', 'x-circle']
+  OUT: ['Out of stock', 'danger', 'x-circle'],
+  PAID: ['Paid', 'ok', 'check-circle-2'],
+  PARTIALLY_PAID: ['Partially paid', 'warn', 'hourglass'],
+  UNPAID: ['Unpaid', 'danger', 'alert-circle'],
+  SUBMITTED: ['Submitted', 'info', 'lock'],
+  VERIFIED: ['Verified', 'ok', 'shield-check'],
+  NOT_SUBMITTED: ['Not submitted', 'warn', 'calendar-x']
 };
 
 /** Dot-free semantic pill used uniformly across Store, Lab Supplies, Transfers & Batches screens. */

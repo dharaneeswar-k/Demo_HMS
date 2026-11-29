@@ -6,11 +6,12 @@ import { userName } from '../calculations.js';
 import { patientAge } from '../patients.js';
 import { EPISODE, DS_LABEL, DS_TONE, ICD10, codingOverdue, createRecord, updateRecord, codeAndFile, addDocument, template, sectionLabel, createSummary, saveSummary, reviewSummary, markSummaryPrinted, issueRecord, returnRecord } from '../mrd.js';
 import { attachmentURL } from '../attachment-store.js';
-import { badge, dataTable, emptyState, openModal, confirmDialog, kpi, tabs, combo } from '../components.js';
+import { badge, dataTable, emptyState, openModal, confirmDialog, tabs, combo } from '../components.js';
 import { toast } from '../notifications.js';
 import { letterhead, docMeta, signBlock } from '../docs.js';
 import { setMeta } from '../app.js';
 import { esc, icon, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons, fileSize, localDateTimeValue } from '../utils.js';
+import { zoneSVG, pillHTML } from '../store-svg.js';
 
 const pat = (id) => store.get('patients', id);
 const issuedOf = (rid) => store.all('mrdRetrievals').find((x) => x.recordId === rid && x.status === 'ISSUED');
@@ -21,21 +22,33 @@ function recBadge(r) {
   if (r.dischargedAt) return badge(codingOverdue(r) ? 'REJECTED' : 'SUBMITTED', codingOverdue(r) ? 'Coding overdue' : 'To code & file');
   return badge('ACTIVE', 'Patient admitted');
 }
-const dsBadge = (d) => (d ? `<span class="badge badge-${DS_TONE[d.status]}"><span class="dot"></span>${DS_LABEL[d.status]}</span>` : '<span class="tag tag-neutral">No summary</span>');
+const dsBadge = (d) => {
+  if (!d) return pillHTML('No summary', 'neutral');
+  const t = DS_TONE[d.status];
+  const tone = t === 'success' ? 'ok' : t === 'warning' ? 'warn' : t === 'danger' ? 'danger' : t === 'info' ? 'info' : 'neutral';
+  return pillHTML(DS_LABEL[d.status], tone);
+};
 
 export function render(view, params, query) {
   const user = currentUser();
   let tab = query.tab || 'records';
   const recs = () => store.all('medicalRecords').slice().sort((a, b) => b.admittedAt.localeCompare(a.admittedAt));
-  view.innerHTML = `<p class="page-intro">One file per admission or day-care episode. After discharge the MRD codes the diagnosis (ICD-10) within ${store.hs().mrd.codingDueDays} days, files it on a rack, and keeps the discharge summary. Every file taken out is logged.</p>
-    <div class="kpis mb-2" data-k></div>
-    <section class="card"><div class="row-between card-pad"><div data-tabs></div><div class="row"><div class="input-icon" style="width:260px">${icon('search')}<input class="input" data-q placeholder="Patient, MRD no, IP no, diagnosis"></div>${can('mrd.manage') ? `<button class="btn btn-primary" data-new>${icon('folder-plus')}New record</button>` : ''}</div></div><div data-b></div></section>`;
+  view.innerHTML = `
+    <div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">One MRD file per admission — ICD-10 coding within ${store.hs().mrd.codingDueDays} days of discharge, NABH discharge summaries &amp; file tracking.</p></div>
+      <div class="page-actions">${can('mrd.manage') ? `<button class="btn btn-primary" data-new>${icon('folder-plus')}New record</button>` : ''}</div></div>
+    <section class="inv-zones" data-k aria-label="MRD summary"></section>
+    <section class="inv-workbench card"><div class="inv-seg-header"><div data-tabs style="flex:1"></div>
+      <div class="toolbar inv-toolbar" style="border:0;padding:8px 0"><div class="search" style="min-width:250px">${icon('search')}<input class="input" type="search" data-q placeholder="Search patient, MRD no, IP no, ICD-10…"></div></div></div>
+      <div data-b></div></section>`;
   const draw = () => {
     const R = recs(); const ds = store.all('dischargeSummaries');
-    view.querySelector('[data-k]').innerHTML = `${kpi({ label: 'Patients admitted (open files)', value: fmtNum(R.filter((r) => !r.dischargedAt).length), iconName: 'bed-double', tone: 'info' })}
-      ${kpi({ label: 'To code & file', value: fmtNum(R.filter((r) => r.dischargedAt && r.status !== 'FILED').length), iconName: 'file-code-2', tone: R.some(codingOverdue) ? 'danger' : 'warning', sub: R.filter(codingOverdue).length ? `${R.filter(codingOverdue).length} overdue` : 'None overdue' })}
-      ${kpi({ label: 'Summaries to review', value: fmtNum(ds.filter((d) => d.status === 'PENDING_REVIEW').length), iconName: 'file-signature', tone: 'purple' })}
-      ${kpi({ label: 'Files issued out', value: fmtNum(store.all('mrdRetrievals').filter((x) => x.status === 'ISSUED').length), iconName: 'folder-output', tone: 'navy' })}`;
+    const overdue = R.filter(codingOverdue).length;
+    view.querySelector('[data-k]').innerHTML = `
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-info">${zoneSVG('beds')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Open Patient Files</span><strong class="inv-zone-val">${fmtNum(R.filter((r) => !r.dischargedAt).length)}</strong><span class="inv-zone-sub">Currently admitted</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic ${overdue ? 'tone-danger' : 'tone-warn'}">${zoneSVG('mrd')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">To Code &amp; File</span><strong class="inv-zone-val">${fmtNum(R.filter((r) => r.dischargedAt && r.status !== 'FILED').length)}</strong><span class="inv-zone-sub">${overdue ? `${overdue} coding overdue` : 'None overdue'}</span></div></div>
+      <button type="button" class="inv-zone-card ${tab === 'summaries' ? 'active' : ''}" data-go-tab="summaries"><div class="inv-zone-ic tone-purple">${zoneSVG('requests')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Summaries to Review</span><strong class="inv-zone-val">${fmtNum(ds.filter((d) => d.status === 'PENDING_REVIEW').length)}</strong><span class="inv-zone-sub">${ds.filter((d) => d.status !== 'FINAL').length} draft / review</span></div></button>
+      <button type="button" class="inv-zone-card ${tab === 'retrieval' ? 'active' : ''}" data-go-tab="retrieval"><div class="inv-zone-ic tone-navy">${zoneSVG('inTransit')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Files Issued Out</span><strong class="inv-zone-val">${fmtNum(store.all('mrdRetrievals').filter((x) => x.status === 'ISSUED').length)}</strong><span class="inv-zone-sub">Out of rack</span></div></button>`;
+    view.querySelectorAll('[data-go-tab]').forEach((x) => { x.onclick = () => { tab = x.dataset.goTab; draw(); }; });
     tabs(view.querySelector('[data-tabs]'), [{ id: 'records', label: 'Records', icon: 'folder-open' }, { id: 'summaries', label: 'Discharge summaries', icon: 'file-text', count: ds.filter((d) => d.status !== 'FINAL').length || null }, { id: 'retrieval', label: 'Retrieval register', icon: 'folder-output' }], tab, (t) => { tab = t; draw(); });
     const q = view.querySelector('[data-q]').value.trim().toLowerCase();
     const mr = (r) => !q || [pat(r.patientId)?.name, pat(r.patientId)?.uhid, r.mrdNo, r.ipNo, r.diagnosis, r.icd10].join(' ').toLowerCase().includes(q);

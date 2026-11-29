@@ -4,9 +4,10 @@ import { currentUser, can } from '../auth.js';
 import { patient, tpaName, cbadge, label, CLAIM_LABEL } from '../clinical.js';
 import { ipPosition, finalBill, updateClaim, split } from '../ip.js';
 import { openPreAuth } from './ip-folio.js';
-import { kpi, tabs, emptyState, openModal } from '../components.js';
+import { emptyState, openModal } from '../components.js';
 import { toast } from '../notifications.js';
 import { esc, fmtINR, fmtNum, fmtDate, relTime, refreshIcons, debounce } from '../utils.js';
+import { zoneSVG } from '../store-svg.js';
 
 const STAGES = ['PREAUTH_PENDING', 'APPROVED', 'ENHANCEMENT_PENDING', 'FINAL_APPROVED'];
 const flow = (pa) => `<div class="stage-flow">${pa.stage === 'REJECTED' ? '<span class="bad">Rejected</span>' : STAGES.map((s, i) => `<span class="${s === pa.stage ? 'on' : STAGES.indexOf(pa.stage) > i ? 'done' : ''}">${esc(label(s).replace(' received', ''))}</span>`).join('')}</div>`;
@@ -20,14 +21,26 @@ export function render(view, params, query) {
     const claims = ins.filter((a) => a.finalBillId && finalBill(a)?.status === 'SETTLED');
     const receivable = claims.filter((a) => a.payer.claim?.status !== 'SETTLED').reduce((t, a) => { const fb = finalBill(a); return t + split(a, fb.net, fb.nonPayable).payerPays; }, 0);
     const cnt = (s) => active.filter((a) => a.payer.preAuth?.stage === s).length;
-    view.innerHTML = `<div class="page-head"><div><p class="muted">Track every cashless case: pre-authorisation, enhancement, final approval at discharge and the claim settlement. Updates are recorded here; nothing is sent to the insurer automatically.</p></div></div>
-      <div class="kpis">${kpi({ label: 'Pre-auth pending', value: fmtNum(cnt('PREAUTH_PENDING')), iconName: 'hourglass', tone: cnt('PREAUTH_PENDING') ? 'warning' : 'success' })}
-        ${kpi({ label: 'Enhancement pending', value: fmtNum(cnt('ENHANCEMENT_PENDING')), iconName: 'trending-up', tone: 'purple' })}
-        ${kpi({ label: 'Awaiting final approval', value: fmtNum(active.filter((a) => finalBill(a)?.status === 'AWAITING_TPA').length), iconName: 'shield-plus', tone: 'info' })}
-        ${kpi({ label: 'Claims receivable', value: fmtINR(receivable, true), iconName: 'landmark', tone: 'navy', sub: `${claims.filter((a) => a.payer.claim?.status !== 'SETTLED').length} claim(s) open` })}</div>
-      <section class="card flush mt-2"><div data-tabs></div><div data-body></div></section>`;
-    tabs(view.querySelector('[data-tabs]'), [{ id: 'active', label: 'In hospital', count: active.length }, { id: 'claims', label: 'Claims', count: claims.length }], tab, (x) => { tab = x; body(); });
+    view.innerHTML = `
+      <div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Track cashless cases end-to-end: pre-authorisation, enhancements, final discharge approval, and claims receivable.</p></div></div>
+      <section class="inv-zones" aria-label="TPA pipeline summary">
+        <div class="inv-zone-card static"><div class="inv-zone-ic ${cnt('PREAUTH_PENDING') ? 'tone-warn' : 'tone-ok'}">${zoneSVG('tpa')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Pre-Auth Pending</span><strong class="inv-zone-val">${fmtNum(cnt('PREAUTH_PENDING'))}</strong><span class="inv-zone-sub">Initial approvals</span></div></div>
+        <div class="inv-zone-card static"><div class="inv-zone-ic tone-purple">${zoneSVG('requests')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Enhancements Pending</span><strong class="inv-zone-val">${fmtNum(cnt('ENHANCEMENT_PENDING'))}</strong><span class="inv-zone-sub">Mid-stay extensions</span></div></div>
+        <div class="inv-zone-card static"><div class="inv-zone-ic tone-info">${zoneSVG('closing')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Awaiting Final Approval</span><strong class="inv-zone-val">${fmtNum(active.filter((a) => finalBill(a)?.status === 'AWAITING_TPA').length)}</strong><span class="inv-zone-sub">Discharge approvals</span></div></div>
+        <button type="button" class="inv-zone-card ${tab === 'claims' ? 'active' : ''}" data-go-tab="claims"><div class="inv-zone-ic tone-navy">${zoneSVG('analytics')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Claims Receivable</span><strong class="inv-zone-val">${fmtINR(receivable, true)}</strong><span class="inv-zone-sub">${claims.filter((a) => a.payer.claim?.status !== 'SETTLED').length} open claims</span></div></button>
+      </section>
+      <section class="inv-workbench card">
+        <div class="inv-seg-header">
+          <div class="inv-seg-tabs" role="tablist">
+            <button type="button" class="inv-seg-tab ${tab === 'active' ? 'active' : ''}" data-go-tab="active">In hospital <span class="inv-cnt">${active.length}</span></button>
+            <button type="button" class="inv-seg-tab ${tab === 'claims' ? 'active' : ''}" data-go-tab="claims">Claims <span class="inv-cnt">${claims.length}</span></button>
+          </div>
+        </div>
+        <div data-body></div>
+      </section>`;
+    view.querySelectorAll('[data-go-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.goTab; body(); }; });
     const body = () => {
+      view.querySelectorAll('[data-go-tab]').forEach((b) => b.classList.toggle('active', b.dataset.goTab === tab));
       const h = view.querySelector('[data-body]');
       if (tab === 'active') {
         h.innerHTML = active.length ? `<div class="table-scroll"><table class="table"><thead><tr><th>IP no.</th><th>Patient</th><th>Payer</th><th class="ta-right">Requested</th><th class="ta-right">Approved</th><th class="ta-right">Running bill</th><th>Stage</th><th></th></tr></thead><tbody>

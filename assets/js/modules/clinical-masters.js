@@ -9,6 +9,7 @@ import { bedStatus } from '../ip.js';
 import { tabs, openModal, card } from '../components.js';
 import { toast } from '../notifications.js';
 import { esc, icon, fmtINR, refreshIcons } from '../utils.js';
+import { pillHTML } from '../store-svg.js';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CATS = [['INVESTIGATION', 'Investigation', 'INVESTIGATION'], ['PROCEDURE', 'Procedure', 'PROCEDURE'], ['OT', 'OT & surgery', 'PROCEDURE'], ['NURSING_SERVICE', 'Nursing service', 'SERVICE'], ['OTHER', 'Other', 'SERVICE']];
@@ -17,8 +18,8 @@ const save = (fn, msg, action, id, detail) => { const u = currentUser(); if (!ca
 export function render(view, params, query) {
   let tab = query.tab || 'doctors';
   const draw = () => {
-    view.innerHTML = `<div class="page-head"><div><p class="muted">Masters used by OP and IP: who consults and for how much, what each service costs, the beds, and the rules for follow-ups, deposits and cash counters. Every change is recorded in the audit log.</p></div></div>
-      <section class="card flush"><div data-tabs></div><div class="card-body" data-body></div></section>`;
+    view.innerHTML = `<div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Masters used by OP and IP — consultants, service tariffs, wards &amp; beds, follow-up windows, deposits and cash rules.</p></div></div>
+      <section class="inv-workbench card"><div data-tabs></div><div class="card-body" data-body></div></section>`;
     tabs(view.querySelector('[data-tabs]'), [{ id: 'doctors', label: 'Doctors', icon: 'stethoscope' }, { id: 'tariff', label: 'Service tariff', icon: 'list' }, { id: 'beds', label: 'Wards & beds', icon: 'bed-double' }, { id: 'rules', label: 'Rules & payers', icon: 'sliders-horizontal' }], tab, (x) => { tab = x; body(); });
     const body = () => { const h = view.querySelector('[data-body]'); ({ doctors, tariff, beds, rules })[tab](h); refreshIcons(h); };
     body();
@@ -29,7 +30,7 @@ export function render(view, params, query) {
       <div class="table-scroll"><table class="table"><thead><tr><th>Doctor</th><th>Department</th><th>Room & hours</th><th class="ta-right">New</th><th class="ta-right">Revisit</th><th class="ta-right">Free follow-up</th><th class="ta-right">IP visit</th><th>Login</th><th>Status</th><th></th></tr></thead><tbody>
       ${store.all('doctors').map((d) => `<tr><td><div class="cell-main">${esc(d.name)}</div><div class="cell-sub">${esc(d.qualification)} · ${esc(d.registrationNo)}</div></td><td>${esc(deptName(d.departmentId))}</td><td>${esc(d.room)} · ${esc(d.start)}–${esc(d.end)}<div class="cell-sub">${d.days.map((x) => DAYS[x]).join(', ')}</div></td>
         <td class="ta-right">${fmtINR(d.fees.new, true)}</td><td class="ta-right">${fmtINR(d.fees.revisit, true)}</td><td class="ta-right">${d.followUpDays} days</td><td class="ta-right">${fmtINR(d.ipVisitFee, true)}</td>
-        <td class="small">${d.userId ? esc(store.get('users', d.userId)?.username || '') : '<span class="muted">—</span>'}</td><td>${d.active ? '<span class="badge badge-success"><span class="dot"></span>Active</span>' : '<span class="badge badge-muted"><span class="dot"></span>Inactive</span>'}</td><td><button class="btn btn-ghost btn-sm" data-edit="${d.id}">${icon('pencil')}</button></td></tr>`).join('')}</tbody></table></div>`;
+        <td class="small">${d.userId ? esc(store.get('users', d.userId)?.username || '') : '<span class="muted">—</span>'}</td><td>${d.active ? pillHTML('Active', 'ok', 'check-circle-2') : pillHTML('Inactive', 'neutral')}</td><td><button class="btn btn-ghost btn-sm" data-edit="${d.id}">${icon('pencil')}</button></td></tr>`).join('')}</tbody></table></div>`;
     const edit = (d) => {
       const isNew = !d; d = d || { name: 'Dr. ', departmentId: 'DEP-01', qualification: '', registrationNo: '', room: '', fees: { new: 400, revisit: 250 }, followUpDays: cs().op.defaultFollowUpDays, ipVisitFee: 500, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '13:00', userId: null, active: true };
       const docUsers = store.all('users').filter((x) => x.role === 'DOCTOR');

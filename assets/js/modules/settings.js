@@ -30,7 +30,7 @@ export function render(view) {
   const ap = s.approval;
   const ph = store.ph();
   view.innerHTML = `
-    <div class="page-head"><div><p class="muted">${edit ? 'Configuration is stored as data — changing it here updates the whole application without code changes.' : 'Only the Hospital Owner can change system settings. You can view the current configuration and update your profile.'}</p></div>
+    <div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">${edit ? 'Configuration is stored as data — changing it here updates the whole application without code changes.' : 'Only the Hospital Owner can change system settings. You can view the current configuration and update your profile.'}</p></div>
       <div class="page-actions"><a class="btn btn-secondary" href="#/profile">${icon('user-round')}My profile</a>${edit ? `<button class="btn btn-primary" data-save>${icon('save')}Save settings</button>` : ''}</div></div>
     <div class="grid grid-2">
       ${card('Hospital Branding', `<div class="form-grid">

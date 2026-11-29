@@ -318,7 +318,7 @@ T('ST-073', 'Alerts', 'A batch that expires shows as Expired Stock and is blocke
 
 // ================= V — Store Stock screen and sending on =================
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function screen(hash, wait = 1200) { location.hash = '#/home'; await sleep(150); location.hash = hash; await sleep(wait); return document.querySelector('#view')?.innerText || ''; }
+async function screen(hash, wait = 1200) { document.querySelector('.shell')?.remove(); /* redraw the menu for the user signed in now */ location.hash = '#/home'; await sleep(150); location.hash = hash; await sleep(wait); return document.querySelector('#view')?.innerText || ''; }
 const labKit = () => LS.items().find((x) => LS.usableLots(x.id, 'STORE').reduce((t, l) => t + l.qty, 0) >= x.packSize * 2);
 
 T('ST-080', 'Store Stock', 'The store can send lab supplies without a request; store goes down now, lab goes up only when the lab receives', () => {
@@ -778,8 +778,9 @@ T('ST-126', 'Desks', 'Store → Lab has the same tabs as Store → Pharmacy, and
     const t = await screen('#/store/lab?tab=bulk', 1200);
     ok(/Bulk transfer/.test(t) && /Lab requests/.test(t) && /History/.test(t), 'tabs');
     ok(/Refill suggestions/.test(t) && /Transfer sheet/.test(t) && /Send to Lab/.test(t), 'bulk transfer sheet');
-    await sleep(400); // let the menu redraw after the login switch
-    const nav = [...document.querySelectorAll('aside a, nav a')].map((a) => a.textContent.trim().replace(/\s*\d+$/, ''));
+    const read = () => [...document.querySelectorAll('aside a, nav a')].map((a) => a.textContent.trim().replace(/\s*\d+$/, ''));
+    for (let i = 0; i < 10 && !read().includes('Store → Lab'); i++) await sleep(200); // the menu redraws after the login switch
+    const nav = read();
     const i = nav.indexOf('Store → Pharmacy'); ok(i >= 0 && nav[i + 1] === 'Store → Lab', 'menu: Store → Pharmacy then Store → Lab');
   } finally { A.logout(); A.login('owner', 'demo123', false); }
 });
