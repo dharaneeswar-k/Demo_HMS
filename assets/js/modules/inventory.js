@@ -488,7 +488,7 @@ export function renderOverview(view, params, query) {
               <div class="inv-vault-r">
                 ${badge(r.bs)}
                 <strong>${fmtNum(r.tot)} ${esc(r.x.m.dispensingUnit)}</strong>
-                <span class="muted small">${r.bs === 'EXPIRED' ? `Expired ${Math.abs(r.days)}d ago` : `Exp ${fmtDate(r.b.expiryDate)} (${r.days}d)`} · ${fmtINR(r.tot * r.b.ptr, true)}</span>
+                <span class="muted small">${r.bs === 'EXPIRED' ? `Expired ${Math.abs(r.days)}d ago` : r.b.expiryDate ? `Exp ${fmtDate(r.b.expiryDate)} (${r.days}d)` : 'No expiry'} · ${fmtINR(r.tot * r.b.ptr, true)}</span>
               </div>
             </article>`).join('')}
         </div>
@@ -742,7 +742,7 @@ export function renderMedicine(view, params) {
       rows: medBatches, pageSize: 15, sort: { key: 'expiryDate', dir: 'asc' },
       columns: [
         { key: 'batchNo', label: 'Batch #', render: (b) => `<span class="mono strong">${esc(b.batchNo)}</span>${fefoOrder[0]?.id === b.id ? ' <span class="badge badge-info">Sell first (FEFO)</span>' : ''}` },
-        { key: 'expiryDate', label: 'Expiry', render: (b) => { const d = daysUntil(b.expiryDate); return `<span>${fmtDate(b.expiryDate)}</span><div class="cell-sub">${d < 0 ? `<span class="text-danger">Expired ${Math.abs(d)}d ago</span>` : `in ${d} days`}</div>`; } },
+        { key: 'expiryDate', label: 'Expiry', value: (b) => b.expiryDate || '9999-12-31', render: (b) => { if (!b.expiryDate) return '<span class="muted">No expiry</span>'; const d = daysUntil(b.expiryDate); return `<span>${fmtDate(b.expiryDate)}</span><div class="cell-sub">${d < 0 ? `<span class="text-danger">Expired ${Math.abs(d)}d ago</span>` : `in ${d} days`}</div>`; } },
         { key: 'store', label: 'Store', align: 'right', value: (b) => batchBalance(b.id, ST), render: (b) => fmtNum(batchBalance(b.id, ST)) },
         { key: 'pharm', label: 'Pharmacy', align: 'right', value: (b) => batchBalance(b.id, PH), render: (b) => `<strong class="mono">${fmtNum(batchBalance(b.id, PH))}</strong>` },
         { key: 'ptr', label: 'PTR', align: 'right', render: (b) => fmtINR(b.ptr) },

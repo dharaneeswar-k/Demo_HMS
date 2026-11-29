@@ -173,10 +173,12 @@ export const supplierBills = (supplierId) => store.all('grns').filter((x) => x.s
 export function linesFromBill(grnId) {
   const g = store.get('grns', grnId); if (!g) return [];
   const seen = new Set();
-  return g.items.filter((it) => it.medicineId && !seen.has(it.medicineId) && seen.add(it.medicineId)).map((it) => {
+  const keyOf = (it) => (it.kitId ? 'L:' + it.kitId : it.medicineId ? 'M:' + it.medicineId : '');
+  return g.items.filter((it) => keyOf(it) && !seen.has(keyOf(it)) && seen.add(keyOf(it))).map((it) => {
+    if (it.kitId) return { key: keyOf(it), kitId: it.kitId, ptr: Number(it.ptr) || '', mrp: '', discountPct: Number(it.discountPct) || 0, gstPct: Number(it.gstPct ?? 12) };
     const m = store.get('medicines', it.medicineId);
-    return { medicineId: it.medicineId, ptr: Number(it.ptr) || '', mrp: Number(it.mrp) || '', discountPct: Number(it.discountPct) || 0, gstPct: m?.gstPct ?? it.gstPct ?? 12 };
-  }).filter((l) => store.get('medicines', l.medicineId)?.active !== false);
+    return { key: keyOf(it), medicineId: it.medicineId, ptr: Number(it.ptr) || '', mrp: Number(it.mrp) || '', discountPct: Number(it.discountPct) || 0, gstPct: m?.gstPct ?? it.gstPct ?? 12 };
+  }).filter((l) => (l.kitId ? store.get('labKits', l.kitId)?.active !== false : store.get('medicines', l.medicineId)?.active !== false));
 }
 
 export function downloadSampleInvoice() {

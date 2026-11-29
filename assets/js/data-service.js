@@ -45,6 +45,8 @@ const COLLECTIONS = {
   labLots: 'lab-lots.json',
   labIndents: 'lab-indents.json',
   labOpenPacks: 'lab-open-packs.json',
+  stockRequests: 'stock-requests.json', // one request flow: any place asks the Central Store for any item
+  stockUses: 'stock-uses.json', // what a ward / department used from its own stock
   patientPackages: 'patient-packages.json',
   medicalRecords: 'medical-records.json',
   dischargeSummaries: 'discharge-summaries.json',

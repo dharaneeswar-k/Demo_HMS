@@ -13,6 +13,8 @@ import { esc, icon, refreshIcons, fmtINR, fmtNum, fmtDate, fmtDateTime, fmtCompa
 import { setMeta } from '../app.js';
 import { navigate } from '../router.js';
 import { batchBalance, STORE_LOC } from '../calculations.js';
+import { ITEM_TYPES, TYPE_ORDER, catalog, lineType, lineName, itemTypeOf, typeLabel, splitKey } from '../stock-items.js';
+import * as LS from '../labstock.js';
 
 const VALIDATION_LABEL = {
   WAITING: ['Waiting for validation', 'neutral'], CHECKING: ['Checking document type…', 'info'], INVOICE_DETECTED: ['Invoice detected', 'success'],
@@ -95,7 +97,7 @@ const STEPS = [
 ];
 const LATER_REASONS = ['Supplier did not give the invoice with the goods', 'Invoice will come by email / WhatsApp', 'Goods came with a delivery challan only', 'No camera or scanner available now', 'Other'];
 
-export function renderWizard(view, params) {
+export function renderWizard(view, params, query = {}) {
   const user = currentUser();
   let g;
   if (params.id) {
@@ -444,21 +446,21 @@ export function renderWizard(view, params) {
     const empty = !g.items.length;
     const copyHint = !sup ? 'Choose the supplier on step 1 first.' : last ? `Same medicines and rates as ${last.id} (${fmtDate(last.invoiceDate)}, ${last.items.length} line${last.items.length > 1 ? 's' : ''}). You only type batch, expiry and quantity.` : `No earlier receipt from ${sup.name} yet.`;
     stepHost.innerHTML = `<div class="grid grid-3-1"><div>
-        <div class="mb-2"><h2>${empty ? 'How do you want to add the medicines?' : 'Medicines received'}</h2>
-          <p class="muted small">${empty ? 'Pick the fastest way. You can mix them — for example import the file, then add one more by hand.' : 'Check every line against the packs that came. The same medicine can be added again for each batch.'}</p></div>
+        <div class="mb-2"><h2>${empty ? 'How do you want to add the items?' : 'Items received'}</h2>
+          <p class="muted small">${empty ? 'One bill can carry medicines, consumables, lab items and general items together — each line asks only for what that item needs. Pick the fastest way; you can mix them.' : 'Check every line against the packs that came. The same item can be added again for each batch or lot.'}</p></div>
         ${empty ? `<div class="add-choice mb-2">
             <button class="choice-card" data-pick="import">${icon('file-spreadsheet')}<span class="choice-tag">Fastest</span><strong>Import supplier’s file</strong><span class="muted">Excel (.xlsx) or CSV bill from the distributor. All lines fill in by themselves. Names you link once are remembered${sup ? ` for ${esc(sup.name)}` : ''}.</span></button>
             <button class="choice-card" data-pick="copy" ${last ? '' : 'disabled'}>${icon('copy')}<strong>Copy last bill</strong><span class="muted">${esc(copyHint)}</span></button>
-            <button class="choice-card" data-pick="manual">${icon('keyboard')}<strong>Type manually</strong><span class="muted">Add each medicine one by one. The last purchase rate and MRP fill in by themselves.</span></button>
+            <button class="choice-card" data-pick="manual">${icon('keyboard')}<strong>Type manually</strong><span class="muted">Add each item one by one — medicine, consumable, lab item or general. The last rate and MRP fill in by themselves.</span></button>
           </div>
           <p class="small muted mb-2">${icon('info')} No file? Ask the distributor to send the bill as Excel or CSV on WhatsApp or email — billing software like Marg, Busy and Tally can export it. <button class="link small" data-sample>Download sample format</button></p>`
         : `<div class="items-bar"><span class="items-bar-txt" data-bar-txt>${barText()}</span>
             <button class="btn btn-secondary btn-sm" data-pick="import">${icon('file-spreadsheet')}Import file</button>
             <button class="btn btn-secondary btn-sm" data-pick="copy" ${last ? '' : 'disabled'} title="${esc(copyHint)}">${icon('copy')}Copy last bill</button>
-            <button class="btn btn-primary btn-sm" data-add>${icon('plus')}Add medicine</button>
+            <button class="btn btn-primary btn-sm" data-add>${icon('plus')}Add item</button>
             <button class="btn btn-ghost btn-sm text-danger" data-clear-lines title="Remove every line and start again">${icon('trash-2')}</button></div>`}
         <div data-lines></div>
-        ${empty ? '' : `<button class="btn btn-secondary btn-block" data-add>${icon('plus')}Add another medicine</button>`}
+        ${empty ? '' : `<button class="btn btn-secondary btn-block" data-add>${icon('plus')}Add another item</button>`}
         <input type="file" hidden accept=".xlsx,.xls,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import>
       </div><div><div class="sticky-side" data-summary></div></div></div>`;
     drawLines(); drawSummary();
@@ -475,12 +477,16 @@ export function renderWizard(view, params) {
       g.items = []; g.itemSource = ''; openMore.clear(); markDirty(); refreshItems();
     });
   }
-  function barText() { return `<strong>${g.items.length}</strong> line${g.items.length === 1 ? '' : 's'}${g.itemSource ? ` · <span class="muted">${esc(g.itemSource)}</span>` : ''}`; }
+  function barText() {
+    const by = {}; g.items.forEach((it) => { const t = lineType(it); if (t) by[t] = (by[t] || 0) + 1; });
+    const mix = TYPE_ORDER.filter((t) => by[t]).map((t) => `<span class="type-tag t-${t.toLowerCase()}">${icon(ITEM_TYPES[t].icon)}${by[t]} ${by[t] === 1 ? ITEM_TYPES[t].label.toLowerCase() : ITEM_TYPES[t].many.toLowerCase()}</span>`).join(' ');
+    return `<strong>${g.items.length}</strong> line${g.items.length === 1 ? '' : 's'}${mix ? ' · ' + mix : ''}${g.itemSource ? ` · <span class="muted">${esc(g.itemSource)}</span>` : ''}`;
+  }
   /** Redraw the item list; switches between the 3-way choice (no lines) and the list (lines) when needed. */
   function refreshItems() {
     const choice = !!stepHost.querySelector('.add-choice');
     if (step === 2 && (choice ? g.items.length : !g.items.length)) { step3(); refreshIcons(stepHost); }
-    else { drawLines(); drawSummary(); const b = stepHost.querySelector('[data-bar-txt]'); if (b) b.innerHTML = barText(); }
+    else { drawLines(); drawSummary(); const b = stepHost.querySelector('[data-bar-txt]'); if (b) { b.innerHTML = barText(); refreshIcons(b); } }
     drawFoot();
   }
   const HOW = { remembered: ['Remembered from last time', 'success'], code: ['Matched by code', 'success'], name: ['Matched by name', 'success'], chosen: ['You chose', 'info'] };
@@ -538,7 +544,7 @@ export function renderWizard(view, params) {
   function copyDialog() {
     const bills = supplierBills(g.supplierId).slice(0, 6);
     if (!bills.length) { toast(g.supplierId ? 'There is no earlier receipt from this supplier to copy.' : 'Choose the supplier on step 1 first.', 'warning'); return; }
-    const have = new Set(g.items.map((x) => x.medicineId));
+    const have = new Set(g.items.map(lineKey));
     let picks = [];
     openModal({ title: 'Copy from a previous bill', size: 'lg', subtitle: `${esc(supplierName(g.supplierId))} · medicines, purchase rate, MRP, discount and GST are copied. Batch, expiry and quantity stay empty — type them from the packs.`,
       body: `<div class="field"><label>Copy from</label><select class="input" data-bill>${bills.map((b) => `<option value="${b.id}">${b.id} · invoice ${esc(b.invoiceNo)} · ${fmtDate(b.invoiceDate)} · ${b.items.length} line(s) · ${fmtINR(grnTotals(b).grand)}</option>`).join('')}</select></div><div data-blines class="mt-2"></div>`,
@@ -546,7 +552,7 @@ export function renderWizard(view, params) {
         const chosen = picks.filter((x) => x.use);
         if (!chosen.length) { toast('Tick at least one medicine.', 'warning'); return; }
         const startAt = g.items.length; const from = wrap.querySelector('[data-bill]').value;
-        chosen.forEach((l) => { g.items.push({ ...blankLine(l.medicineId), ptr: l.ptr, mrp: l.mrp, discountPct: l.discountPct, gstPct: l.gstPct, src: `Copied from ${from}` }); });
+        chosen.forEach((l) => { g.items.push({ ...blankLine(l.key), ptr: l.ptr, mrp: l.mrp, discountPct: l.discountPct, gstPct: l.gstPct, src: `Copied from ${from}` }); });
         g.itemSource = g.items.length > chosen.length ? `${g.itemSource ? g.itemSource + ' + ' : ''}copied ${from}` : `Copied from ${from}`;
         close(); markDirty(); refreshItems();
         toast(`${chosen.length} medicine(s) copied. Now type the batch, expiry and quantity for each.`, 'success', 'Lines copied');
@@ -554,13 +560,13 @@ export function renderWizard(view, params) {
       } }],
       onOpen: (wrap) => {
         const btn = wrap.querySelector('[data-fi="1"]');
-        const upd = () => { const n = picks.filter((x) => x.use).length; btn.lastChild.textContent = `Copy ${n} medicine${n === 1 ? '' : 's'}`; };
+        const upd = () => { const n = picks.filter((x) => x.use).length; btn.lastChild.textContent = `Copy ${n} item${n === 1 ? '' : 's'}`; };
         const draw = () => {
-          picks = linesFromBill(wrap.querySelector('[data-bill]').value).map((l) => ({ ...l, use: !have.has(l.medicineId) }));
+          picks = linesFromBill(wrap.querySelector('[data-bill]').value).map((l) => ({ ...l, use: !have.has(l.key) }));
           const host = wrap.querySelector('[data-blines]');
           host.innerHTML = `<div class="table-scroll" style="max-height:46vh"><table class="table dense"><thead><tr><th><input type="checkbox" data-all ${picks.every((x) => x.use) ? 'checked' : ''}></th><th>Medicine</th><th class="ta-right">PTR</th><th class="ta-right">MRP</th><th class="ta-right">Disc %</th><th class="ta-right">GST %</th></tr></thead>
-            <tbody>${picks.map((l, i) => { const m = store.get('medicines', l.medicineId); return `<tr><td><input type="checkbox" data-c="${i}" ${l.use ? 'checked' : ''}></td><td><div class="cell-main">${esc(m.brandName)}</div><div class="cell-sub">${esc(m.genericName)} · ${esc(m.strength)}${have.has(l.medicineId) ? ' · <span class="text-warning">already on this receipt</span>' : ''}</div></td>
-              <td class="ta-right">${fmtINR(l.ptr)}</td><td class="ta-right">${fmtINR(l.mrp)}</td><td class="ta-right">${l.discountPct || 0}</td><td class="ta-right">${l.gstPct}</td></tr>`; }).join('')}</tbody></table></div>`;
+            <tbody>${picks.map((l, i) => { const t = lineType(l); return `<tr><td><input type="checkbox" data-c="${i}" ${l.use ? 'checked' : ''}></td><td><div class="cell-main">${esc(lineName(l))}</div><div class="cell-sub">${typeLabel(t)}${have.has(l.key) ? ' · <span class="text-warning">already on this receipt</span>' : ''}</div></td>
+              <td class="ta-right">${fmtINR(l.ptr)}</td><td class="ta-right">${l.mrp ? fmtINR(l.mrp) : '—'}</td><td class="ta-right">${l.discountPct || 0}</td><td class="ta-right">${l.gstPct}</td></tr>`; }).join('')}</tbody></table></div>`;
           host.querySelectorAll('[data-c]').forEach((c) => { c.onchange = () => { picks[+c.dataset.c].use = c.checked; upd(); }; });
           host.querySelector('[data-all]').onchange = (e) => { picks.forEach((x) => { x.use = e.target.checked; }); host.querySelectorAll('[data-c]').forEach((c) => { c.checked = e.target.checked; }); upd(); };
           upd();
@@ -568,56 +574,92 @@ export function renderWizard(view, params) {
         wrap.querySelector('[data-bill]').onchange = draw; draw();
       } });
   }
-  const blankLine = (medicineId = '') => {
-    const m = medicineId && store.get('medicines', medicineId);
-    const last = m && [...store.all('batches')].filter((b) => b.medicineId === m.id).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];
-    return { lineId: g.id + '-L' + (Math.max(0, ...g.items.map((i) => +(i.lineId.split('-L')[1]) || 0)) + 1), medicineId, batchNo: '', mfgDate: '', expiryDate: '', invoiceQty: '', receivedQty: '', freeQty: 0,
-      ptr: last ? last.ptr : '', mrp: last ? last.mrp : '', discountPct: 0, gstPct: m ? m.gstPct : 12, remarks: '', batchId: null };
+  /** A new empty line. `key` = medicine id, "M:<id>" or "L:<kitId>" (lab item). Rate / MRP / GST come from the last receipt. */
+  const blankLine = (key = '') => {
+    const ref = String(key).includes(':') ? splitKey(key) : { medicineId: key };
+    const lineId = g.id + '-L' + (Math.max(0, ...g.items.map((i) => +(String(i.lineId).split('-L')[1]) || 0)) + 1);
+    const base = { lineId, medicineId: '', batchNo: '', mfgDate: '', expiryDate: '', invoiceQty: '', receivedQty: '', freeQty: 0, ptr: '', mrp: '', discountPct: 0, gstPct: 12, remarks: '', batchId: null };
+    if (ref.kitId) {
+      const k = store.get('labKits', ref.kitId);
+      const lastRate = [...store.all('grns')].filter((x) => x.status === 'POSTED').flatMap((x) => x.items).filter((x) => x.kitId === ref.kitId).at(-1)?.ptr;
+      return { ...base, kitId: ref.kitId, coldOk: false, ptr: lastRate || (k?.unitCost && k.packSize ? Math.round(k.unitCost * k.packSize * 100) / 100 : ''), gstPct: 12 };
+    }
+    const m = ref.medicineId && store.get('medicines', ref.medicineId);
+    const last = m && [...store.all('batches')].filter((b) => b.medicineId === m.id).sort((a, b) => String(b.receivedAt).localeCompare(String(a.receivedAt)))[0];
+    return { ...base, medicineId: ref.medicineId || '', ptr: last ? last.ptr : '', mrp: last && itemTypeOf(m) !== 'GENERAL' ? last.mrp : '', gstPct: m ? m.gstPct : 12 };
   };
   function addLine(medicineId = '', afterIndex) {
     const line = blankLine(medicineId);
     if (afterIndex != null) g.items.splice(afterIndex + 1, 0, line); else g.items.push(line);
     markDirty(); refreshItems();
     const idx = afterIndex != null ? afterIndex + 1 : g.items.length - 1;
-    setTimeout(() => { const el = stepHost.querySelectorAll('.line-card')[idx]; el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); (medicineId ? el?.querySelector('[data-k=batchNo]') : el?.querySelector('.combo input'))?.focus(); }, 60);
+    setTimeout(() => { const el = stepHost.querySelectorAll('.line-card')[idx]; el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); (medicineId ? el?.querySelector('[data-k]') : el?.querySelector('.combo input'))?.focus(); }, 60);
   }
   function lineHTML(it, i) {
+    const type = lineType(it);
     const m = it.medicineId && store.get('medicines', it.medicineId);
+    const k = it.kitId && store.get('labKits', it.kitId);
     const c = lineCalc(it);
     const f = (k, label, type = 'text', extra = '', col = 'col-2', req) => `<div class="field ${col}"><label>${label}${req ? ' <span class="req">*</span>' : ''}</label><input class="input" type="${type}" data-k="${k}" value="${esc(it[k] ?? '')}" ${extra}></div>`;
-    const sameMed = m ? g.items.filter((x) => x.medicineId === m.id).length : 0;
-    return `<div class="line-card" data-line="${i}">
-      <div class="line-head"><div class="row"><span class="line-no">${i + 1}</span><strong>${m ? esc(m.brandName) : 'New line item'}</strong>${m ? `<span class="muted small">${esc(m.code)}</span>` : ''}${sameMed > 1 ? `<span class="tag tag-info">${sameMed} batches of this medicine</span>` : ''}${it.src ? `<span class="tag">${esc(it.src)}</span>` : ''}</div>
-        <div class="row"><span class="small muted">Line total</span><span class="line-total" data-lt>${fmtINR(c.total)}</span>
-        ${m ? `<button class="btn btn-ghost btn-sm" data-dup title="Add another batch of this medicine">${icon('copy-plus')}Another batch</button>` : ''}
-        <button class="btn btn-ghost btn-sm text-danger" data-del title="Remove line">${icon('trash-2')}</button></div></div>
-      <div class="line-body">
-        <div class="field col-12"><label>Medicine <span class="req">*</span></label><div data-med></div>${m ? `<div class="cell-sub mt-1">${esc(m.genericName)} · ${esc(m.strength)} · ${esc(m.form)} · ${esc(m.manufacturer)} · ${esc(m.packSize)}</div>` : ''}</div>
+    const same = type ? g.items.filter((x) => (k ? x.kitId === k.id : x.medicineId === m?.id)).length : 0;
+    const sub = m ? (itemTypeOf(m) === 'GENERAL' ? [m.category, m.packSize, m.unit] : [m.genericName, m.strength, m.form, m.manufacturer, m.packSize]).filter(Boolean).map(esc).join(' · ')
+      : k ? `${esc(LS.KINDS[k.kind]?.one || 'Lab item')} · ${esc(LS.packInfo(k))} · ${esc(LS.STORAGE[k.storage] || '')}` : '';
+    const lotWord = type === 'LAB' ? 'lot' : 'batch';
+    const fields = !type ? '' : type === 'MEDICINE' ? `
         ${f('batchNo', 'Batch No.', 'text', 'placeholder="As on pack" style="text-transform:uppercase"', 'col-3', true)}
         ${f('mfgDate', 'Mfg. date', 'date', `max="${ymd()}"`, 'col-3', true)}
         ${f('expiryDate', 'Expiry date', 'date', '', 'col-3', true)}
         ${f('receivedQty', 'Qty received', 'number', 'min="1" step="1" placeholder="Counted"', 'col-3', true)}
         ${f('freeQty', 'Free qty', 'number', 'min="0" step="1"', 'col-3')}
         ${f('ptr', 'Purchase rate (PTR) ₹', 'number', 'min="0" step="0.01"', 'col-3', true)}
-        ${f('mrp', 'MRP ₹', 'number', 'min="0" step="0.01"', 'col-3', true)}
-        <div class="col-12"><button type="button" class="more-toggle" data-linemore>${icon(openMore.has(i) ? 'minus' : 'plus')}${openMore.has(i) ? 'Hide extra details' : 'Invoice qty, discount, GST, remarks'}</button></div>
+        ${f('mrp', 'MRP ₹', 'number', 'min="0" step="0.01"', 'col-3', true)}`
+      : type === 'CONSUMABLE' ? `
+        ${f('batchNo', 'Batch No.', 'text', 'placeholder="As on pack" style="text-transform:uppercase"', 'col-3', true)}
+        ${f('expiryDate', 'Expiry date (if printed)', 'date', '', 'col-3')}
+        ${f('receivedQty', 'Qty received', 'number', 'min="1" step="1" placeholder="Counted"', 'col-3', true)}
+        ${f('freeQty', 'Free qty', 'number', 'min="0" step="1"', 'col-3')}
+        ${f('ptr', 'Rate ₹', 'number', 'min="0" step="0.01"', 'col-3', true)}
+        ${f('mrp', 'MRP ₹', 'number', 'min="0" step="0.01"', 'col-3', true)}`
+      : type === 'LAB' ? `
+        ${f('batchNo', 'Lot No.', 'text', 'placeholder="As on box" style="text-transform:uppercase"', 'col-3', true)}
+        ${f('expiryDate', 'Expiry date', 'date', '', 'col-3', true)}
+        ${f('receivedQty', `${esc(LS.plural(k?.packLabel || 'pack', 2).replace(/^./, (x) => x.toUpperCase()))} received`, 'number', 'min="1" step="1" placeholder="Counted"', 'col-3', true)}
+        ${f('freeQty', 'Free packs', 'number', 'min="0" step="1"', 'col-3')}
+        ${f('ptr', `Rate per ${esc(k?.packLabel || 'pack')} ₹`, 'number', 'min="0" step="0.01"', 'col-3', true)}
+        <div class="field col-6 lab-cold"><label>Cold chain</label>${k?.storage === 'COLD' ? `<label class="check"><input type="checkbox" data-cold ${it.coldOk ? 'checked' : ''}> <span><strong>Arrived cold (2–8 °C)</strong> — ice packs / cold box intact. If it came warm, do not accept it.</span></label>` : `<span class="muted small">${esc(LS.STORAGE[k?.storage] || 'Room temperature')} — no cold check needed</span>`}</div>`
+      : `
+        ${f('receivedQty', 'Qty received', 'number', 'min="1" step="1" placeholder="Counted"', 'col-3', true)}
+        ${f('freeQty', 'Free qty', 'number', 'min="0" step="1"', 'col-3')}
+        ${f('ptr', `Rate per ${esc(m?.unit?.toLowerCase() || 'unit')} ₹`, 'number', 'min="0" step="0.01"', 'col-3', true)}
+        <div class="field col-3"><label>Batch / expiry</label><span class="muted small" style="line-height:34px">Not needed for general items</span></div>`;
+    return `<div class="line-card ${type ? 'lt-' + type.toLowerCase() : ''}" data-line="${i}">
+      <div class="line-head"><div class="row"><span class="line-no">${i + 1}</span><strong>${type ? esc(lineName(it)) : 'New line'}</strong>${type ? `<span class="type-tag t-${type.toLowerCase()}">${icon(ITEM_TYPES[type].icon)}${typeLabel(type)}</span>` : ''}${same > 1 ? `<span class="tag tag-info">${same} ${lotWord === 'lot' ? 'lots' : 'batches'} of this item</span>` : ''}${it.src ? `<span class="tag">${esc(it.src)}</span>` : ''}</div>
+        <div class="row"><span class="small muted">Line total</span><span class="line-total" data-lt>${fmtINR(c.total)}</span>
+        ${type && type !== 'GENERAL' ? `<button class="btn btn-ghost btn-sm" data-dup title="Add another ${lotWord} of this item">${icon('copy-plus')}Another ${lotWord}</button>` : ''}
+        <button class="btn btn-ghost btn-sm text-danger" data-del title="Remove line">${icon('trash-2')}</button></div></div>
+      <div class="line-body">
+        <div class="field col-12"><label>Item <span class="req">*</span></label><div data-med></div>${sub ? `<div class="cell-sub mt-1">${sub}</div>` : '<div class="cell-sub mt-1">Search by name, code or barcode. Not in the list? Use “Add new item” at the bottom of the list.</div>'}</div>
+        ${fields}
+        ${type ? `<div class="col-12"><button type="button" class="more-toggle" data-linemore>${icon(openMore.has(i) ? 'minus' : 'plus')}${openMore.has(i) ? 'Hide extra details' : `Invoice qty, discount, GST${type === 'CONSUMABLE' ? ', mfg date' : ''}, remarks`}</button></div>
         <div class="col-12 line-extra ${openMore.has(i) ? '' : 'collapsible closed'}"><div class="line-body" style="padding:0">
-          ${f('invoiceQty', 'Qty on invoice', 'number', 'min="0" step="1" placeholder="Billed"', 'col-2')}
+          ${type === 'CONSUMABLE' ? f('mfgDate', 'Mfg. date', 'date', `max="${ymd()}"`, 'col-2') : ''}
+          ${f('invoiceQty', type === 'LAB' ? 'Packs on invoice' : 'Qty on invoice', 'number', 'min="0" step="1" placeholder="Billed"', 'col-2')}
           ${f('discountPct', 'Discount %', 'number', 'min="0" max="100" step="0.1"', 'col-2')}
           <div class="field col-2"><label>GST %</label><select class="input" data-k="gstPct">${[0, 5, 12, 18, 28].map((r) => `<option ${Number(it.gstPct) === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
           <div class="field col-2"><label>Total qty</label><input class="input" data-tq value="${c.totalQty}" readonly></div>
           <div class="field col-2"><label>Line total ₹</label><input class="input strong" data-ltv value="${c.total.toFixed(2)}" readonly></div>
           ${f('remarks', 'Remarks', 'text', 'placeholder="Optional"', 'col-2')}
           <div class="line-meta" data-meta>${metaLine(it, m)}</div>
-        </div></div>
+        </div></div>` : ''}
       </div>
       <div class="line-issues" data-issues></div></div>`;
   }
   function metaLine(it, m) {
     const c = lineCalc(it); const d = it.expiryDate ? daysUntil(it.expiryDate) : null;
+    const k = it.kitId && store.get('labKits', it.kitId);
     return `<span>Gross <b>${fmtINR(c.gross)}</b></span><span>Discount <b>${fmtINR(c.discount)}</b></span><span>Taxable <b>${fmtINR(c.taxable)}</b></span><span>GST <b>${fmtINR(c.gst)}</b></span>
-      ${m ? `<span>Stock units: <b>${fmtNum(c.totalQty)} ${esc(m.unit)}(s)</b></span>` : ''}${d != null ? `<span>Expiry: <b class="${d < 0 ? 'text-danger' : d <= store.settings().expiryThresholdDays ? 'text-warning' : 'text-success'}">${d < 0 ? 'EXPIRED' : d + ' days left'}</b></span>` : ''}
-      ${Number(it.mrp) > 0 && Number(it.ptr) > 0 ? `<span>Margin on MRP <b>${(((it.mrp - it.ptr) / it.mrp) * 100).toFixed(1)}%</b></span>` : ''}`;
+      ${m ? `<span>Stock units: <b>${fmtNum(c.totalQty)} ${esc(m.unit)}(s)</b></span>` : ''}${k ? `<span>Into store: <b>${fmtNum(c.totalQty * (k.packSize || 1))} ${esc(LS.plural(k.unit, 2))}</b> (${fmtNum(c.totalQty)} × ${k.packSize})</span>` : ''}${d != null ? `<span>Expiry: <b class="${d < 0 ? 'text-danger' : d <= store.settings().expiryThresholdDays ? 'text-warning' : 'text-success'}">${d < 0 ? 'EXPIRED' : d + ' days left'}</b></span>` : ''}
+      ${!k && Number(it.mrp) > 0 && Number(it.ptr) > 0 ? `<span>Margin on MRP <b>${(((it.mrp - it.ptr) / it.mrp) * 100).toFixed(1)}%</b></span>` : ''}`;
   }
   function drawLines() {
     const host = stepHost.querySelector('[data-lines]'); if (!host) return;
@@ -626,17 +668,22 @@ export function renderWizard(view, params) {
     refreshIcons(host);
     drawIssues();
   }
+  /** Items of the medicines list only (used when matching a supplier's file). value = medicine id. */
   function medOptions() {
-    return store.all('medicines').filter((m) => m.active).map((m) => ({ value: m.id, label: m.brandName, sub: `${m.genericName} · ${m.strength} · ${m.form} · ${m.code}`, keywords: m.manufacturer + ' ' + m.barcode }));
+    return catalog({ types: ['MEDICINE', 'CONSUMABLE', 'GENERAL'] }).map((o) => ({ ...o, value: o.id }));
   }
+  /** Every item of every type (for a line). value = "M:<id>" or "L:<kitId>". */
+  const itemOptions = () => catalog();
+  const lineKey = (it) => (it.kitId ? 'L:' + it.kitId : it.medicineId ? 'M:' + it.medicineId : '');
   function wireLine(el, i) {
     const it = g.items[i];
-    el.querySelector('[data-linemore]').onclick = () => { openMore.has(i) ? openMore.delete(i) : openMore.add(i); drawLines(); };
+    el.querySelector('[data-linemore]')?.addEventListener('click', () => { openMore.has(i) ? openMore.delete(i) : openMore.add(i); drawLines(); });
     combo(el.querySelector('[data-med]'), {
-      options: medOptions, value: it.medicineId, placeholder: 'Search medicine master…',
-      footer: can('medicine.manage') ? { html: `${icon('plus-circle')} Create new medicine`, onClick: () => quickMedicine((id) => { setMedicine(i, id); }) } : null,
+      options: itemOptions, value: lineKey(it), placeholder: 'Search item — medicine, consumable, lab item or general…',
+      footer: can('grn.create') ? { html: `${icon('plus-circle')} Add new item`, onClick: () => newItemDialog((key) => { setMedicine(i, key); }) } : null,
       onChange: (v) => setMedicine(i, v)
     });
+    el.querySelector('[data-cold]')?.addEventListener('change', (e) => { it.coldOk = e.target.checked; markDirty(); debIssues(); drawFoot(); });
     el.querySelectorAll('[data-k]').forEach((inp) => {
       inp.addEventListener('input', () => {
         let v = inp.value;
@@ -653,19 +700,22 @@ export function renderWizard(view, params) {
       if (inp.dataset.k === 'batchNo') inp.addEventListener('blur', () => { inp.value = inp.value.trim().toUpperCase(); it.batchNo = inp.value; });
     });
     el.querySelector('[data-del]').onclick = async () => {
-      if ((it.medicineId || it.batchNo) && !(await confirmDialog({ title: 'Remove line?', message: `Remove line ${i + 1}${it.medicineId ? ` (${esc(medName(it.medicineId))})` : ''} from this GRN?`, confirmLabel: 'Remove', tone: 'danger', iconName: 'trash-2' }))) return;
+      if ((lineType(it) || it.batchNo) && !(await confirmDialog({ title: 'Remove line?', message: `Remove line ${i + 1}${lineType(it) ? ` (${esc(lineName(it))})` : ''} from this receipt?`, confirmLabel: 'Remove', tone: 'danger', iconName: 'trash-2' }))) return;
       g.items.splice(i, 1); openMore.clear(); markDirty(); refreshItems();
     };
-    el.querySelector('[data-dup]')?.addEventListener('click', () => addLine(it.medicineId, i));
+    el.querySelector('[data-dup]')?.addEventListener('click', () => addLine(lineKey(it), i));
   }
-  function setMedicine(i, id) {
-    const it = g.items[i]; const m = store.get('medicines', id);
-    it.medicineId = id; it.gstPct = m.gstPct;
-    const last = [...store.all('batches')].filter((b) => b.medicineId === id).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];
-    if (last && !it.ptr) it.ptr = last.ptr;
-    if (last && !it.mrp) it.mrp = last.mrp;
-    markDirty(); drawLines(); drawSummary();
-    setTimeout(() => stepHost.querySelectorAll('.line-card')[i]?.querySelector('[data-k=batchNo]')?.focus(), 30);
+  /** Pick the item of a line. Switching the type (say medicine → lab item) clears the fields that no longer apply. */
+  function setMedicine(i, key) {
+    const old = g.items[i]; if (!key) return;
+    const fresh = blankLine(key);
+    const keepQty = { receivedQty: old.receivedQty, freeQty: old.freeQty, invoiceQty: old.invoiceQty, remarks: old.remarks, src: old.src, lineId: old.lineId };
+    const sameType = lineType(old) && lineType(old) === lineType(fresh);
+    g.items[i] = sameType ? { ...old, medicineId: fresh.medicineId, kitId: fresh.kitId, gstPct: fresh.gstPct, ptr: old.ptr || fresh.ptr, mrp: old.mrp || fresh.mrp } : { ...fresh, ...keepQty };
+    if (!g.items[i].kitId) delete g.items[i].kitId;
+    markDirty(); drawLines(); drawSummary(); drawFoot();
+    const b = stepHost.querySelector('[data-bar-txt]'); if (b) { b.innerHTML = barText(); refreshIcons(b); }
+    setTimeout(() => stepHost.querySelectorAll('.line-card')[i]?.querySelector('[data-k]')?.focus(), 30);
   }
   const debIssues = debounce(drawIssues, 350);
   function drawIssues() {
@@ -673,7 +723,7 @@ export function renderWizard(view, params) {
     stepHost.querySelectorAll('[data-line]').forEach((el) => {
       const L = +el.dataset.line + 1;
       const errs = v.errors.filter((e) => e.line === L); const warns = v.warnings.filter((w) => w.line === L);
-      const touched = g.items[L - 1].batchNo || g.items[L - 1].receivedQty !== '';
+      const touched = g.items[L - 1].batchNo || g.items[L - 1].receivedQty !== '' || g.items[L - 1].coldOk === false && g.items[L - 1].receivedQty;
       el.classList.toggle('has-err', touched && errs.length > 0);
       el.querySelector('[data-issues]').innerHTML = (touched ? errs : []).map((e) => `<div class="alert alert-danger">${icon('alert-circle')}<span>${esc(e.msg.replace(/^Line \d+ \([^)]*\): /, ''))}</span></div>`).join('')
         + warns.map((w) => `<div class="alert alert-warning">${icon('alert-triangle')}<span>${esc(w.msg.replace(/^Line \d+ \([^)]*\): /, ''))}</span></div>`).join('');
@@ -686,7 +736,8 @@ export function renderWizard(view, params) {
     const inv = Number(g.invoiceAmount) || 0;
     host.innerHTML = `<div class="summary-box"><h3>Live Calculation Summary</h3>
       <div class="summary-row"><span>Line items</span><b>${t.lines}</b></div>
-      <div class="summary-row"><span>Distinct medicines</span><b>${t.medicines}</b></div>
+      <div class="summary-row"><span>Different items</span><b>${t.items}</b></div>
+      ${TYPE_ORDER.filter((x) => t.byType[x]).map((x) => `<div class="summary-row sub"><span>· ${ITEM_TYPES[x].many}</span><b>${t.byType[x].lines} · ${fmtINR(t.byType[x].total)}</b></div>`).join('')}
       <div class="summary-row"><span>Total received qty</span><b>${fmtNum(t.qty)}</b></div>
       <div class="summary-row"><span>Total free qty</span><b>${fmtNum(t.free)}</b></div>
       <div class="summary-row"><span>Subtotal (gross)</span><b>${fmtINR(t.gross)}</b></div>
@@ -696,34 +747,39 @@ export function renderWizard(view, params) {
       <div class="summary-row total"><span>Grand total</span><span>${fmtINR(t.grand)}</span></div>
       ${inv ? `<div class="summary-row"><span>Invoice amount</span><b>${fmtINR(inv)}</b></div><div class="summary-row"><span>Difference</span><b style="color:${Math.abs(inv - t.grand) > Math.max(1, inv * 0.01) ? '#ffc27a' : '#8ee3df'}">${fmtINR(t.grand - inv)}</b></div>` : ''}
     </div>
-    <div class="ai-note mt-2">${icon('calculator')}<span>Line total = (Received Qty × PTR − Discount) + GST. Free quantity adds stock at no cost. MRP is stored on the batch for reference only.</span></div>`;
+    <div class="ai-note mt-2">${icon('calculator')}<span>Line total = (Received Qty × Rate − Discount) + GST. Free quantity adds stock at no cost. Lab items go into the store as lots; medicines, consumables and general items as batches.</span></div>`;
     refreshIcons(host);
   }
-  function quickMedicine(onCreated) {
-    const cats = store.all('categories');
-    openModal({ title: 'Create new medicine', subtitle: 'Adds a medicine to the master. Batch, expiry, MRP and PTR are captured on the GRN line, not here.', size: 'lg',
-      body: `<form class="form-grid" data-qm>
-        <div class="field col-6"><label>Brand Name <span class="req">*</span></label><input class="input" name="brandName" data-rules="required"></div>
-        <div class="field col-6"><label>Generic Name <span class="req">*</span></label><input class="input" name="genericName" data-rules="required"></div>
-        <div class="field col-4"><label>Strength <span class="req">*</span></label><input class="input" name="strength" data-rules="required" placeholder="e.g. 500 mg"></div>
-        <div class="field col-4"><label>Dosage Form</label><select class="input" name="form">${['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops', 'IV Fluid', 'Consumable', 'Ointment', 'Powder'].map((x) => `<option>${x}</option>`).join('')}</select></div>
-        <div class="field col-4"><label>Category</label><select class="input" name="category">${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>
-        <div class="field col-6"><label>Manufacturer <span class="req">*</span></label><input class="input" name="manufacturer" data-rules="required"></div>
-        <div class="field col-3"><label>Stock Unit</label><select class="input" name="unit">${['Strip', 'Bottle', 'Vial', 'Ampoule', 'Tube', 'Piece', 'Pair', 'Box', 'Roll'].map((x) => `<option>${x}</option>`).join('')}</select></div>
-        <div class="field col-3"><label>GST %</label><select class="input" name="gstPct">${[0, 5, 12, 18, 28].map((x) => `<option ${x === 12 ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-        <div class="field col-4"><label>Pack Size</label><input class="input" name="packSize" placeholder="e.g. 10 tablets/strip"></div>
-        <div class="field col-4"><label>Reorder Level <span class="req">*</span></label><input class="input" type="number" name="reorderLevel" value="20" data-rules="required,nonNegInt"></div>
-        <div class="field col-4"><label>HSN Code</label><input class="input" name="hsnCode" value="30049099"></div>
+  /** Add an item that is not in the list yet, right here on the receipt. done(key) gets "M:<id>" or "L:<kitId>". */
+  function newItemDialog(done) {
+    openModal({ title: 'Add new item', subtitle: 'What kind of item is it? The receipt line will then ask only for what that item needs.', size: 'md',
+      body: `<div class="type-switch four">${TYPE_ORDER.map((t) => `<button type="button" class="type-opt" data-nt="${t}">${icon(ITEM_TYPES[t].icon)}<span><strong>${ITEM_TYPES[t].label}</strong><small>${esc(ITEM_TYPES[t].hint)}</small></span></button>`).join('')}</div>`,
+      footer: [{ label: 'Cancel', onClick: (c) => c() }],
+      onOpen: (wrap, close) => wrap.querySelectorAll('[data-nt]').forEach((btn) => { btn.onclick = async () => {
+        const t = btn.dataset.nt; close();
+        if (t === 'LAB') { labItemDialog((kid) => done('L:' + kid)); return; }
+        const { openMedicineForm } = await import('./medicines.js');
+        openMedicineForm(null, (id) => done('M:' + id), { type: t, lockType: true });
+      }; }) });
+  }
+  function labItemDialog(done) {
+    const kinds = Object.entries(LS.KINDS);
+    openModal({ title: 'Add new lab item', subtitle: 'The store can add it now; the lab links it to its tests later in Lab Stock.', size: 'lg',
+      body: `<form class="form-grid" data-li>
+        <div class="field col-8"><label>Item name <span class="req">*</span></label><input class="input" name="name" placeholder="e.g. Dengue NS1 rapid card"></div>
+        <div class="field col-4"><label>Kind</label><select class="input" name="kind">${kinds.map(([kk, v]) => `<option value="${kk}">${esc(v.one || v.label || kk)}</option>`).join('')}</select></div>
+        <div class="field col-3"><label>One unit is a</label><input class="input" name="unit" value="test" placeholder="test, card, strip, tube"></div>
+        <div class="field col-3"><label>It comes in a</label><input class="input" name="packLabel" value="box" placeholder="box, kit, pack"></div>
+        <div class="field col-3"><label>Units per pack</label><input class="input" type="number" min="1" name="packSize" value="25"></div>
+        <div class="field col-3"><label>Storage</label><select class="input" name="storage">${Object.entries(LS.STORAGE).map(([kk, v]) => `<option value="${kk}">${esc(v)}</option>`).join('')}</select></div>
+        <div class="field col-4"><label>Lab asks for more at</label><input class="input" type="number" min="0" name="reorderLevel" value="10"></div>
+        <div class="field col-4"><label>Keep in lab</label><input class="input" type="number" min="1" name="parLevel" value="40"></div>
+        <div class="field col-4"><label>Store reorder level</label><input class="input" type="number" min="0" name="storeMin" value="50"></div>
+        <div class="field col-12"><label>Supplier</label><input class="input" name="supplier" value="${esc(supplierName(g.supplierId) === '—' ? '' : supplierName(g.supplierId))}"></div>
       </form>`,
-      footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Create medicine', cls: 'btn-primary', icon: 'plus', onClick: async (close, wrap) => {
-        const form = wrap.querySelector('[data-qm]');
-        const { validateForm } = await import('../validation.js');
-        if (!validateForm(form)) return;
-        const d = Object.fromEntries(new FormData(form));
-        const { createMedicine } = await import('./medicines.js');
-        const med = createMedicine(d, user);
-        toast(`${med.brandName} added to medicine master (${med.code}).`);
-        close(); onCreated(med.id);
+      footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Add lab item', cls: 'btn-primary', icon: 'plus', onClick: (close, wrap) => {
+        const d = Object.fromEntries(new FormData(wrap.querySelector('[data-li]')));
+        try { const k = LS.addItemFromReceipt(d, user); toast(`${k.name} added to the lab item list (${k.id}).`); close(); done(k.id); } catch (e) { toast(e.message, 'error'); }
       } }] });
   }
 
@@ -743,12 +799,12 @@ export function renderWizard(view, params) {
           ${g.docsLater && (!inv || !photos.length) ? `<div class="kv"><span>Reason</span><span class="small">${esc(g.docsLaterReason || '—')}</span></div>` : ''}
           <div class="photo-grid mt-1" style="grid-template-columns:repeat(4,1fr)">${[inv, ...photos].filter(Boolean).slice(0, 8).map((id) => `<div class="photo" data-preview="${id}">${metaOf(id)?.type === 'application/pdf' ? icon('file-text') : `<img data-src="${id}" alt="">`}</div>`).join('')}</div>`, { actions: `<button class="btn btn-ghost btn-sm" data-go="3">${icon('pencil')}Edit</button>` })}
       </div>
-      ${card('Medicines & Batches', reviewTable(g, v), { cls: 'flush mt-2', actions: `<button class="btn btn-ghost btn-sm" data-go="2">${icon('pencil')}Edit lines</button>` })}
+      ${card('Items & Batches', reviewTable(g, v), { cls: 'flush mt-2', actions: `<button class="btn btn-ghost btn-sm" data-go="2">${icon('pencil')}Edit lines</button>` })}
       <div class="grid grid-3-1 mt-2">
         <section class="card"><div class="card-body">
           <label class="check"><input type="checkbox" data-confirm ${confirmed ? 'checked' : ''}> <span><strong>I confirm the physical verification.</strong> I have counted the received quantities and checked batch numbers, expiry dates and MRP against the actual packs delivered — not only against the invoice.</span></label>
         </div></section>
-        <div class="summary-box"><div class="summary-row"><span>Lines / Medicines</span><b>${t.lines} / ${t.medicines}</b></div><div class="summary-row"><span>Received + Free</span><b>${fmtNum(t.qty)} + ${fmtNum(t.free)}</b></div><div class="summary-row"><span>Taxable</span><b>${fmtINR(t.taxable)}</b></div><div class="summary-row"><span>GST</span><b>${fmtINR(t.gst)}</b></div><div class="summary-row total"><span>Grand total</span><span>${fmtINR(t.grand)}</span></div></div>
+        <div class="summary-box"><div class="summary-row"><span>Lines / Items</span><b>${t.lines} / ${t.items}</b></div><div class="summary-row"><span>Received + Free</span><b>${fmtNum(t.qty)} + ${fmtNum(t.free)}</b></div><div class="summary-row"><span>Taxable</span><b>${fmtINR(t.taxable)}</b></div><div class="summary-row"><span>GST</span><b>${fmtINR(t.gst)}</b></div><div class="summary-row total"><span>Grand total</span><span>${fmtINR(t.grand)}</span></div></div>
       </div>`;
     stepHost.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => go(+b.dataset.go); });
     stepHost.querySelector('[data-confirm]').onchange = (e) => { confirmed = e.target.checked; };
@@ -829,31 +885,36 @@ export function renderWizard(view, params) {
     stepHost.innerHTML = `<section class="card"><div class="card-body"><div class="empty" style="padding:48px 20px">
       <div class="kpi-icon" style="width:64px;height:64px;border-radius:50%;background:var(--${conf[3] === 'success' ? 'success' : conf[3] === 'info' ? 'info' : 'purple'}-50);color:var(--${conf[3] === 'success' ? 'success' : conf[3] === 'info' ? 'info' : 'purple'})">${icon(conf[0])}</div>
       <h2 style="font-size:20px;margin-top:10px">${conf[1]}</h2><p style="max-width:560px">${esc(conf[2])}</p>
-      ${finished.kind === 'posted' ? `<div class="row mt-2" style="justify-content:center">${g.items.map((it) => `<a class="chip" href="#/batches/${it.batchId}">${icon('layers')}${esc(medName(it.medicineId))} · ${esc(it.batchNo)}</a>`).join('')}</div>` : ''}
+      ${finished.kind === 'posted' ? `<div class="row mt-2" style="justify-content:center">${g.items.map((it) => `<a class="chip" href="${it.lotId ? '#/store/lab' : '#/batches/' + it.batchId}">${icon(it.lotId ? 'flask-conical' : 'layers')}${esc(lineName(it))} · ${esc(it.batchNo)}</a>`).join('')}</div>` : ''}
       <div class="row mt-3" style="justify-content:center"><a class="btn btn-primary" href="#/grn/${g.id}">${icon('eye')}View GRN</a>
-      ${finished.kind === 'posted' ? `<a class="btn btn-secondary" href="#/inventory">${icon('boxes')}View Inventory</a><a class="btn btn-secondary" href="#/movements?ref=${g.id}">${icon('arrow-left-right')}Stock Movements</a>` : ''}
+      ${finished.kind === 'posted' ? `<a class="btn btn-secondary" href="#/store/stock">${icon('warehouse')}View Store Stock</a><a class="btn btn-secondary" href="#/movements?ref=${g.id}">${icon('arrow-left-right')}Stock Movements</a>` : ''}
       <a class="btn btn-ghost" href="#/grn/new" data-new>${icon('plus')}Create another GRN</a></div></div></div></section>`;
     stepHost.querySelector('[data-new]').onclick = (e) => { e.preventDefault(); navigate('#/grn/new'); };
     refreshIcons(stepHost);
     toast(conf[1], conf[3] === 'purple' ? 'info' : conf[3]);
   }
 
+  // opened from Lab Supplies / an item page: start with that item's line ready (the supplier is still chosen first)
+  if (!params.id && !g.items.length) {
+    const key = query.kit && store.get('labKits', query.kit) ? 'L:' + query.kit : query.item && store.get('medicines', query.item) ? 'M:' + query.item : query.add ? '' : null;
+    if (key !== null) { g.items.push(blankLine(key)); g.itemSource = key ? `Started from ${lineName(g.items[0])}` : ''; }
+  }
   go(1);
   return () => window.removeEventListener('beforeunload', beforeUnload);
 }
 
 function reviewTable(g, v) {
-  if (!g.items.length) return emptyState('pill', 'No medicine lines');
-  return `<div class="table-scroll"><table class="table dense"><thead><tr><th>#</th><th>Medicine</th><th>Batch</th><th>Mfg</th><th>Expiry</th><th class="ta-right">Inv Qty</th><th class="ta-right">Rcvd</th><th class="ta-right">Free</th><th class="ta-right">PTR</th><th class="ta-right">MRP</th><th class="ta-right">Disc%</th><th class="ta-right">GST%</th><th class="ta-right">Line Total</th>${g.status === 'POSTED' ? '<th>Batch</th>' : '<th>Checks</th>'}</tr></thead><tbody>
+  if (!g.items.length) return emptyState('pill', 'No item lines');
+  return `<div class="table-scroll"><table class="table dense"><thead><tr><th>#</th><th>Item</th><th>Batch / Lot</th><th>Mfg</th><th>Expiry</th><th class="ta-right">Inv Qty</th><th class="ta-right">Rcvd</th><th class="ta-right">Free</th><th class="ta-right">PTR</th><th class="ta-right">MRP</th><th class="ta-right">Disc%</th><th class="ta-right">GST%</th><th class="ta-right">Line Total</th>${g.status === 'POSTED' ? '<th>Batch</th>' : '<th>Checks</th>'}</tr></thead><tbody>
     ${g.items.map((it, i) => {
-      const m = store.get('medicines', it.medicineId); const c = lineCalc(it); const d = it.expiryDate ? daysUntil(it.expiryDate) : null;
+      const m = store.get('medicines', it.medicineId); const k = it.kitId && store.get('labKits', it.kitId); const type = lineType(it); const c = lineCalc(it); const d = it.expiryDate ? daysUntil(it.expiryDate) : null;
       const errs = v ? v.errors.filter((e) => e.line === i + 1).length : 0; const warns = v ? v.warnings.filter((w) => w.line === i + 1).length : 0;
       const mismatch = it.invoiceQty !== '' && it.invoiceQty != null && Number(it.invoiceQty) !== Number(it.receivedQty);
-      return `<tr class="${errs ? 'row-danger' : warns ? 'row-warning' : ''}"><td>${i + 1}</td><td><div class="cell-main">${esc(m?.brandName || '—')}</div><div class="cell-sub">${esc(m ? `${m.genericName} · ${m.strength} · ${m.form}` : '')}</div></td>
-        <td class="mono">${esc(it.batchNo || '—')}</td><td>${it.mfgDate ? fmtDate(it.mfgDate) : '<span class="text-warning">—</span>'}</td><td>${fmtDate(it.expiryDate)}${d != null ? `<div class="cell-sub ${d < 0 ? 'text-danger' : d <= store.settings().expiryThresholdDays ? 'text-warning' : ''}">${d < 0 ? 'Expired' : d + ' d'}</div>` : ''}</td>
+      return `<tr class="${errs ? 'row-danger' : warns ? 'row-warning' : ''}"><td>${i + 1}</td><td><div class="cell-main">${esc(type ? lineName(it) : '—')}</div><div class="cell-sub">${type ? `<span class="type-tag t-${type.toLowerCase()}">${icon(ITEM_TYPES[type].icon)}${typeLabel(type)}</span>` : ''}${k ? ` · ${esc(LS.packInfo(k))}${k.storage === 'COLD' ? ` · ${it.coldOk ? 'arrived cold' : '<span class="text-danger">cold not confirmed</span>'}` : ''}` : m && type !== 'GENERAL' ? ` · ${esc(`${m.strength} ${m.form}`.trim())}` : ''}</div></td>
+        <td class="mono">${esc(it.batchNo || (type === 'GENERAL' ? 'auto' : '—'))}</td><td>${it.mfgDate ? fmtDate(it.mfgDate) : type === 'MEDICINE' ? '<span class="text-warning">—</span>' : '—'}</td><td>${it.expiryDate ? fmtDate(it.expiryDate) : type === 'GENERAL' || type === 'CONSUMABLE' ? '<span class="muted">none</span>' : '—'}${d != null ? `<div class="cell-sub ${d < 0 ? 'text-danger' : d <= store.settings().expiryThresholdDays ? 'text-warning' : ''}">${d < 0 ? 'Expired' : d + ' d'}</div>` : ''}</td>
         <td class="ta-right">${it.invoiceQty === '' || it.invoiceQty == null ? '—' : fmtNum(it.invoiceQty)}</td><td class="ta-right ${mismatch ? 'text-warning strong' : ''}">${fmtNum(it.receivedQty)}</td><td class="ta-right">${fmtNum(it.freeQty || 0)}</td>
-        <td class="ta-right">${fmtINR(it.ptr)}</td><td class="ta-right">${fmtINR(it.mrp)}</td><td class="ta-right">${it.discountPct || 0}</td><td class="ta-right">${it.gstPct}</td><td class="ta-right strong">${fmtINR(c.total)}</td>
-        <td>${g.status === 'POSTED' && it.batchId ? `<a href="#/batches/${it.batchId}">${badge(batchStatus(store.get('batches', it.batchId)))}</a>` : errs ? `<span class="badge badge-danger">${errs} error</span>` : warns ? `<span class="badge badge-warning">${warns} warning</span>` : '<span class="badge badge-success">OK</span>'}</td></tr>`;
+        <td class="ta-right">${fmtINR(it.ptr)}${k ? '<div class="cell-sub">per ' + esc(k.packLabel) + '</div>' : ''}</td><td class="ta-right">${k || type === 'GENERAL' || !(Number(it.mrp) > 0) ? '—' : fmtINR(it.mrp)}</td><td class="ta-right">${it.discountPct || 0}</td><td class="ta-right">${it.gstPct}</td><td class="ta-right strong">${fmtINR(c.total)}</td>
+        <td>${g.status === 'POSTED' && it.lotId ? `<a href="#/store/lab" class="badge badge-success"><span class="dot"></span>In lab stock</a>` : g.status === 'POSTED' && it.batchId ? `<a href="#/batches/${it.batchId}">${badge(batchStatus(store.get('batches', it.batchId)))}</a>` : errs ? `<span class="badge badge-danger">${errs} error</span>` : warns ? `<span class="badge badge-warning">${warns} warning</span>` : '<span class="badge badge-success">OK</span>'}</td></tr>`;
     }).join('')}</tbody></table></div>`;
 }
 

@@ -19,6 +19,7 @@ import { refillSuggestions } from '../assets/js/modules/transfers.js';
 import { ymd } from '../assets/js/utils.js';
 import * as GI from '../assets/js/grn-import.js';
 import { parseEInvoiceQR, demoEInvoiceQR } from '../assets/js/einvoice-qr.js';
+import { validateGrn } from '../assets/js/validation.js';
 
 // ---------------- tiny harness ----------------
 const TESTS = [];
@@ -468,11 +469,215 @@ T('ST-100', 'Receive', 'The Receive Stock screen offers Import / Copy last bill 
     ok(/Scan GST QR/.test(t1), t1.slice(0, 200)); ok(/Add Items/.test(t1) && /Documents/.test(t1));
     document.querySelector('[data-act=next]').click(); await sleep(300);
     const t2 = document.querySelector('#view').innerText;
-    ok(/How do you want to add the medicines/.test(t2)); ok(/Import supplier’s file/.test(t2)); ok(/Copy last bill/.test(t2)); ok(/Type manually/.test(t2));
+    ok(/How do you want to add the items/.test(t2)); ok(/Import supplier’s file/.test(t2)); ok(/Copy last bill/.test(t2)); ok(/Type manually/.test(t2));
     document.querySelector('[data-act=next]').click(); await sleep(300);
     ok(/Upload documents later/.test(document.querySelector('#view').innerText));
   } finally { A.logout(); A.login('owner', 'demo123', false); }
 });
+
+// ================= One item list · 4 types · one request flow (ST-101 …) =================
+const W = { store: 'LOC-02', ph: 'LOC-01', ward: 'LOC-03', icu: 'LOC-04', lab: 'LOC-06', front: 'LOC-07', hk: 'LOC-08', transit: 'LOC-90' };
+const rec = () => U('reception'); const adminU = () => U('admin');
+const asRole = (role, id = 'USR-T-' + role) => ({ id, name: 'Test ' + role, role, active: true }); // nurse login shares an id with another user in the seed
+const kitLine = (kitId, { lot = 'LT' + (++inv), exp = addDays(400), packs = 2, rate = 900, cold = true } = {}) => ({ kitId, batchNo: lot, expiryDate: exp, mfgDate: '', receivedQty: packs, freeQty: 0, invoiceQty: packs, ptr: rate, mrp: '', gstPct: 12, discountPct: 0, remarks: '', coldOk: cold });
+const genLine = (brand, qty = 10, rate = 50) => ({ medicineId: M(brand).id, batchNo: '', expiryDate: '', mfgDate: '', receivedQty: qty, freeQty: 0, invoiceQty: qty, ptr: rate, mrp: '', gstPct: 18, discountPct: 0, remarks: '' });
+const anyAdmission = () => store.all('ipAdmissions').find((a) => ['ADMITTED', 'DISCHARGE_INITIATED'].includes(a.status));
+let SI; let RQ; // stock-items / stock-requests (loaded on first use so older test runs keep working)
+const mods = async () => { SI ||= await import('../assets/js/stock-items.js'); RQ ||= await import('../assets/js/stock-requests.js'); };
+
+T('ST-101', 'Item types', 'Every item has a type: medicines, consumables and general items in the item list, lab items in the lab list', async () => {
+  await mods();
+  ok(store.all('medicines').every((m) => ['MEDICINE', 'CONSUMABLE', 'GENERAL'].includes(SI.itemTypeOf(m))), 'every item has a known type');
+  eq(SI.itemTypeOf(M('Dispovan Syringe 5 ml')), 'CONSUMABLE'); eq(SI.itemTypeOf(M('Dolo 650')), 'MEDICINE'); eq(SI.itemTypeOf(M('Phenyl (Black) 5 L can')), 'GENERAL');
+  eq(SI.itemTypeOf({ category: 'Medical Consumables' }), 'CONSUMABLE', 'old record without itemType is worked out from its category');
+  ok(SI.isSellable(M('Dolo 650')) && SI.isSellable(M('Dispovan Syringe 5 ml')) && !SI.isSellable(M('Phenyl (Black) 5 L can')), 'only medicines + consumables are sellable');
+  const cat = SI.catalog(); ok(cat.some((o) => o.type === 'LAB') && cat.some((o) => o.type === 'GENERAL'), 'one catalog holds all 4 types');
+  ok(store.all('batches').filter((b) => SI.itemTypeOf(store.get('medicines', b.medicineId)) === 'GENERAL').every((b) => !b.expiryDate), 'general items carry no expiry');
+});
+T('ST-102', 'Item types', 'General items never reach the pharmacy: not on the bill search, not refilled, no pharmacy-refill alert', async () => {
+  await mods();
+  const gen = M('Phenyl (Black) 5 L can');
+  ok(!refillSuggestions().some((x) => x.m.id === gen.id), 'not suggested for pharmacy refill');
+  ok(!K.derivedAlerts().some((a) => a.category === 'Pharmacy Refill' && a.refId === gen.id), 'no refill alert');
+  ok(K.medicineStock(gen.id).store > 0, 'but it is in the store');
+});
+T('ST-103', 'Item types', 'A general item can be added without generic name or strength; a medicine still needs them', async () => {
+  const { createMedicine } = await import('../assets/js/modules/medicines.js');
+  const g = createMedicine({ itemType: 'GENERAL', brandName: 'Mop refill ' + inv, category: 'Housekeeping', unit: 'Piece', gstPct: 18, reorderLevel: 4 }, st());
+  eq([g.itemType, g.form, g.barcode], ['GENERAL', 'General', '']);
+  throws(() => createMedicine({ itemType: 'MEDICINE', brandName: 'No generic ' + inv, unit: 'Strip', reorderLevel: 4 }, st()), /generic/i);
+});
+T('ST-104', 'Receive', 'One bill with a medicine, a consumable, a lab item and a general item posts each into the right stock', async () => {
+  await mods();
+  const k = LS.item('KIT-0002'); const lb = LS.storeBalance(k.id); const pb = K.medicineStock(M('Phenyl (Black) 5 L can').id).store;
+  const g = draft(st(), [{ med: 'Dolo 650', qty: 30 }, { med: 'Dispovan Syringe 5 ml', qty: 100, exp: '' }]);
+  g.items[1].expiryDate = ''; g.items[1].mfgDate = '';
+  g.items.push(kitLine(k.id, { packs: 2 }), genLine('Phenyl (Black) 5 L can', 4, 190));
+  const r = SV.submitGrn(g, st()); ok(r.ok, 'mixed bill passes: ' + (r.validation.errors[0]?.msg || ''));
+  ok(SV.verifyAndPost(r.grn.id, st()).posted, 'posted');
+  const p = store.get('grns', r.grn.id);
+  eq(LS.storeBalance(k.id) - lb, 2 * k.packSize, 'lab item: packs × units per pack into the store (lab ledger)');
+  ok(p.items[2].lotId && !p.items[2].batchId, 'lab line has a lot, not a batch');
+  eq(K.medicineStock(M('Phenyl (Black) 5 L can').id).store - pb, 4, 'general item into the store');
+  const gb = store.get('batches', p.items[3].batchId); eq([gb.expiryDate, K.batchStatus(gb), gb.batchNo.startsWith('GRN-')], [null, 'ACTIVE', true], 'general: auto batch, no expiry');
+  eq(store.get('batches', p.items[1].batchId).expiryDate, null, 'consumable without a printed expiry');
+  eq(K.grnTotals(p).items, 4); eq(Object.keys(K.grnTotals(p).byType).sort(), ['CONSUMABLE', 'GENERAL', 'LAB', 'MEDICINE']);
+});
+T('ST-105', 'Receive', 'Each line asks only for what its type needs', async () => {
+  const errs = (it) => validateLine(it);
+  const med = { medicineId: M('Dolo 650').id, batchNo: 'X1', expiryDate: '', mfgDate: '', receivedQty: 5, ptr: 10, mrp: 15 };
+  ok(errs(med).some((e) => /expiry/.test(e)) && errs(med).some((e) => /manufacturing/.test(e)), 'medicine: expiry and mfg required');
+  const con = { medicineId: M('Dispovan Syringe 5 ml').id, batchNo: '', expiryDate: '', mfgDate: '', receivedQty: 5, ptr: 4, mrp: '' };
+  ok(errs(con).some((e) => /batch number/.test(e)) && errs(con).some((e) => /MRP/.test(e)) && !errs(con).some((e) => /expiry|manufacturing/.test(e)), 'consumable: batch + MRP, expiry optional');
+  const gen = { medicineId: M('Phenyl (Black) 5 L can').id, batchNo: '', expiryDate: '', mfgDate: '', receivedQty: 5, ptr: 100, mrp: '' };
+  eq(errs(gen), [], 'general: only qty + rate');
+  const labCold = { ...kitLine('KIT-0002', { cold: false }) };
+  ok(errs(labCold).some((e) => /arrive cold/.test(e)), 'cold lab item must arrive cold');
+  ok(errs({ ...kitLine('KIT-0001'), batchNo: '', expiryDate: '' }).some((e) => /lot number/.test(e)), 'lab: lot required');
+  ok(errs({ ...kitLine('KIT-0001'), expiryDate: '' }).some((e) => /expiry/.test(e)), 'lab: expiry required');
+});
+T('ST-106', 'Receive', 'A lab lot already received with another expiry, or the same lot twice on one bill, is stopped', () => {
+  const l = store.all('labLots').find((x) => x.kitId === 'KIT-0001');
+  ok(validateLine({ ...kitLine('KIT-0001', { lot: l.lot, exp: addDays(999) }) }).some((e) => /received before/.test(e)), 'expiry clash');
+  const g = draft(st(), []); g.items = [kitLine('KIT-0001', { lot: 'DUP1' }), kitLine('KIT-0001', { lot: 'DUP1' })];
+  ok(validateGrnAll(g).some((e) => /duplicate lot/.test(e)), 'duplicate lot');
+});
+T('ST-107', 'Receive', 'A new lab item met on a bill can be added by the store; the pharmacy cannot', () => {
+  const k = LS.addItemFromReceipt({ name: 'Malaria Pf/Pv card ' + inv, kind: 'RAPID', unit: 'card', packLabel: 'box', packSize: 25, storage: 'ROOM', reorderLevel: 10, parLevel: 40, storeMin: 50 }, st());
+  ok(k.id && k.addedFrom === 'RECEIPT');
+  throws(() => LS.addItemFromReceipt({ name: 'X ' + inv }, ph()), /not allowed/);
+});
+T('ST-108', 'Item types', 'Stock without expiry is issued last (FEFO) and never shows in expiry alerts', async () => {
+  await mods();
+  const g = receive([{ med: 'Dispovan Syringe 5 ml', qty: 10, batch: 'NOEXP' + inv }]);
+  const dated = store.get('batches', g.items[0].batchId);
+  const g2 = draft(st(), [{ med: 'Dispovan Syringe 5 ml', qty: 10 }]); g2.items[0].expiryDate = ''; g2.items[0].mfgDate = ''; g2.items[0].batchNo = 'NONE' + inv;
+  const r = SV.submitGrn(g2, st()); ok(r.ok); SV.verifyAndPost(r.grn.id, st());
+  const undated = store.get('batches', store.get('grns', r.grn.id).items[0].batchId);
+  const order = K.fefoBatches(M('Dispovan Syringe 5 ml').id, W.store).map((b) => b.id);
+  ok(order.indexOf(dated.id) < order.indexOf(undated.id), 'dated batch first, no-expiry batch last');
+  ok(!K.derivedAlerts().some((a) => a.refId === undated.id), 'no expiry alert');
+});
+T('ST-109', 'Receive', 'Copy last bill also copies lab lines (rate per pack)', () => {
+  const g = draft(st(), [{ med: 'Dolo 650' }], { supplierId: 'SUP-0009' }); g.items.push(kitLine('KIT-0002', { rate: 1750 }));
+  const r = SV.submitGrn(g, st()); ok(r.ok); SV.verifyAndPost(r.grn.id, st());
+  const lines = GI.linesFromBill(r.grn.id);
+  ok(lines.some((l) => l.key === 'L:KIT-0002' && l.ptr === 1750) && lines.some((l) => l.key === 'M:' + M('Dolo 650').id));
+});
+T('ST-110', 'Requests', 'A place asks, the store gives less, it is on the way, the place confirms — stock moves store → on the way → place', async () => {
+  await mods();
+  const pen = M('Ball pen (blue)').id; const s0 = K.medicineStock(pen).store;
+  const { request: r } = RQ.raiseRequest({ placeId: W.front, lines: [{ medicineId: pen, qty: 5 }] }, rec());
+  eq(r.status, 'REQUESTED');
+  RQ.issueRequest(r.id, { give: { [pen]: 3 } }, st());
+  eq([r.status, r.issue.partial, K.medicineStock(pen).store, K.medicineStock(pen).transit], ['ISSUED', true, s0 - 3, 3], 'issued less; on the way');
+  RQ.receiveRequest(r.id, {}, rec());
+  eq([r.status, RQ.placeStock(W.front).find((x) => x.medicineId === pen).qty, K.medicineStock(pen).transit, K.medicineStock(pen).places], ['RECEIVED', 3, 0, 3]);
+  eq(K.medicineStock(pen).available, s0 - 3 + K.medicineStock(pen).pharmacy, 'stock out at a place no longer counts as available to hand out');
+});
+T('ST-111', 'Requests', 'Less arrived → flagged short; the store either puts it back (found) or writes it off (lost)', async () => {
+  await mods();
+  const roll = M('Thermal bill roll 79 mm').id;
+  const mk = () => { const { request: r } = RQ.raiseRequest({ placeId: W.front, lines: [{ medicineId: roll, qty: 4 }] }, rec()); RQ.issueRequest(r.id, {}, st()); RQ.receiveRequest(r.id, { [roll]: 1 }, rec()); return r; };
+  const a = mk(); eq([a.status, a.short.lines[0].missing], ['SHORT', 3]);
+  ok(alertsFor(st()).some((x) => x.category === 'Short Arrival' && x.refId === a.id), 'store is alerted');
+  const s0 = K.medicineStock(roll).store; RQ.resolveShort(a.id, 'FOUND', '', st());
+  eq([K.medicineStock(roll).store - s0, K.medicineStock(roll).transit], [3, 0], 'found: back to the store');
+  const b = mk(); throws(() => RQ.resolveShort(b.id, 'LOST', '', st()), /what happened/);
+  const t0 = K.medicineStock(roll).onHand; RQ.resolveShort(b.id, 'LOST', 'Fell in the lift', st());
+  eq([t0 - K.medicineStock(roll).onHand, K.medicineStock(roll).transit], [3, 0], 'lost: written off');
+  throws(() => RQ.resolveShort(b.id, 'FOUND', '', st()), /Nothing to settle/);
+});
+T('ST-112', 'Requests', 'Only your own place; lab items only from the lab; reject needs a reason; cancel only before the store acts', async () => {
+  await mods();
+  const tissue = M('Tissue roll').id;
+  throws(() => RQ.raiseRequest({ placeId: W.ward, lines: [{ medicineId: tissue, qty: 2 }] }, rec()), /only for your own place/);
+  throws(() => RQ.raiseRequest({ placeId: W.front, lines: [{ kitId: 'KIT-0001', packs: 1 }] }, rec()), /only by the Laboratory/);
+  throws(() => RQ.raiseRequest({ placeId: W.front, lines: [] }, rec()), /at least one item/);
+  const { request: r } = RQ.raiseRequest({ placeId: W.front, lines: [{ medicineId: tissue, qty: 2 }] }, rec());
+  throws(() => RQ.rejectRequest(r.id, '', st()), /reason/);
+  throws(() => RQ.issueRequest(r.id, {}, ph()), /Only the store/);
+  RQ.rejectRequest(r.id, 'Buy locally', st()); eq(r.status, 'REJECTED');
+  throws(() => RQ.cancelRequest(r.id, rec()), /not acted on/);
+  const { request: r2 } = RQ.raiseRequest({ placeId: W.front, lines: [{ medicineId: tissue, qty: 1 }] }, rec());
+  RQ.cancelRequest(r2.id, rec()); eq(r2.status, 'CANCELLED');
+});
+T('ST-113', 'Requests', 'Housekeeping has no login: the store hands items over directly, with the name of who took them', async () => {
+  await mods();
+  const ph5 = M('Phenyl (Black) 5 L can').id; const s0 = K.medicineStock(ph5).store;
+  throws(() => RQ.issueDirect({ placeId: W.hk, lines: [{ medicineId: ph5, qty: 1 }] }, st()), /name of the person/);
+  const r = RQ.issueDirect({ placeId: W.hk, lines: [{ medicineId: ph5, qty: 2 }], handedTo: 'Muniyamma' }, st());
+  eq([r.status, r.direct, r.receive.handedTo, K.medicineStock(ph5).store, RQ.placeStock(W.hk).find((x) => x.medicineId === ph5).qty], ['RECEIVED', true, 'Muniyamma', s0 - 2, 2]);
+  // a request for a "direct" place is received the moment it is issued
+  const { request: q } = RQ.raiseRequest({ placeId: W.hk, lines: [{ medicineId: ph5, qty: 1 }] }, adminU());
+  RQ.issueRequest(q.id, {}, st()); eq(q.status, 'RECEIVED');
+});
+T('ST-114', 'My Stock', 'Use is recorded against a patient on a ward, against the department elsewhere; stock goes down FEFO', async () => {
+  await mods();
+  const nurseU = asRole('NURSE'); const syr = M('Dispovan Syringe 5 ml').id;
+  const { request: r } = RQ.raiseRequest({ placeId: W.ward, lines: [{ medicineId: syr, qty: 10 }] }, nurseU); RQ.issueRequest(r.id, {}, st()); RQ.receiveRequest(r.id, {}, nurseU);
+  throws(() => RQ.recordUse({ placeId: W.ward, medicineId: syr, qty: 2, purpose: 'PATIENT' }, nurseU), /patient/);
+  const adm = anyAdmission(); ok(adm, 'an admitted patient in the seed');
+  const u = RQ.recordUse({ placeId: W.ward, medicineId: syr, qty: 2, purpose: 'PATIENT', admissionId: adm.id }, nurseU);
+  eq([u.patientId, u.billed, RQ.placeStock(W.ward).find((x) => x.medicineId === syr).qty], [adm.patientId, false, 8]);
+  throws(() => RQ.recordUse({ placeId: W.ward, medicineId: syr, qty: 1, purpose: 'WASTE' }, nurseU), /what happened/);
+  throws(() => RQ.recordUse({ placeId: W.ward, medicineId: syr, qty: 99, purpose: 'DEPT' }, nurseU), /Only 8/);
+  const pen = M('Ball pen (blue)').id; RQ.issueDirect({ placeId: W.front, lines: [{ medicineId: pen, qty: 2 }], handedTo: 'Divya' }, st());
+  throws(() => RQ.recordUse({ placeId: W.front, medicineId: pen, qty: 1, purpose: 'PATIENT', admissionId: adm.id }, rec()), /for the department/);
+  ok(RQ.recordUse({ placeId: W.front, medicineId: pen, qty: 1, purpose: 'DEPT' }, rec()).id);
+  throws(() => RQ.recordUse({ placeId: W.ward, medicineId: syr, qty: 1, purpose: 'DEPT' }, st()), /staff can record/, 'the store does not record ward use');
+  ok(store.all('movements').some((m) => m.type === 'PLACE_USE' && m.reference === u.id), 'ledger movement');
+});
+T('ST-115', 'My Stock', 'Unused items go back to the store', async () => {
+  await mods();
+  const nurseU = asRole('NURSE'); const can_ = M('Sterile Surgical Gloves 7.5').id;
+  RQ.issueDirect({ placeId: W.icu, lines: [{ medicineId: can_, qty: 4 }], handedTo: 'Sr. Mary' }, st());
+  const s0 = K.medicineStock(can_).store;
+  throws(() => RQ.returnToStore({ placeId: W.icu, medicineId: can_, qty: 1, reason: '' }, nurseU), /reason/);
+  RQ.returnToStore({ placeId: W.icu, medicineId: can_, qty: 3, reason: 'Not needed' }, nurseU);
+  eq([K.medicineStock(can_).store - s0, RQ.placeStock(W.icu).find((x) => x.medicineId === can_).qty], [3, 1]);
+});
+T('ST-116', 'Requests', 'The lab asks for lab items and gloves in one go: kits go to the lab’s own flow, both show in the store inbox', async () => {
+  await mods();
+  const res = RQ.raiseRequest({ placeId: W.lab, lines: [{ kitId: 'KIT-0001', packs: 1 }, { medicineId: M('Sterile Surgical Gloves 7.5').id, qty: 5 }] }, lab());
+  ok(res.labIndent && res.request, 'both created'); eq(res.request.labIndentId, res.labIndent.id);
+  const inbox = RQ.storeInbox(); ok(inbox.some((x) => x.kind === 'LAB' && x.id === res.labIndent.id) && inbox.some((x) => x.kind === 'REQ' && x.id === res.request.id));
+});
+T('ST-117', 'Requests', 'Alerts: the store sees waiting requests; the place sees deliveries to confirm; others see neither', async () => {
+  await mods();
+  const tissue = M('Tissue roll').id;
+  const { request: r } = RQ.raiseRequest({ placeId: W.front, lines: [{ medicineId: tissue, qty: 1 }], urgent: true }, rec());
+  ok(alertsFor(st()).some((a) => a.category === 'Stock Request Waiting' && a.refId === r.id && a.severity === 'critical'), 'store: urgent request');
+  ok(!alertsFor(ph()).some((a) => a.refId === r.id), 'pharmacy does not see it');
+  RQ.issueRequest(r.id, {}, st());
+  ok(alertsFor(U('saranya')).some((a) => a.category === 'Delivery to Confirm' && a.refId === r.id), 'any front-office user sees the delivery');
+  ok(!alertsFor(lab()).some((a) => a.refId === r.id), 'the lab does not');
+  RQ.receiveRequest(r.id, {}, rec()); ok(!alertsFor(rec()).some((a) => a.refId === r.id), 'gone once received');
+});
+T('ST-118', 'Requests', 'The pharmacy can ask the store too; what arrives is on the pharmacy shelf and can be sold', async () => {
+  await mods();
+  const dolo = M('Dolo 650').id; const p0 = K.medicineStock(dolo).pharmacy;
+  const { request: r } = RQ.raiseRequest({ placeId: W.ph, lines: [{ medicineId: dolo, qty: 6 }] }, ph());
+  RQ.issueRequest(r.id, {}, st()); RQ.receiveRequest(r.id, {}, ph());
+  eq(K.medicineStock(dolo).pharmacy - p0, 6);
+  ok(K.fefoBatches(dolo, W.ph).length > 0, 'sellable FEFO batches on the shelf');
+});
+T('ST-119', 'Screens', 'Store Stock shows 4 sections; Receive Stock adapts a lab line; Requests and My Stock open for their users', async () => {
+  A.logout(); A.login('store', 'demo123', false);
+  try {
+    const t1 = await screen('#/store/stock', 1500);
+    ok(/Medicines/.test(t1) && /Consumables/.test(t1) && /Lab items/.test(t1) && /General items/.test(t1), 'four sections');
+    const t2 = await screen('#/grn/new?kit=KIT-0002', 1500);
+    ok(/Scan GST QR/.test(t2), 'receive screen opens with a lab line ready');
+    ok(store.all('labKits').length > 0);
+    const t3 = await screen('#/requests', 1200); ok(/Inbox/.test(t3) && /Issue directly/.test(t3), 'store inbox');
+  } finally { A.logout(); A.login('reception', 'demo123', false); }
+  try { const t4 = await screen('#/my-stock', 1200); ok(/Front Office/.test(t4) && /Ask the store/.test(t4), 'reception: My Stock for the front office'); }
+  finally { A.logout(); A.login('owner', 'demo123', false); }
+});
+/** Validation messages for one line on an otherwise valid receipt. */
+function validateLine(it) { const g = draft(st(), []); g.items = [{ freeQty: 0, invoiceQty: '', gstPct: 12, discountPct: 0, remarks: '', ...it }]; return validateGrnAll(g); }
+function validateGrnAll(g) { return validateGrn(g).errors.filter((e) => e.step === 2).map((e) => e.msg); }
 
 // ---------------- runner ----------------
 export async function runStoreTests({ keepData = false, only } = {}) {

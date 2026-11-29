@@ -2,7 +2,7 @@
 // (earliest-expiry lot first, picked automatically), receives reagents from suppliers with lot, expiry and a
 // cold-chain check, and sees what to reorder.
 import { store } from '../../data-service.js';
-import { currentUser } from '../../auth.js';
+import { currentUser, can } from '../../auth.js';
 import { userName } from '../../calculations.js';
 import { dataTable, openModal, confirmDialog, tabs } from '../../components.js';
 import { toast } from '../../notifications.js';
@@ -17,7 +17,7 @@ import { icon, emptyState } from './bi.js';
 export function renderStoreLab(view, params, query) {
   const user = currentUser(); const run = canRunStore(user);
   const S = { tab: query.tab || 'requests', kind: '', q: '' };
-  view.innerHTML = `<div class="ls"><div class="ls-hello" data-hello></div><section class="card ls-main"><div class="ls-tabs-row"><div data-tabs></div>${run ? `<button class="btn btn-primary" data-supplier>${icon('package-plus')}Receive from supplier</button>` : ''}</div><div data-body></div></section></div>`;
+  view.innerHTML = `<div class="ls"><div class="ls-hello" data-hello></div><section class="card ls-main"><div class="ls-tabs-row"><div data-tabs></div>${run && can('grn.create', user) ? `<a class="btn btn-primary" href="#/grn/new?add=LAB" title="Lab items are received with the supplier bill in Receive Stock, like every other item">${icon('package-plus')}Receive from supplier</a>` : ''}</div><div data-body></div></section></div>`;
   const body = view.querySelector('[data-body]');
   const drawAll = () => {
     const a = storeAttention();
@@ -32,7 +32,6 @@ export function renderStoreLab(view, params, query) {
     drawBody(); refreshIcons(view);
   };
   const drawBody = () => { ({ requests: requestsTab, stock: stockTab, history: historyTab })[S.tab](body, user, S, drawAll); refreshIcons(body); };
-  view.querySelector('[data-supplier]')?.addEventListener('click', () => supplierDialog(user, null, drawAll));
   drawAll();
 }
 
@@ -90,7 +89,7 @@ function stockTab(host, user, S, redraw) {
         <div class="ls-acts">${canRunStore(user) ? `<button class="btn btn-secondary btn-sm" data-recv="${k.id}">${icon('package-plus')}Receive</button>` : ''}${icon('chevron-right', 'ls-chev')}</div></div>`; }).join('')}</div>`;
   host.querySelectorAll('[data-kind]').forEach((b) => { b.onclick = () => { S.kind = b.dataset.kind; stockTab(host, user, S, redraw); refreshIcons(host); }; });
   const qi = host.querySelector('[data-q]'); qi.oninput = () => { S.q = qi.value; const p = qi.selectionStart; stockTab(host, user, S, redraw); refreshIcons(host); const n = host.querySelector('[data-q]'); n.focus(); n.setSelectionRange(p, p); };
-  host.querySelectorAll('[data-recv]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); supplierDialog(user, b.dataset.recv, redraw); }; });
+  host.querySelectorAll('[data-recv]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); location.hash = '#/grn/new?kit=' + b.dataset.recv; }; });
   host.querySelectorAll('[data-item]').forEach((r) => { r.onclick = (e) => { if (e.target.closest('[data-recv]')) return; storeItem(r.dataset.item, user, redraw); }; });
 }
 /** Store view of one item: its store lots, with write-off for damaged / expired stock. */
@@ -102,7 +101,8 @@ function storeItem(kitId, user, redraw) {
   const b = document.createElement('button'); b.className = 'btn btn-secondary'; b.innerHTML = `${icon('trash-2')}Write off`; foot.prepend(b);
   const b2 = document.createElement('button'); b2.className = 'btn btn-primary'; b2.innerHTML = `${icon('package-plus')}Receive from supplier`; foot.insertBefore(b2, foot.lastChild);
   refreshIcons(foot);
-  b2.onclick = () => supplierDialog(user, kitId, () => { redraw(); w.querySelector('[data-close]').click(); });
+  b2.onclick = () => { w.querySelector('[data-close]').click(); location.hash = '#/grn/new?kit=' + kitId; }; // one door for all stock: Receive Stock
+  if (!can('grn.create', user)) b2.remove();
   b.onclick = () => {
     const k = item(kitId); const lots = lotsAt(kitId, 'STORE'); if (!lots.length) { toast('Nothing in the store to write off.', 'error'); return; }
     openModal({ title: `Write off ${k.name}`, subtitle: 'For damaged, warm (cold chain broken) or expired stock in the store.', size: 'sm',

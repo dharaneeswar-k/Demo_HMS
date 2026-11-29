@@ -6,10 +6,11 @@ import { transferStock } from '../services.js';
 import { tabs, emptyState, combo, dataTable, openModal, confirmDialog, kpi, badge } from '../components.js';
 import { toast } from '../notifications.js';
 import { esc, icon, fmtINR, fmtNum, fmtDate, fmtDateTime, refreshIcons } from '../utils.js';
+import { isSellable } from '../stock-items.js';
 
 const storeBatches = (mid) => fefoBatches(mid, STORE_LOC()).filter((b) => batchStatus(b) !== 'EXPIRED');
 export function refillSuggestions() {
-  return store.all('medicines').filter((m) => m.active).map((m) => { const s = medicineStock(m.id); return { m, s, qty: Math.min(s.store, Math.max(m.reorderLevel * 2, 20) - s.pharmacy) }; })
+  return store.all('medicines').filter((m) => m.active && isSellable(m)).map((m) => { const s = medicineStock(m.id); return { m, s, qty: Math.min(s.store, Math.max(m.reorderLevel * 2, 20) - s.pharmacy) }; })
     .filter((x) => x.s.store > 0 && x.s.pharmacy <= x.m.reorderLevel && x.qty > 0).sort((a, b) => a.s.pharmacy / a.m.reorderLevel - b.s.pharmacy / b.m.reorderLevel);
 }
 

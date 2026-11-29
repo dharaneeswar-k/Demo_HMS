@@ -5,6 +5,8 @@ import { validateGrn } from './validation.js';
 import { notify } from './notifications.js';
 import { can } from './auth.js';
 import { round2 } from './utils.js';
+import { lineType } from './stock-items.js';
+import { postReceiptLot } from './labstock.js';
 
 const now = () => new Date().toISOString();
 
@@ -121,13 +123,25 @@ export function approveGrn(id, user) {
   });
 }
 
+/** Batch number for an item that has none on its pack (general items): one batch per receipt. */
+export const autoBatchNo = (g) => 'GRN-' + String(g.id).split('-').pop();
+
 function postStock(g, user) {
   for (const it of g.items) {
     const qty = Number(it.receivedQty) + Number(it.freeQty || 0);
-    let b = store.all('batches').find((x) => x.medicineId === it.medicineId && x.batchNo.toUpperCase() === it.batchNo.trim().toUpperCase() && x.expiryDate === it.expiryDate && Number(x.mrp) === Number(it.mrp) && !x.returned);
+    const type = lineType(it);
+    if (type === 'LAB') { // lab items live in the lab ledger (lots), in the Central Store until the lab asks for them
+      const r = postReceiptLot({ kitId: it.kitId, lotNo: it.batchNo, expiry: it.expiryDate, packs: qty, supplier: supplierName(g.supplierId), invoiceNo: g.invoiceNo, grnId: g.id, ratePerPack: Number(it.ptr) }, user);
+      it.lotId = r.lot.id;
+      continue;
+    }
+    if (type === 'GENERAL') { it.batchNo = it.batchNo?.trim() || autoBatchNo(g); it.expiryDate = ''; it.mfgDate = ''; if (!(Number(it.mrp) > 0)) it.mrp = Number(it.ptr); }
+    if (type === 'CONSUMABLE' && !(Number(it.mrp) > 0)) it.mrp = Number(it.ptr);
+    const exp = it.expiryDate || null;
+    let b = store.all('batches').find((x) => x.medicineId === it.medicineId && x.batchNo.toUpperCase() === it.batchNo.trim().toUpperCase() && (x.expiryDate || null) === exp && Number(x.mrp) === Number(it.mrp) && !x.returned);
     if (b) b.receivedQty += qty;
     else {
-      b = store.insert('batches', { id: store.nextId('batches', 'BAT-'), batchNo: it.batchNo.trim().toUpperCase(), medicineId: it.medicineId, expiryDate: it.expiryDate,
+      b = store.insert('batches', { id: store.nextId('batches', 'BAT-'), batchNo: it.batchNo.trim().toUpperCase(), medicineId: it.medicineId, expiryDate: exp,
         mfgDate: it.mfgDate || null, mrp: Number(it.mrp), ptr: Number(it.ptr), receivedQty: qty, supplierId: g.supplierId, grnId: g.id, locationId: g.locationId,
         receivedAt: now(), quarantined: false, returned: false, notes: it.remarks || '' });
     }

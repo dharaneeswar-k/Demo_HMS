@@ -70,5 +70,65 @@
     "gstNumber": "33AAMFA2287C1Z3",
     "status": "INACTIVE",
     "remarks": "Inactive — credit terms under review."
+  },
+  {
+    "id": "SUP-0007",
+    "code": "SUP-0007",
+    "name": "Hosur Housekeeping & Stationery Mart",
+    "contactPerson": "R. Prakash",
+    "phone": "+91 94430 10007",
+    "email": "",
+    "address": "Hosur, Krishnagiri Dt, Tamil Nadu",
+    "gstNumber": "33AAJFH2210K1Z8",
+    "status": "ACTIVE",
+    "remarks": "General items — cleaning, stationery, linen."
+  },
+  {
+    "id": "SUP-0008",
+    "code": "SUP-0008",
+    "name": "Hosur Diagnostics (Sysmex)",
+    "contactPerson": "M. Rajesh",
+    "phone": "+91 94430 10008",
+    "email": "",
+    "address": "Hosur, Krishnagiri Dt, Tamil Nadu",
+    "gstNumber": "33AADCH5512P1Z3",
+    "status": "ACTIVE",
+    "remarks": "Lab reagents for the haematology analyser."
+  },
+  {
+    "id": "SUP-0009",
+    "code": "SUP-0009",
+    "name": "Krishna Scientific (Erba)",
+    "contactPerson": "K. Krishnan",
+    "phone": "+91 94430 10009",
+    "email": "",
+    "address": "Hosur, Krishnagiri Dt, Tamil Nadu",
+    "gstNumber": "33AAFFK7781Q1Z6",
+    "status": "ACTIVE",
+    "remarks": "Biochemistry reagent kits (cold chain)."
+  },
+  {
+    "id": "SUP-0010",
+    "code": "SUP-0010",
+    "name": "MedLine Agencies (Bio-Rad)",
+    "contactPerson": "S. Anand",
+    "phone": "+91 94430 10010",
+    "email": "",
+    "address": "Hosur, Krishnagiri Dt, Tamil Nadu",
+    "gstNumber": "33AAEFM9034R1Z1",
+    "status": "ACTIVE",
+    "remarks": "Lab QC controls."
+  },
+  {
+    "id": "SUP-0011",
+    "code": "SUP-0011",
+    "name": "Sri Balaji Surgicals",
+    "contactPerson": "V. Balaji",
+    "phone": "+91 94430 10011",
+    "email": "",
+    "address": "Hosur, Krishnagiri Dt, Tamil Nadu",
+    "gstNumber": "33AAHFS3307S1Z4",
+    "status": "ACTIVE",
+    "remarks": "Rapid cards, tubes and lab consumables."
   }
 ]

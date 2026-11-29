@@ -1,10 +1,14 @@
-// Store Stock — Segregated Central Store Reserve (Pharmacy Medicines & Lab Supplies)
-// Preserves full dispatch workflows:
-//   Medicines    → services.transferStock (Store −qty, Pharmacy +qty, one step FEFO)
-//   Lab supplies → labstock.sendToLab (Store −qty now; lab confirms arrival on Receive)
+// Store Stock — everything in the Central Store, in 4 sections: Medicines · Consumables · Lab items · General items.
+// Dispatch:
+//   Medicines / consumables → Pharmacy: services.transferStock (Store −qty, Pharmacy +qty, one step FEFO)
+//   Any item → a ward / department: stock-requests.issueDirect (or the place asks via Stock Requests)
+//   Lab items → Lab: labstock.sendToLab (Store −qty now; lab confirms arrival on Receive)
 import { store } from '../data-service.js';
 import { currentUser, can } from '../auth.js';
-import { STORE_LOC, batchBalance, batchStatus, fefoBatches, medicineStock, stockStatus, daysUntil, expiryThreshold } from '../calculations.js';
+import { STORE_LOC, batchBalance, batchStatus, fefoBatches, medicineStock, stockStatus, daysUntil, expiryThreshold, byExpiry } from '../calculations.js';
+import { ITEM_TYPES, itemTypeOf, isSellable } from '../stock-items.js';
+import * as R from '../stock-requests.js';
+import { issueDirectDialog } from './requests.js';
 import { transferStock } from '../services.js';
 import * as LS from '../labstock.js';
 import { badge, dataTable, exportTable, emptyState, openModal } from '../components.js';
@@ -14,7 +18,9 @@ import { refillSuggestions } from './transfers.js';
 import { medFormSVG, labKindSVG, zoneSVG, classifyStorage, storageMiniSVG } from '../store-svg.js';
 
 const STATE = { OUT: 'OUT_OF_STOCK', LOW: 'LOW_STOCK', OK: 'IN_STOCK' };
-const MED_FORMS_ORDER = ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Drops', 'Cream', 'IV Fluid', 'Consumable'];
+const MED_FORMS_ORDER = ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Drops', 'Cream', 'IV Fluid', 'Consumable', 'General'];
+/** Row type → item type. */
+const ROW_TYPE = { MEDICINE: 'MED', CONSUMABLE: 'CONS', GENERAL: 'GEN' };
 const LAB_KINDS_ORDER = ['REAGENT', 'CARTRIDGE', 'RAPID', 'STRIP', 'CONTROL', 'CONSUMABLE'];
 
 const safeMedPacks = (m, qty) => {
@@ -39,15 +45,16 @@ function medRows() {
       .filter((b) => b.medicineId === m.id && !b.returned)
       .map((b) => ({ b, qty: batchBalance(b.id, ST), st: batchStatus(b) }))
       .filter((x) => x.qty > 0)
-      .sort((a, z) => a.b.expiryDate.localeCompare(z.b.expiryDate));
+      .sort((a, z) => byExpiry(a.b, z.b));
     const usable = lots.filter((x) => ['ACTIVE', 'NEAR_EXPIRY'].includes(x.st));
     const s = medicineStock(m.id);
     const qty = usable.reduce((t, x) => t + x.qty, 0);
     const held = lots.filter((x) => !usable.includes(x)).reduce((t, x) => t + x.qty, 0);
     const storageMeta = classifyStorage(m.storage);
+    const t = itemTypeOf(m); const sell = isSellable(m);
     return {
       key: 'M:' + m.id,
-      type: 'MED',
+      type: ROW_TYPE[t] || 'MED',
       id: m.id,
       name: m.brandName,
       sub: `${m.genericName}${m.packSize ? ` · ${m.packSize}` : ''}`,
@@ -60,9 +67,9 @@ function medRows() {
       held,
       lots: lots.map((x) => ({ label: x.b.batchNo, exp: x.b.expiryDate, qty: x.qty, blocked: !usable.includes(x), why: x.st, ptr: x.b.ptr })),
       nextExp: usable[0]?.b.expiryDate || null,
-      other: s.pharmacy,
-      otherLabel: 'Pharmacy Shelf',
-      dest: 'Pharmacy',
+      other: t === 'MEDICINE' ? s.pharmacy : s.places + (sell ? s.pharmacy : 0),
+      otherLabel: t === 'MEDICINE' ? 'Pharmacy Shelf' : 'Out in wards & depts',
+      dest: t === 'MEDICINE' ? 'Pharmacy' : 'a place',
       status: stockStatus(m),
       level: m.reorderLevel,
       value: usable.reduce((t, x) => t + x.qty * x.b.ptr, 0),
@@ -115,7 +122,7 @@ const expTxt = (iso) => {
   const d = daysUntil(iso.slice(0, 10));
   return `${fmtDate(iso)}<div class="cell-sub ${d <= 30 ? 'text-danger' : d <= expiryThreshold() ? 'text-warning' : ''}">${d < 0 ? 'expired' : `${d} d left`}</div>`;
 };
-const canSend = (r) => (r.type === 'MED' ? can('store.transfer') && r.qty > 0 : LS.canRunStore(currentUser()) && r.qty >= (r.kit.packSize || 1));
+const canSend = (r) => (r.type === 'LAB' ? LS.canRunStore(currentUser()) && r.qty >= (r.kit.packSize || 1) : can('store.transfer') && r.qty > 0);
 
 function renderItemSVG(r, size = 'md') {
   const isCold = r.storageMeta?.key === 'cold';
@@ -146,6 +153,11 @@ export function render(view, params, query) {
     const inStoreAll = allRows.filter((r) => r.qty > 0 || r.held > 0);
     const meds = inStoreAll.filter((r) => r.type === 'MED');
     const labs = inStoreAll.filter((r) => r.type === 'LAB');
+    const cons = inStoreAll.filter((r) => r.type === 'CONS');
+    const gens = inStoreAll.filter((r) => r.type === 'GEN');
+    const sec = (list) => ({ n: list.filter((r) => r.qty > 0).length, units: list.reduce((t, r) => t + r.qty, 0), val: list.reduce((t, r) => t + (r.value || 0), 0) });
+    const S4 = { MED: sec(meds), CONS: sec(cons), LAB: sec(labs), GEN: sec(gens) };
+    const inbox = R.canIssue(currentUser()) ? R.storeInbox() : [];
     const dispatchReady = inStoreAll.filter((r) => needs.has(r.key) && r.qty > 0);
     const shortRows = allRows.filter((r) => r.status !== 'IN_STOCK' || (r.qty <= 0 && !r.held));
     const vaultRows = inStoreAll.filter((r) => r.held > 0 || soon(r.nextExp));
@@ -156,12 +168,16 @@ export function render(view, params, query) {
     const labTotalUnits = labs.reduce((t, r) => t + r.qty, 0);
     const medSkus = meds.filter((r) => r.qty > 0).length;
     const labSkus = labs.filter((r) => r.qty > 0).length;
+    const allSkus = inStoreAll.filter((r) => r.qty > 0).length;
+    const allVal = inStoreAll.reduce((t, r) => t + (r.value || 0), 0);
     const coldCount = inStoreAll.filter((r) => r.storageMeta.key === 'cold' || r.storageMeta.key === 'frozen').length;
 
     // Select zone rows first (keeps segregation authentic!)
     const zoneRows =
       zone === 'MED' ? meds
       : zone === 'LAB' ? labs
+      : zone === 'CONS' ? cons
+      : zone === 'GEN' ? gens
       : zone === 'SEND' ? dispatchReady
       : zone === 'SHORT' ? shortRows
       : zone === 'VAULT' ? vaultRows
@@ -218,52 +234,26 @@ export function render(view, params, query) {
     view.innerHTML = `
       <div class="page-head inv-top-bar">
         <div>
-          <p class="muted" style="margin:0">Segregated <strong>Central Store Reserve</strong> across <strong>Pharmacy Medicines</strong>, <strong>Lab Reagents &amp; Kits</strong>, and <strong>Blocked / Expiring Vault</strong>. Issue or transfer directly using FEFO.</p>
+          <p class="muted" style="margin:0">Everything in the <strong>Central Store</strong>, in four sections. Send medicines to the pharmacy, lab items to the lab, and anything to a ward or department — always earliest expiry first.</p>
         </div>
         <div class="page-actions">
           <button class="btn btn-secondary" data-export>${icon('download')}Export CSV</button>
           ${can('store.transfer') ? `<a class="btn btn-secondary" href="#/transfers">${icon('list-plus')}Bulk Transfer</a>` : ''}
-          ${LS.canRunStore(currentUser()) ? `<a class="btn btn-secondary" href="#/store/lab">${icon('flask-conical')}Lab Requests</a>` : ''}
+          ${R.canIssue(currentUser()) ? `<a class="btn btn-secondary" href="#/requests">${icon('inbox')}Requests${inbox.length ? ` <span class="inv-cnt warn">${inbox.length}</span>` : ''}</a><button class="btn btn-secondary" data-direct>${icon('hand')}Issue to a place</button>` : ''}
           ${can('grn.create') ? `<a class="btn btn-primary" href="#/grn/new">${icon('package-plus')}Receive Stock</a>` : ''}
         </div>
       </div>
 
-      <section class="inv-zones" aria-label="Central store stock segregation">
-        <button type="button" class="inv-zone-card ${zone === 'ALL' ? 'active' : ''}" data-zone="ALL">
-          <div class="inv-zone-ic tone-teal">${zoneSVG('store')}</div>
+      <section class="inv-zones" aria-label="Central store — four sections">
+        ${[['MED', 'meds', 'tone-navy', 'Medicines', 'For the pharmacy'], ['CONS', 'store', 'tone-teal', 'Consumables', 'Syringes, cannulas, gloves'], ['LAB', 'lab', 'tone-ok', 'Lab items', 'Reagents, kits, tubes'], ['GEN', 'vault', 'tone-neutral', 'General items', 'Cleaning, stationery, linen']].map(([z, svg, tone, label, sub]) => `
+        <button type="button" class="inv-zone-card ${zone === z ? 'active' : ''}" data-zone="${z}">
+          <div class="inv-zone-ic ${tone}">${z === 'GEN' || z === 'CONS' ? icon(ITEM_TYPES[z === 'GEN' ? 'GENERAL' : 'CONSUMABLE'].icon) : zoneSVG(svg)}</div>
           <div class="inv-zone-body">
-            <span class="inv-zone-lbl">All Store Items</span>
-            <strong class="inv-zone-val">${fmtNum(medSkus + labSkus)} <small>items</small></strong>
-            <span class="inv-zone-sub">${coldCount ? `${coldCount} cold / freezer items · ` : ''}${fmtCompactINR(medVal + labVal)}</span>
+            <span class="inv-zone-lbl">${label}</span>
+            <strong class="inv-zone-val">${fmtNum(S4[z].n)} <small>items</small></strong>
+            <span class="inv-zone-sub">${S4[z].val ? fmtCompactINR(S4[z].val) : sub}${z === 'LAB' ? '' : ` · ${fmtNum(S4[z].units)} units`}</span>
           </div>
-        </button>
-
-        <button type="button" class="inv-zone-card ${zone === 'MED' ? 'active' : ''}" data-zone="MED">
-          <div class="inv-zone-ic tone-navy">${zoneSVG('meds')}</div>
-          <div class="inv-zone-body">
-            <span class="inv-zone-lbl">Pharmacy Medicines</span>
-            <strong class="inv-zone-val">${fmtNum(medSkus)} <small>SKUs</small></strong>
-            <span class="inv-zone-sub">${fmtNum(medTotalUnits)} units · ${fmtCompactINR(medVal)} at PTR</span>
-          </div>
-        </button>
-
-        <button type="button" class="inv-zone-card ${zone === 'LAB' ? 'active' : ''}" data-zone="LAB">
-          <div class="inv-zone-ic tone-ok">${zoneSVG('lab')}</div>
-          <div class="inv-zone-body">
-            <span class="inv-zone-lbl">Lab Reagents &amp; Kits</span>
-            <strong class="inv-zone-val">${fmtNum(labSkus)} <small>kits</small></strong>
-            <span class="inv-zone-sub">${fmtNum(labTotalUnits)} test/pcs · reagents, cards, tubes</span>
-          </div>
-        </button>
-
-        <button type="button" class="inv-zone-card ${zone === 'VAULT' ? 'active' : ''}" data-zone="VAULT">
-          <div class="inv-zone-ic tone-danger">${zoneSVG('vault')}</div>
-          <div class="inv-zone-body">
-            <span class="inv-zone-lbl">Expiring &amp; Held Back</span>
-            <strong class="inv-zone-val">${fmtNum(vaultRows.length)} <small>items</small></strong>
-            <span class="inv-zone-sub">${inStoreAll.filter((r) => r.held > 0).length} held/expired · isolated from issue</span>
-          </div>
-        </button>
+        </button>`).join('')}
       </section>
 
       ${dispatchReady.length && zone !== 'SEND' ? `
@@ -276,8 +266,10 @@ export function render(view, params, query) {
         <div class="inv-seg-header">
           <div class="inv-seg-tabs" role="tablist">
             <button type="button" class="inv-seg-tab ${zone === 'ALL' ? 'active' : ''}" data-zone="ALL">Everything <span class="inv-cnt">${inStoreAll.length}</span></button>
-            <button type="button" class="inv-seg-tab ${zone === 'MED' ? 'active' : ''}" data-zone="MED">Medicines (→ Pharmacy) <span class="inv-cnt">${meds.length}</span></button>
-            <button type="button" class="inv-seg-tab ${zone === 'LAB' ? 'active' : ''}" data-zone="LAB">Lab Supplies (→ Lab) <span class="inv-cnt">${labs.length}</span></button>
+            <button type="button" class="inv-seg-tab ${zone === 'MED' ? 'active' : ''}" data-zone="MED">Medicines <span class="inv-cnt">${meds.length}</span></button>
+            <button type="button" class="inv-seg-tab ${zone === 'CONS' ? 'active' : ''}" data-zone="CONS">Consumables <span class="inv-cnt">${cons.length}</span></button>
+            <button type="button" class="inv-seg-tab ${zone === 'LAB' ? 'active' : ''}" data-zone="LAB">Lab items <span class="inv-cnt">${labs.length}</span></button>
+            <button type="button" class="inv-seg-tab ${zone === 'GEN' ? 'active' : ''}" data-zone="GEN">General <span class="inv-cnt">${gens.length}</span></button>
             <button type="button" class="inv-seg-tab ${zone === 'SEND' ? 'active' : ''}" data-zone="SEND">Dispatch Queue <span class="inv-cnt ${dispatchReady.length ? 'warn' : ''}">${dispatchReady.length}</span></button>
             <button type="button" class="inv-seg-tab ${zone === 'SHORT' ? 'active' : ''}" data-zone="SHORT">Store Low / Empty <span class="inv-cnt">${shortRows.length}</span></button>
             <button type="button" class="inv-seg-tab ${zone === 'VAULT' ? 'active' : ''}" data-zone="VAULT">Expiring &amp; Held Back <span class="inv-cnt ${vaultRows.length ? 'danger' : ''}">${vaultRows.length}</span></button>
@@ -300,9 +292,9 @@ export function render(view, params, query) {
           </div>` : ''}
 
         <div class="toolbar inv-toolbar">
-          <div class="search">${icon('search')}<input class="input" type="search" placeholder="Search medicine, reagent kit, generic or batch/lot…" data-f="q" value="${esc(searchQ)}"></div>
+          <div class="search">${icon('search')}<input class="input" type="search" placeholder="Search any item, generic or batch/lot…" data-f="q" value="${esc(searchQ)}"></div>
           <select class="input" data-f="group">
-            <option value="">All therapeutic / lab groups</option>
+            <option value="">All categories / groups</option>
             ${groups.map((g) => `<option value="${esc(g)}" ${groupFilter === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}
           </select>
           <select class="input" data-f="storage">
@@ -327,13 +319,13 @@ export function render(view, params, query) {
           render: (r) => `<div class="inv-tbl-med"><div class="inv-tbl-ic">${renderItemSVG(r, 'sm')}</div><div><div class="cell-main">${esc(r.name)}</div><div class="cell-sub">${esc(r.sub)}</div></div></div>`,
           csv: (r) => r.name
         },
-        { key: 'type', label: 'Section', value: (r) => r.group, render: (r) => `<span class="tag ${r.type === 'LAB' ? 'tag-info' : 'tag-neutral'}">${r.type === 'LAB' ? 'Lab Supply' : 'Medicine'}</span><div class="cell-sub">${esc(r.group)}</div>`, csv: (r) => (r.type === 'LAB' ? 'Lab supply' : 'Medicine') },
+        { key: 'type', label: 'Section', value: (r) => r.group, render: (r) => `<span class="type-tag t-${SEC[r.type].k}">${icon(SEC[r.type].icon)}${SEC[r.type].label}</span><div class="cell-sub">${esc(r.group)}</div>`, csv: (r) => SEC[r.type].label },
         { key: 'qty', label: 'In Central Store', align: 'right', value: (r) => r.qty, render: (r) => `<strong style="font-size:14.5px" class="mono">${qtyTxt(r, r.qty)}</strong>${r.held ? `<div class="cell-sub text-danger">+${qtyTxt(r, r.held)} held</div>` : ''}`, csv: (r) => r.qty },
         { key: 'lots', label: 'Lots / Batches', align: 'right', value: (r) => r.lots.length, render: (r) => fmtNum(r.lots.length), csv: (r) => r.lots.map((l) => `${l.label}:${l.qty}`).join(' ') },
         { key: 'nextExp', label: 'Next Expiry', value: (r) => r.nextExp || '9999', render: (r) => expTxt(r.nextExp), csv: (r) => r.nextExp || '' },
         { key: 'other', label: 'Destination Shelf', align: 'right', value: (r) => r.other, render: (r) => `${qtyTxt(r, r.other)}<div class="cell-sub">${esc(r.otherLabel)}${needs.has(r.key) ? ' · <span class="text-warning">needs stock</span>' : ''}</div>`, csv: (r) => r.other },
         { key: 'status', label: 'Store Status', value: (r) => r.status, render: (r) => badge(r.status), csv: (r) => r.status },
-        { key: '', label: '', sortable: false, csv: false, align: 'right', render: (r) => (canSend(r) ? `<button class="btn ${needs.has(r.key) ? 'btn-primary' : 'btn-secondary'} btn-sm" data-send="${r.key}">${icon(r.type === 'LAB' ? 'flask-conical' : 'store')}To ${r.dest}</button>` : '') }
+        { key: '', label: '', sortable: false, csv: false, align: 'right', render: (r) => (canSend(r) ? `<button class="btn ${needs.has(r.key) ? 'btn-primary' : 'btn-secondary'} btn-sm" data-send="${r.key}">${icon(r.type === 'LAB' ? 'flask-conical' : r.type === 'MED' ? 'store' : 'send')}${r.type === 'MED' || r.type === 'LAB' ? `To ${r.dest}` : 'Issue'}</button>` : '') }
       ];
       const table = dataTable({
         rows: filtered,
@@ -353,7 +345,7 @@ export function render(view, params, query) {
       renderCards(bodyHost, filtered, zone, needs);
       view.querySelector('[data-export]').onclick = () => {
         const csvCols = [
-          { key: 'type', label: 'Section', value: (r) => (r.type === 'LAB' ? 'Lab supply' : 'Medicine') },
+          { key: 'type', label: 'Section', value: (r) => SEC[r.type].label },
           { key: 'name', label: 'Item', value: (r) => r.name },
           { key: 'sub', label: 'Form / Pack', value: (r) => r.sub },
           { key: 'group', label: 'Category', value: (r) => r.group },
@@ -370,6 +362,7 @@ export function render(view, params, query) {
     }
 
     bindEvents(allRows);
+    view.querySelectorAll('[data-direct]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); issueDirectDialog(currentUser(), draw); }));
     refreshIcons(view);
   };
 
@@ -391,7 +384,7 @@ export function render(view, params, query) {
     const leftSub = r.packsText ? esc(r.packsText) : `${r.lots.length} active ${r.lots.length === 1 ? 'lot' : 'lots'}`;
     const rightSub = `${isUrgent ? '<span class="inv-txt-warn">Low · </span>' : ''}Min ${fmtNum(r.level)}`;
 
-    return `<article class="inv-card ss-card ${r.type === 'LAB' ? 'is-lab' : 'is-med'} ${r.qty <= 0 ? 'is-out' : isUrgent ? 'is-refill' : ''}" data-open-row="${r.key}">
+    return `<article class="inv-card ss-card ${r.type === 'LAB' ? 'is-lab' : r.type === 'MED' ? 'is-med' : 'is-' + SEC[r.type].k} ${r.qty <= 0 ? 'is-out' : isUrgent ? 'is-refill' : ''}" data-open-row="${r.key}">
       <div class="inv-card-top">
         <div class="inv-med-well ${isCold ? 'is-cold' : ''}">
           ${renderItemSVG(r, 'md')}
@@ -430,7 +423,7 @@ export function render(view, params, query) {
           <span class="inv-val-txt">${r.value !== null ? `PTR ${fmtINR(r.value, true)}` : `${r.lots.length} ${r.lots.length === 1 ? 'lot' : 'lots'}`}${heldNote}</span>
         </div>
         <div class="inv-card-actions">
-          ${canSend(r) ? `<button type="button" class="btn ${isUrgent ? 'btn-primary' : 'btn-secondary'} btn-sm" data-send="${r.key}">${icon(r.type === 'LAB' ? 'flask-conical' : 'store')}To ${r.dest}</button>` : `<button type="button" class="btn btn-ghost btn-sm" data-inspect="${r.key}">Inspect</button>`}
+          ${canSend(r) ? `<button type="button" class="btn ${isUrgent ? 'btn-primary' : 'btn-secondary'} btn-sm" data-send="${r.key}">${icon(r.type === 'LAB' ? 'flask-conical' : r.type === 'MED' ? 'store' : 'send')}${r.type === 'MED' || r.type === 'LAB' ? `To ${r.dest}` : 'Issue'}</button>` : `<button type="button" class="btn btn-ghost btn-sm" data-inspect="${r.key}">Inspect</button>`}
         </div>
       </div>
     </article>`;
@@ -445,6 +438,11 @@ export function render(view, params, query) {
     // Explicitly segregate sections inside combined views (`ALL` and `SEND`) so Medicines & Lab Supplies NEVER visually mash together!
     const medsList = list.filter((r) => r.type === 'MED');
     const labsList = list.filter((r) => r.type === 'LAB');
+    const consList = list.filter((r) => r.type === 'CONS');
+    const genList = list.filter((r) => r.type === 'GEN');
+    const group = (rows, title, desc, action = '') => (rows.length ? `<div class="inv-section-group">
+          <div class="inv-sg-head"><div><h3 class="inv-sg-title">${title}</h3><p class="muted small">${desc}</p></div>${action}</div>
+          <div class="inv-grid">${rows.map((r) => cardHTML(r, needs)).join('')}</div></div>` : '');
 
     if (activeZone === 'ALL' || activeZone === 'SEND') {
       const medTitle = activeZone === 'SEND' ? `Dispatch to Pharmacy Counter (${medsList.length})` : `Pharmacy Medicines in Central Store (${medsList.length})`;
@@ -467,6 +465,8 @@ export function render(view, params, query) {
           </div>
           <div class="inv-grid">${labsList.map((r) => cardHTML(r, needs)).join('')}</div>
         </div>` : ''}
+        ${group(consList, `${icon('syringe')}<span>Consumables (${consList.length})</span>`, 'Sold by the pharmacy and issued to wards, the lab or any department on request.', can('store.transfer') ? `<a class="btn btn-secondary btn-sm" href="#/requests">${icon('inbox')}Requests</a>` : '')}
+        ${group(genList, `${icon('package')}<span>General items (${genList.length})</span>`, 'Cleaning, stationery, linen — no expiry. Issued to departments; never on a patient bill.', can('store.transfer') ? `<button class="btn btn-secondary btn-sm" data-direct>${icon('hand')}Issue to a place</button>` : '')}
       </div>`;
       return;
     }
@@ -533,14 +533,14 @@ export function render(view, params, query) {
 function details(r, redraw) {
   openModal({
     title: r.name,
-    subtitle: `${r.type === 'LAB' ? 'Lab Supply' : 'Medicine'} · ${esc(r.sub)}`,
+    subtitle: `${SEC[r.type].label} · ${esc(r.sub)}`,
     size: 'lg',
     body: `
       <div class="inv-qt-head" style="margin-bottom:14px">
         <div class="inv-med-well ${r.storageMeta?.key === 'cold' ? 'is-cold' : ''}">${renderItemSVG(r, 'md')}</div>
         <div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <span class="tag ${r.type === 'LAB' ? 'tag-info' : 'tag-neutral'}">${r.type === 'LAB' ? 'Lab Supply → Lab' : 'Medicine → Pharmacy'}</span>
+            <span class="type-tag t-${SEC[r.type].k}">${icon(SEC[r.type].icon)}${SEC[r.type].label} → ${r.type === 'LAB' ? 'Lab' : r.type === 'MED' ? 'Pharmacy' : 'any place'}</span>
             <span class="inv-storage-chip is-${r.storageMeta.key}">${storageMiniSVG(r.storageMeta.key)}${esc(r.storageMeta.label)}</span>
             ${badge(r.status)}
           </div>
@@ -566,12 +566,16 @@ function details(r, redraw) {
         <p class="muted small mt-1">Stock is always dispatched earliest expiry first (FEFO).</p>` : emptyState('package-open', 'Nothing currently in store', 'Receive a GRN or supplier invoice to replenish Central Store.')}`,
     footer: [
       { label: 'Close', onClick: (c) => c() },
-      ...(canSend(r) ? [{ label: `Send to ${r.dest}`, cls: 'btn-primary', icon: 'send', onClick: (c) => { c(); send(r, redraw); } }] : [])
+      ...(canSend(r) && r.type !== 'LAB' && r.type !== 'GEN' ? [{ label: 'Issue to a ward / department', cls: 'btn-secondary', icon: 'hand', onClick: (c) => { c(); issueDirectDialog(currentUser(), redraw); } }] : []),
+      ...(canSend(r) ? [{ label: r.type === 'GEN' ? 'Issue to a place' : `Send to ${r.type === 'CONS' ? 'Pharmacy' : r.dest}`, cls: 'btn-primary', icon: 'send', onClick: (c) => { c(); send(r, redraw); } }] : [])
     ]
   });
 }
 
-function send(r, redraw) { return r.type === 'LAB' ? sendLab(r, redraw) : sendPharmacy(r, redraw); }
+/** Section labels, used by the table, cards and dialogs. */
+const SEC = { MED: { label: 'Medicine', k: 'medicine', icon: 'pill' }, CONS: { label: 'Consumable', k: 'consumable', icon: 'syringe' }, LAB: { label: 'Lab item', k: 'lab', icon: 'flask-conical' }, GEN: { label: 'General item', k: 'general', icon: 'package' } };
+/** Medicines (and consumables) go to the pharmacy shelf; lab items to the lab; general items to any place. */
+function send(r, redraw) { return r.type === 'LAB' ? sendLab(r, redraw) : r.type === 'GEN' ? issueDirectDialog(currentUser(), redraw) : sendPharmacy(r, redraw); }
 
 /** Medicine → Pharmacy shelf. Quantity in units; batches picked FEFO. */
 function sendPharmacy(r, redraw) {

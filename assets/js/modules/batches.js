@@ -1,7 +1,7 @@
 // Batch Management — batch-level stock, expiry tracking and batch operations
 import { store } from '../data-service.js';
 import { currentUser, can } from '../auth.js';
-import { PHARMACY, STORE_LOC, batchStatus, batchBalance, daysUntil, medName, supplierName, userName, locationName, ledger, fefoBatches, isIssuable, BATCH_STATUSES } from '../calculations.js';
+import { byExpiry, PHARMACY, STORE_LOC, batchStatus, batchBalance, daysUntil, medName, supplierName, userName, locationName, ledger, fefoBatches, isIssuable, BATCH_STATUSES } from '../calculations.js';
 import { setQuarantine, writeOffExpired, supplierReturn } from '../services.js';
 import { badge, dataTable, exportTable, emptyState, card, dl, movementBadge, confirmDialog, openModal, kpi } from '../components.js';
 import { validateForm } from '../validation.js';
@@ -30,7 +30,7 @@ export function renderList(view, params, query) {
     { key: 'batchNo', label: 'Batch Number', render: (b) => `<a class="mono strong" href="#/batches/${b.id}">${esc(b.batchNo)}</a>` },
     { key: 'medicine', label: 'Medicine Name', value: (b) => medName(b.medicineId), render: (b) => `<a class="cell-main" href="#/inventory/${b.medicineId}">${esc(medName(b.medicineId))}</a>` },
     { key: 'mfr', label: 'Manufacturer', value: (b) => store.get('medicines', b.medicineId)?.manufacturer, render: (b) => `<span class="cell-sub">${esc(store.get('medicines', b.medicineId)?.manufacturer)}</span>` },
-    { key: 'expiryDate', label: 'Expiry Date', render: (b) => { const d = daysUntil(b.expiryDate); return `<strong class="${d < 0 ? 'text-danger' : d <= store.settings().expiryThresholdDays ? 'text-warning' : ''}">${fmtDate(b.expiryDate)}</strong><div class="cell-sub">${d < 0 ? `expired ${-d} d ago` : `${d} days left`}${b.mfgDate ? ` · mfg ${b.mfgDate.slice(5, 7)}/${b.mfgDate.slice(2, 4)}` : ''}</div>`; }, csv: (b) => b.expiryDate },
+    { key: 'expiryDate', label: 'Expiry Date', value: (b) => b.expiryDate || '9999-12-31', render: (b) => { if (!b.expiryDate) return '<span class="muted">No expiry</span>'; const d = daysUntil(b.expiryDate); return `<strong class="${d < 0 ? 'text-danger' : d <= store.settings().expiryThresholdDays ? 'text-warning' : ''}">${fmtDate(b.expiryDate)}</strong><div class="cell-sub">${d < 0 ? `expired ${-d} d ago` : `${d} days left`}${b.mfgDate ? ` · mfg ${b.mfgDate.slice(5, 7)}/${b.mfgDate.slice(2, 4)}` : ''}</div>`; }, csv: (b) => b.expiryDate },
     { key: 'mrp', label: 'MRP', align: 'right', render: (b) => fmtINR(b.mrp) },
     { key: 'ptr', label: 'Purchase Rate', align: 'right', render: (b) => fmtINR(b.ptr) },
     { key: 'receivedQty', label: 'Received Qty', align: 'right', render: (b) => fmtNum(b.receivedQty) },
@@ -50,7 +50,7 @@ export function renderList(view, params, query) {
     const q = f('q').value.trim().toLowerCase(); const st = f('status').value; const ex = f('exp').value;
     view.querySelectorAll('[data-chip]').forEach((c) => c.classList.toggle('active', c.dataset.chip === st));
     table.setRows(all.filter((b) => {
-      const s = batchStatus(b); const d = daysUntil(b.expiryDate);
+      const s = batchStatus(b); const d = b.expiryDate ? daysUntil(b.expiryDate) : Infinity; // no expiry = never in an expiry filter
       if (f('hideEmpty').checked && !st && ['DEPLETED', 'RETURNED'].includes(s)) return false;
       if (q && !(b.batchNo.toLowerCase().includes(q) || medName(b.medicineId).toLowerCase().includes(q))) return false;
       if (f('med').value && b.medicineId !== f('med').value) return false;
@@ -98,14 +98,14 @@ export function renderDetails(view, params) {
       ${kpi({ label: 'Pharmacy / Store', value: `${fmtNum(batchBalance(b.id, PHARMACY()))} / ${fmtNum(batchBalance(b.id, STORE_LOC()))}`, iconName: 'package', tone: 'teal', sub: `${fmtNum(bal)} ${esc(m.unit)}(s) in total` })}
       ${kpi({ label: 'Received', value: fmtNum(b.receivedQty), iconName: 'package-plus', tone: 'navy' })}
       ${kpi({ label: 'Sold (pharmacy bills)', value: fmtNum(issued), iconName: 'shopping-bag', tone: 'info' })}
-      ${kpi({ label: 'Expiry', value: fmtDate(b.expiryDate), iconName: 'calendar', tone: d < 0 ? 'danger' : d <= store.settings().expiryThresholdDays ? 'warning' : 'success', sub: d < 0 ? 'Expired' : `${d} days left` })}
+      ${kpi({ label: 'Expiry', value: b.expiryDate ? fmtDate(b.expiryDate) : 'None', iconName: 'calendar', tone: !b.expiryDate ? 'success' : d < 0 ? 'danger' : d <= store.settings().expiryThresholdDays ? 'warning' : 'success', sub: !b.expiryDate ? 'General item — does not expire' : d < 0 ? 'Expired' : `${d} days left` })}
       ${kpi({ label: 'FEFO position', value: rank >= 0 ? `#${rank + 1} of ${fefo.length}` : '—', iconName: 'list-ordered', tone: 'purple', sub: rank === 0 ? 'Issue this batch first' : rank > 0 ? 'Issue after earlier expiries' : 'Not issuable' })}
     </div>
     <div class="grid grid-3-1">
       ${card('Batch Information', dl([['Batch Number', `<span class="mono">${esc(b.batchNo)}</span>`], ['Medicine', `<a href="#/inventory/${m.id}">${esc(m.brandName)}</a>`], ['Manufacturer', esc(m.manufacturer)], ['Manufacturing Date', b.mfgDate ? fmtDate(b.mfgDate) : '—'], ['Expiry Date', fmtDate(b.expiryDate)],
         ['MRP', fmtINR(b.mrp)], ['Purchase Rate (PTR)', fmtINR(b.ptr)], ['Value on hand', fmtINR(bal * b.ptr)], ['Location', esc(locationName(b.locationId))],
         ['Supplier', `<a href="#/suppliers/${b.supplierId}">${esc(supplierName(b.supplierId))}</a>`], ['GRN Reference', b.grnId ? `<a href="#/grn/${b.grnId}">${esc(b.grnId)}</a>` : 'Opening stock'], ['Received On', fmtDateTime(b.receivedAt)], ['Notes', esc(b.notes || '—')]]))}
-      ${card('Other batches of this medicine', `<ul class="list-plain">${store.all('batches').filter((x) => x.medicineId === m.id && x.id !== b.id && batchBalance(x.id) > 0).sort((a, c) => a.expiryDate.localeCompare(c.expiryDate)).map((x) => `<li class="list-row"><div><a class="mono strong" href="#/batches/${x.id}">${esc(x.batchNo)}</a><div class="cell-sub">Exp ${fmtDate(x.expiryDate)}</div></div><div class="ta-right">${fmtNum(batchBalance(x.id))}<div>${badge(batchStatus(x))}</div></div></li>`).join('') || '<li class="muted small">No other batches in stock.</li>'}</ul>`)}
+      ${card('Other batches of this medicine', `<ul class="list-plain">${store.all('batches').filter((x) => x.medicineId === m.id && x.id !== b.id && batchBalance(x.id) > 0).sort(byExpiry).map((x) => `<li class="list-row"><div><a class="mono strong" href="#/batches/${x.id}">${esc(x.batchNo)}</a><div class="cell-sub">Exp ${fmtDate(x.expiryDate)}</div></div><div class="ta-right">${fmtNum(batchBalance(x.id))}<div>${badge(batchStatus(x))}</div></div></li>`).join('') || '<li class="muted small">No other batches in stock.</li>'}</ul>`)}
     </div>
     ${card('Stock Movement History', moves.length ? `<div class="table-scroll"><table class="table dense"><thead><tr><th>Movement</th><th>Date & Time</th><th>Location</th><th>Type</th><th class="ta-right">Qty In</th><th class="ta-right">Qty Out</th><th class="ta-right">Previous</th><th class="ta-right">New Balance</th><th>Reference</th><th>Performed By</th><th>Reason</th></tr></thead><tbody>
       ${[...moves].reverse().map((x) => `<tr><td class="mono">${x.id}</td><td>${fmtDateTime(x.at)}</td><td>${esc(locationName(x.locationId))}</td><td>${movementBadge(x.type)}</td><td class="ta-right text-success">${x.qtyIn ? '+' + fmtNum(x.qtyIn) : ''}</td><td class="ta-right text-danger">${x.qtyOut ? '−' + fmtNum(x.qtyOut) : ''}</td><td class="ta-right">${fmtNum(x.prevBalance)}</td><td class="ta-right strong">${fmtNum(x.newBalance)}</td><td>${refLink(x.reference)}</td><td>${esc(userName(x.userId))}</td><td class="cell-sub">${esc(x.reason)}</td></tr>`).join('')}</tbody></table></div>` : emptyState('arrow-left-right', 'No movements'), { cls: 'flush mt-2', sub: 'Running balance is calculated from the ledger' })}`;

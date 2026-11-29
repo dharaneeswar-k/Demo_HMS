@@ -280,6 +280,34 @@ export function receiveFromSupplier({ kitId, lotNo, expiry, packs, supplier, inv
     return { lot: l, move: m };
   });
 }
+/**
+ * Lab line of a stock receipt (Receive Stock / GRN). Called by the GRN posting step inside its transaction, after the
+ * receipt was checked there (lot, expiry, cold chain). Adds the lot and puts the units into the Central Store.
+ * `packs` = packs received (paid + free). Returns { lot, move }.
+ */
+export function postReceiptLot({ kitId, lotNo, expiry, packs, supplier, invoiceNo, grnId, ratePerPack }, user) {
+  const k = item(kitId); if (!k) throw new Error('Lab item not found.');
+  const existing = store.all('labLots').find((l) => l.kitId === kitId && l.lot.toLowerCase() === String(lotNo).trim().toLowerCase());
+  const l = existing || store.insert('labLots', { id: store.nextId('labLots', 'LOT-'), kitId, lot: String(lotNo).trim(), expiry, supplier: supplier || k.supplier || '', receivedAt: now(), invoiceNo: invoiceNo || '', grnId: grnId || null, verified: true });
+  const m = move({ kitId, loc: 'STORE', lotId: l.id, type: 'SUPPLIER_IN', qty: packs * (k.packSize || 1), ref: grnId || invoiceNo || 'SUPPLIER', user, note: `${packTxt(k, packs)} · ${supplier || ''} · ${grnId || ''}`.trim() });
+  if (ratePerPack > 0 && k.packSize > 0) k.unitCost = Math.round(ratePerPack / k.packSize * 100) / 100; // keep the cost per test current
+  audit(user, 'LAB_STOCK_SUPPLIER_IN', 'LABITEM', kitId, `${packTxt(k, packs)} lot ${l.lot} exp ${expiry} via ${grnId || 'receipt'}`);
+  return { lot: l, move: m };
+}
+/** A new lab item met for the first time on a supplier bill. The store may add it; the lab fills in tests later. */
+export function addItemFromReceipt(d, user) {
+  if (!can('grn.create', user) && !canEditItems(user)) throw new Error('You are not allowed to add lab items.');
+  const rec = { ...blankItem(), ...d };
+  const e = validateItem(rec); if (e.length) throw new Error(e[0]);
+  return store.transaction(() => {
+    const nid = store.nextId('labKits', 'KIT-');
+    const k = store.insert('labKits', { id: nid, name: rec.name.trim(), kind: rec.kind, unit: rec.unit.trim().toLowerCase(), packLabel: rec.packLabel.trim().toLowerCase(), packSize: Math.floor(Number(rec.packSize)), storage: rec.storage,
+      openDays: rec.openDays ? Math.floor(Number(rec.openDays)) : null, reorderLevel: Math.floor(Number(rec.reorderLevel)), parLevel: Math.floor(Number(rec.parLevel)), storeMin: Math.floor(Number(rec.storeMin)),
+      unitCost: rec.unitCost === '' ? null : Number(rec.unitCost), supplier: (rec.supplier || '').trim(), container: '', active: true, addedFrom: 'RECEIPT' });
+    audit(user, 'LAB_ITEM_CREATED', 'LABITEM', nid, `${k.name} (added while receiving stock)`);
+    return k;
+  });
+}
 export function storeDiscard({ kitId, lotId, qty, reason }, user) {
   if (!canRunStore(user)) throw new Error('Only the store can write off store stock.');
   qty = Math.floor(Number(qty)); if (!(qty > 0)) throw new Error('Enter the quantity.');
