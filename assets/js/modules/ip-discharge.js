@@ -76,7 +76,7 @@ export function render(view, params) {
         <div class="summary-row total"><span>Running total</span><span>${fmtINR(pos.net)}</span></div><div class="summary-row"><span>Paid by patient</span><b>${fmtINR(pos.paid)}</b></div></div>
         ${can('ip.bill.final') ? `<section class="card mt-2"><div class="card-body"><h3 class="section-title">Make the final bill</h3>${!ready ? `<div class="alert alert-warning">${icon('lock')}<div>Needs pharmacy and nursing clearance first, so no charge is missed.</div></div>` : ''}
           <div class="form-grid mt-1"><div class="field col-4"><label>Discount %</label><input class="input" type="number" min="0" max="100" value="0" data-disc ${ready ? '' : 'disabled'}></div><div class="field col-8"><label>Reason</label><input class="input" data-dr placeholder="Required for a discount" ${ready ? '' : 'disabled'}></div></div>
-          <p class="muted small">Up to ${discountLimit()}% directly; above that the Super Admin approves. Bed days are frozen at this moment (discharge day free before ${store.all('clinicalSettings').ip.checkoutHour}:00).</p>
+          <p class="muted small">Up to ${discountLimit()}% directly; above that the Super Admin approves. Bed and nursing days are frozen at this moment, using the 24-hour block rule (leftover up to ${store.all('clinicalSettings').ip.halfDayMaxHours ?? 8} h = half day).</p>
           <button class="btn btn-primary btn-block mt-1" data-x="final" ${ready ? '' : 'disabled'}>${icon('receipt-text')}Make final bill</button></div></section>` : ''}`;
       return;
     }

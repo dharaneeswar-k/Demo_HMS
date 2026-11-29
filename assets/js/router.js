@@ -5,6 +5,7 @@ export const ROUTES = [
   { path: '/home', mod: 'home', fn: 'render', perm: null, title: 'Home', crumbs: ['Home'], nav: 'home' },
   { path: '/patients', mod: 'patients', fn: 'renderList', perm: 'patient.view', title: 'Patients', crumbs: ['Patients'], nav: 'patients' },
   { path: '/patients/new', mod: 'patients', fn: 'renderNew', perm: 'patient.register', title: 'Register Patient', crumbs: ['Patients', 'Register'], nav: 'patient-new' },
+  { path: '/patients/:id/registration-receipt', mod: 'op-visit', fn: 'renderRegReceipt', perm: 'patient.view', title: 'Registration Receipt', crumbs: ['Patients', 'Registration Receipt'], nav: 'patients' },
   { path: '/patients/:id', mod: 'patients', fn: 'renderProfile', perm: 'patient.view', title: 'Patient', crumbs: ['Patients', 'Profile'], nav: 'patients' },
   // ---- Outpatient (OP) & Inpatient (IP) — modules 02 / 03 ----
   { path: '/op', mod: 'op-desk', fn: 'render', perm: 'op.view', title: 'OP Desk', crumbs: ['Outpatient', 'OP Desk'], nav: 'op-desk' },

@@ -7,7 +7,7 @@ import { notify } from './notifications.js';
 import { businessDate } from './pharmacy-calc.js';
 import { r2 } from './pricing.js';
 import { opVisitPolicy, priceServices, bmi, vitalFlags } from './clinical-rules.js';
-import { cs, doctor, department, service, patient, addReceipt, netReceived, createRequest, discountNeedsApproval, discountLimit, pendingRequestFor, yearOf, label, doctorWorksOn } from './clinical.js';
+import { cs, doctor, department, service, patient, addReceipt, netReceived, createRequest, discountNeedsApproval, discountLimit, pendingRequestFor, yearOf, label, doctorWorksOn, registrationDue, collectRegistrationFee } from './clinical.js';
 
 const now = () => new Date().toISOString();
 const pad = (n, l = 3) => String(n).padStart(l, '0');
@@ -26,11 +26,11 @@ export const visitBilled = (v) => r2(visitBills(v).filter((b) => !['CANCELLED', 
 export const consultPaid = (v) => { const b = visitBills(v).find((x) => x.kind === 'CONSULTATION'); return !b || b.status === 'PAID'; };
 export const patientVisits = (patientId) => store.all('opVisits').filter((v) => v.patientId === patientId).sort((a, b) => b.at.localeCompare(a.at));
 
-/** Visit type and fee for a patient + doctor today (free follow-up window, revisit, new, emergency). */
+/** Visit type and consultation fee now (free return to the same department within 48 h of a paid consultation, revisit, new, emergency). */
 export function visitPolicy(patientId, doctorId, emergency = false) {
   const d = doctor(doctorId); if (!d) return null;
-  const history = store.all('opVisits').filter((v) => v.patientId === patientId && v.status !== 'CANCELLED').map((v) => ({ doctorId: v.doctorId, date: v.businessDate, visitType: v.visitType }));
-  return opVisitPolicy({ history, doctor: d, today: businessDate(), emergency, emergencyFee: cs().op.emergencyFee });
+  const history = store.all('opVisits').filter((v) => v.patientId === patientId && v.status !== 'CANCELLED').map((v) => ({ doctorId: v.doctorId, departmentId: v.departmentId, at: v.at, visitType: v.visitType }));
+  return opVisitPolicy({ history, doctor: d, now: now(), emergency, emergencyFee: cs().op.emergencyFee, freeReturnHours: Number(cs().op.freeReturnHours ?? 48) });
 }
 
 /** Queue for one doctor and day: emergencies first, then token order (a skipped token drops N places). */
@@ -106,6 +106,8 @@ export function createVisit({ patientId, doctorId, emergency = false, mlc = fals
   const pol = visitPolicy(patientId, doctorId, emergency);
   const pct = pol.fee > 0 ? Number(discountPct) || 0 : 0; // nothing to discount on a free visit
   if (pct < 0 || pct > 100) throw new Error('Discount must be between 0 and 100%.');
+  const regDue = registrationDue(p); // one-time registration fee, kept separate from the consultation fee
+  if (regDue > 0 && !(Number(pay?.amount) >= regDue)) throw new Error(`Collect the one-time registration fee of ₹${regDue} first.`);
   return store.transaction(() => {
     const tokenNo = nextToken(doctorId, date);
     const id = store.nextId('opVisits', `OPV-${yearOf(date)}-`, 5);
@@ -115,7 +117,12 @@ export function createVisit({ patientId, doctorId, emergency = false, mlc = fals
     const b = newBill(v, 'CONSULTATION', [{ serviceId: null, code: 'CONSULT', name: `Consultation — ${d.name} (${label(pol.visitType)})`, category: 'CONSULTATION', qty: 1, rate: pol.fee }], pct, user);
     applyDiscountRule(b, v, pct, discountReason, user);
     refreshBill(b);
-    if (b.status !== 'DISCOUNT_PENDING') collect(b, pay, user);
+    let consultPay = pay;
+    if (regDue > 0) {
+      collectRegistrationFee(p, { ...pay, amount: regDue, tendered: null }, user);
+      consultPay = { ...pay, amount: r2(Number(pay.amount) - regDue), tendered: pay.tendered == null || pay.tendered === '' ? null : r2(Number(pay.tendered) - regDue) };
+    }
+    if (b.status !== 'DISCOUNT_PENDING') collect(b, consultPay, user);
     if (emergency) notify({ type: 'OP_EMERGENCY', category: 'Emergency', severity: 'critical', title: `Emergency patient — ${v.token}`, message: `${p.name} (${p.age ?? ''}${p.gender}) waiting for ${d.name}. ${v.chiefComplaint}`, refType: 'OP_VISIT', refId: id, targetRoles: ['DOCTOR', 'NURSE'] });
     audit(user, 'OP_VISIT_CREATED', 'OP_VISIT', id, `${v.token} · ${p.uhid} · ${pol.visitType} · ₹${b.total}`);
     return { visit: v, bill: b };

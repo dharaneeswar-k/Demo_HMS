@@ -9,6 +9,8 @@ import { toast } from '../notifications.js';
 import { esc, icon, fmtINR, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons, debounce, ymd } from '../utils.js';
 import { setMeta } from '../app.js';
 import { navigate } from '../router.js';
+import { registrationFee, registrationStatus, canCollectCash, payRegistrationFee } from '../clinical.js';
+import { payPanel } from './clinical-ui.js';
 
 const BLOOD = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -69,7 +71,7 @@ function showErrors(form, errs) {
 /** Modal registration (used from billing and the patient list). Calls onSaved(patient). */
 export function openPatientForm({ patient = null, onSaved, prefill = {} } = {}) {
   const user = currentUser();
-  const m = openModal({ title: patient ? `Edit patient — ${patient.uhid}` : 'Register new patient', subtitle: patient ? '' : `A Patient ID (${nextUhid()}) will be generated automatically.`, size: 'lg', body: formHTML({ ...prefill, ...(patient || {}) }),
+  const m = openModal({ title: patient ? `Edit patient — ${patient.uhid}` : 'Register new patient', subtitle: patient ? '' : `A Patient ID (${nextUhid()}) will be generated automatically.${registrationFee() ? ` One-time registration fee ${fmtINR(registrationFee(), true)} is collected with the first visit or admission.` : ''}`, size: 'lg', body: formHTML({ ...prefill, ...(patient || {}) }),
     footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: patient ? 'Save changes' : 'Register patient', cls: 'btn-primary', icon: patient ? 'save' : 'user-plus', onClick: (close, w) => {
       const form = w.querySelector('form'); const d = readForm(form); const errs = validatePatient(d);
       if (Object.keys(errs).length) { showErrors(form, errs); return; }
@@ -120,15 +122,22 @@ export function renderList(view, params, query) {
 export function renderNew(view) {
   const user = currentUser();
   view.innerHTML = `<div class="pt-new"><section class="card"><header class="card-head"><div><h2>Register new patient</h2><p class="muted small">Patient ID <strong class="mono">${nextUhid()}</strong> will be generated when you save.</p></div></header>
-    <div class="card-body">${formHTML({ city: 'Hosur' })}</div>
+    <div class="card-body">${formHTML({ city: 'Hosur' })}<div data-regfee class="mt-2"></div></div>
     <div class="pt-foot"><a class="btn btn-ghost" href="#/patients">Cancel</a><button class="btn btn-secondary" data-save-bill>${icon('receipt')}Register & create bill</button><button class="btn btn-primary" data-save>${icon('user-plus')}Register patient</button></div></section>
     <aside class="pt-aside card"><div class="card-body"><h3 class="section-title">How it works</h3><ol class="pt-steps"><li><strong>Enter details</strong><span>Name, gender, age and mobile are required.</span></li><li><strong>Check duplicates</strong><span>The system warns if the mobile or name already exists.</span></li><li><strong>Patient ID generated</strong><span>One ID for every bill and visit.</span></li><li><strong>Print patient card</strong><span>Barcode card for quick lookup next visit.</span></li></ol></div></aside></div>`;
   const form = view.querySelector('form');
   wireForm(form, { onUseExisting: (p) => navigate('#/patients/' + p.id) });
+  // One-time registration fee (first registration only), kept separate from any consultation fee.
+  const fee = registrationFee(); const regHost = view.querySelector('[data-regfee]'); let regPay = null;
+  if (fee && canCollectCash(user)) {
+    regHost.innerHTML = `<div class="pt-section"><div class="pt-sec-h">${icon('indian-rupee')}Registration fee (one time) · ${fmtINR(fee)}</div><div data-regpay></div></div>`;
+    regPay = payPanel(regHost.querySelector('[data-regpay]'), { amount: fee, editable: false, label: 'Registration fee' });
+  } else if (fee) regHost.innerHTML = `<div class="alert alert-info">${icon('info')}<div>One-time registration fee ${fmtINR(fee)} is due. It is collected at reception with the patient's first OP visit or admission.</div></div>`;
+  else if (canCollectCash(user)) regHost.innerHTML = `<div class="alert alert-warning">${icon('info')}<div>The registration fee amount is not set yet, so no fee is collected. The Super Admin sets it in <strong>Doctors, Beds &amp; Tariff → Rules &amp; payers</strong>.</div></div>`;
   const save = (thenBill) => {
     const d = readForm(form); const errs = validatePatient(d);
     if (Object.keys(errs).length) { showErrors(form, errs); return; }
-    try { const p = registerPatient(d, user); toast(`${p.name} registered — Patient ID ${p.uhid}.`, 'success', 'Patient registered'); navigate(thenBill && can('pharmacy.bill') ? `#/pharmacy/bill?patient=${p.id}` : `#/patients/${p.id}?new=1`); } catch (e) { toast(e.message, 'error'); }
+    try { const p = registerPatient(d, user, { registrationPay: regPay ? regPay.get() : null }); toast(`${p.name} registered — Patient ID ${p.uhid}.`, 'success', 'Patient registered'); navigate(thenBill && can('pharmacy.bill') ? `#/pharmacy/bill?patient=${p.id}` : `#/patients/${p.id}?new=1`); } catch (e) { toast(e.message, 'error'); }
   };
   view.querySelector('[data-save]').onclick = () => save(false);
   const sb = view.querySelector('[data-save-bill]'); if (can('pharmacy.bill')) sb.onclick = () => save(true); else sb.remove();
@@ -156,13 +165,19 @@ export function renderProfile(view, params, query) {
     <div class="grid grid-1-2">
       ${card('Patient details', dl([['Patient ID', `<span class="mono">${esc(p.uhid)}</span>`], ['Date of birth', p.dob ? fmtDate(p.dob) : '—'], ['Age', age != null ? age + ' years' : '—'], ['Gender', p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : 'Other'],
         ['Mobile', esc(p.phone)], ['Alternate number', esc(p.altPhone || '—')], ['Address', `${esc(p.address)}, ${esc(p.city)} ${esc(p.pincode || '')}`], ['Guardian / attender', esc(p.guardianName || '—')],
-        ['Blood group', esc(p.bloodGroup || 'Not known')], ['Allergies', p.allergies ? `<span class="text-danger strong">${esc(p.allergies)}</span>` : 'None noted'], ['Registered', `${fmtDateTime(p.registeredAt)}<div class="cell-sub">by ${esc(userName(p.registeredBy))}</div>`]]))}
+        ['Blood group', esc(p.bloodGroup || 'Not known')], ['Allergies', p.allergies ? `<span class="text-danger strong">${esc(p.allergies)}</span>` : 'None noted'], ['Registered', `${fmtDateTime(p.registeredAt)}<div class="cell-sub">by ${esc(userName(p.registeredBy))}</div>`],
+        ['Registration fee', registrationStatus(p) === 'PAID' ? `${badge('PAID')} ${fmtINR(p.registration.fee)} <a class="small" href="#/patients/${p.id}/registration-receipt">receipt ${esc(p.registration.receiptId)}</a>` : registrationStatus(p) === 'DUE' ? `${badge('UNPAID', 'Due')} ${fmtINR(p.registration.fee)}${canCollectCash() ? ' <button class="btn btn-secondary btn-sm" data-regcollect>Collect</button>' : ''}` : '<span class="muted">Not applicable (registered before the fee was set)</span>']]))}
       ${card('Visit history', hist.length ? `<ul class="timeline">${hist.map((h) => `<li><span class="tl-dot ${h.kind === 'BILL' ? 'info' : h.kind === 'RETURN' ? 'warning' : h.icon ? 'info' : 'success'}">${icon(h.icon || (h.kind === 'BILL' ? 'receipt' : h.kind === 'RETURN' ? 'undo-2' : 'user-plus'))}</span>
         <div class="row-between"><strong>${h.ref ? `<a href="${h.href || (h.kind === 'BILL' ? '#/pharmacy/bills/' + h.ref : '#/pharmacy/returns?focus=' + h.ref)}">${esc(h.title)}</a>` : esc(h.title)}</strong>${h.amount != null ? `<span class="strong ${h.amount < 0 ? 'text-danger' : ''}">${fmtINR(h.amount)}</span>` : ''}</div>
         <p>${esc(h.detail)}${h.status ? ' · ' + badge(h.status) : ''}</p><p class="tiny">${fmtDateTime(h.at)} · ${esc(userName(h.by))}</p></li>`).join('')}</ul>` : emptyState('history', 'No history yet'), { sub: 'All visits and bills under this Patient ID' })}
     </div>`;
   view.querySelector('[data-edit]')?.addEventListener('click', () => openPatientForm({ patient: p, onSaved: () => renderProfile(view, params, {}) }));
   view.querySelector('[data-card]').onclick = () => printCard(p);
+  view.querySelector('[data-regcollect]')?.addEventListener('click', () => {
+    const m = openModal({ title: 'Collect registration fee', subtitle: `${esc(p.name)} · one-time fee ${fmtINR(p.registration.fee)}`, body: '<div data-pp></div>',
+      footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Save payment', cls: 'btn-primary', icon: 'check', onClick: (c) => { try { payRegistrationFee(p.id, pp.get(), currentUser()); toast('Registration fee received.', 'success'); c(); renderProfile(view, params, {}); } catch (e) { toast(e.message, 'error'); } } }] });
+    const pp = payPanel(m.el.querySelector('[data-pp]'), { amount: p.registration.fee, editable: false, label: 'Registration fee' });
+  });
 }
 
 function printCard(p) {

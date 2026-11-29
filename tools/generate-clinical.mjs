@@ -60,8 +60,8 @@ export function buildClinical(ctx) {
     ['DOC-04', 'Dr. S. Nivetha', 'DEP-04', 'MBBS, DCH, MD (Paed)', 'TNMC 55190', 'OP-4', 400, 250, 7, 500, '09:00', '12:30', null],
     ['DOC-05', 'Dr. R. Balaji', 'DEP-05', 'MBBS, MS (General Surgery)', 'TNMC 42716', 'OP-5', 500, 300, 7, 700, '11:00', '14:00', null],
     ['DOC-06', 'Dr. P. Kavya', 'DEP-06', 'MBBS, MS (ENT)', 'TNMC 57342', 'OP-6', 400, 250, 7, 500, '16:00', '19:00', null]
-  ].map(([id, name, departmentId, qualification, registrationNo, room, fNew, fRev, followUpDays, ipVisitFee, start, end, userId]) => ({
-    id, name, departmentId, qualification, registrationNo, room, fees: { new: fNew, revisit: fRev }, followUpDays, ipVisitFee,
+  ].map(([id, name, departmentId, qualification, registrationNo, room, fNew, fRev, _oldFollowUpDays, ipVisitFee, start, end, userId]) => ({
+    id, name, departmentId, qualification, registrationNo, room, fees: { new: fNew, revisit: fRev }, ipVisitFee,
     days: id === 'DOC-06' ? [1, 3, 5] : [1, 2, 3, 4, 5, 6], start, end, userId, phone: '', active: true }));
   const docById = Object.fromEntries(doctors.map((d) => [d.id, d]));
   const deptById = Object.fromEntries(departments.map((d) => [d.id, d]));
@@ -93,9 +93,10 @@ export function buildClinical(ctx) {
   const svc = Object.fromEntries(services.map((s) => [s.code, s]));
 
   const clinicalSettings = {
-    op: { defaultFollowUpDays: 7, emergencyFee: 600, skipPlaces: 3, maxSkips: 2, displayRefreshSec: 10, avgConsultMin: 8 },
+    // registrationFee: one-time fee at first registration. The amount is not agreed yet, so it ships unset (null) for the Super Admin to set.
+    op: { registrationFee: null, freeReturnHours: 48, emergencyFee: 600, skipPlaces: 3, maxSkips: 2, displayRefreshSec: 10, avgConsultMin: 8 },
     ip: {
-      checkoutHour: 12, lowDepositMargin: 3000,
+      halfDayMaxHours: 8, lowDepositMargin: 3000,
       bedCategories: {
         GENERAL: { label: 'General ward', rate: 800, nursing: 300, advance: 5000 },
         SEMI_PRIVATE: { label: 'Semi-private', rate: 1500, nursing: 400, advance: 10000 },
@@ -209,7 +210,7 @@ export function buildClinical(ctx) {
     const pool = doc.departmentId === 'DEP-04' ? kids : doc.departmentId === 'DEP-02' ? women : adults;
     const p = patient || pick(chance(0.55) ? pool.slice(0, Math.max(6, Math.floor(pool.length / 2))) : pool);
     const hist = (history[p.id] || []).filter((v) => v.status !== 'CANCELLED');
-    const pol = opVisitPolicy({ history: hist.map((v) => ({ doctorId: v.doctorId, date: v.businessDate, visitType: v.visitType })), doctor: doc, today: day, emergency, emergencyFee: clinicalSettings.op.emergencyFee });
+    const pol = opVisitPolicy({ history: hist.map((v) => ({ doctorId: v.doctorId, departmentId: v.departmentId, at: v.at, visitType: v.visitType })), doctor: doc, now: iso(at), freeReturnHours: clinicalSettings.op.freeReturnHours, emergency, emergencyFee: clinicalSettings.op.emergencyFee });
     const [complaint, diagnosis, meds, inv] = pick(OPDX[doc.departmentId]);
     const userId = cashierFor(at);
     const v = { id: 'OPV-2026-' + pad(++vSeq.n, 5), patientId: p.id, doctorId: doc.id, departmentId: doc.departmentId, businessDate: day, at: iso(at), tokenNo, token: `${dept.code}-${pad(tokenNo, 3)}`,
@@ -220,7 +221,7 @@ export function buildClinical(ctx) {
       v.vitals = { bp: bpS ? `${bpS}/${randInt(68, 98)}` : '', pulse: randInt(70, 104), temp: (diagnosis.includes('febrile') || complaint.includes('Fever') ? randInt(1000, 1028) : randInt(976, 990)) / 10,
         spo2: randInt(95, 99), rr: randInt(14, 22), weight: w, height: h, bmi: bmi(w, h), grbs: diagnosis.includes('diabetes') ? randInt(150, 260) : null, by: NURSE, at: iso(addMin(at, randInt(4, 12))) };
     }
-    const fee = makeOpBill(v, 'CONSULTATION', [{ serviceId: null, code: 'CONSULT', name: `Consultation — ${doc.name} (${{ NEW: 'New', REVISIT: 'Revisit', FOLLOW_UP: 'Free follow-up', EMERGENCY: 'Emergency' }[pol.visitType]})`, category: 'CONSULTATION', qty: 1, rate: pol.fee }], at, userId);
+    const fee = makeOpBill(v, 'CONSULTATION', [{ serviceId: null, code: 'CONSULT', name: `Consultation — ${doc.name} (${{ NEW: 'New', REVISIT: 'Revisit', FOLLOW_UP: 'Free return within 48 h', EMERGENCY: 'Emergency' }[pol.visitType]})`, category: 'CONSULTATION', qty: 1, rate: pol.fee }], at, userId);
     v.billIds.push(fee.id);
     if (consult) {
       const start = addMin(at, randInt(15, 50));
@@ -461,7 +462,7 @@ export function buildClinical(ctx) {
   const catMap = CAT;
   const runningLines = (adm, upTo, final) => {
     const st = stays.filter((s) => s.admissionId === adm.id);
-    const plan2 = bedDayPlan(st, upTo, { checkoutHour: clinicalSettings.ip.checkoutHour, final, dayKey, hourOf });
+    const plan2 = bedDayPlan(st, upTo, { halfDayMaxHours: clinicalSettings.ip.halfDayMaxHours });
     const bedLines = bedChargeLines(plan2, catMap).map((l) => ({ ...l, nonPayable: false }));
     const ch = charges.filter((c) => c.admissionId === adm.id && !c.reversed && c.at <= iso(upTo)).map((c) => ({ group: c.group, description: c.description, qty: c.qty, rate: c.rate, amount: c.amount, nonPayable: c.nonPayable, at: c.at, chargeId: c.id }));
     return [...bedLines, ...ch];

@@ -2,6 +2,7 @@
 import { store } from './data-service.js';
 import { can } from './auth.js';
 import { audit } from './services.js';
+import { applyRegistrationFee } from './clinical.js';
 
 const digits = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 export const ageFromDob = (dob) => { if (!dob) return null; const d = new Date(dob + 'T00:00:00'); const n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--; return a; };
@@ -36,7 +37,8 @@ export function validatePatient(d) {
 
 const fmtPhone = (p) => { const x = digits(p); return x ? `+91 ${x.slice(0, 5)} ${x.slice(5)}` : ''; };
 
-export function registerPatient(d, user) {
+/** `registrationPay` (optional): payment for the one-time registration fee, collected in the same transaction. */
+export function registerPatient(d, user, { registrationPay = null } = {}) {
   if (!can('patient.register', user)) throw new Error('You are not allowed to register patients.');
   const errs = validatePatient(d); if (Object.keys(errs).length) throw new Error(Object.values(errs)[0]);
   return store.transaction(() => {
@@ -45,6 +47,7 @@ export function registerPatient(d, user) {
       phone: fmtPhone(d.phone), altPhone: d.altPhone ? fmtPhone(d.altPhone) : '', address: d.address.trim(), city: d.city || 'Hosur', pincode: d.pincode || '', guardianName: d.guardianName || '',
       bloodGroup: d.bloodGroup || '', allergies: d.allergies || '', registeredAt: new Date().toISOString(), registeredBy: user.id, active: true });
     audit(user, 'PATIENT_REGISTERED', 'PATIENT', id, `${p.uhid} · ${p.name}`);
+    applyRegistrationFee(p, registrationPay, user); // registration fee (when set): paid now, or due at the first OP visit / admission
     return p;
   });
 }

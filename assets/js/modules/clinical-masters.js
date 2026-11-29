@@ -23,19 +23,19 @@ export function render(view, params, query) {
   };
 
   const doctors = (h) => {
-    h.innerHTML = `<div class="row-between mb-2"><span class="muted small">Fees apply from the next visit. The free follow-up window counts from the last paid visit to the same doctor.</span><button class="btn btn-primary btn-sm" data-add>${icon('plus')}Add doctor</button></div>
-      <div class="table-scroll"><table class="table"><thead><tr><th>Doctor</th><th>Department</th><th>Room & hours</th><th class="ta-right">New</th><th class="ta-right">Revisit</th><th class="ta-right">Free follow-up</th><th class="ta-right">IP visit</th><th>Login</th><th>Status</th><th></th></tr></thead><tbody>
+    h.innerHTML = `<div class="row-between mb-2"><span class="muted small">Fees apply from the next visit. A return to the same department within ${cs().op.freeReturnHours ?? 48} h of a paid consultation has no consultation fee (set in Rules &amp; payers).</span><button class="btn btn-primary btn-sm" data-add>${icon('plus')}Add doctor</button></div>
+      <div class="table-scroll"><table class="table"><thead><tr><th>Doctor</th><th>Department</th><th>Room & hours</th><th class="ta-right">New</th><th class="ta-right">Revisit</th><th class="ta-right">IP visit</th><th>Login</th><th>Status</th><th></th></tr></thead><tbody>
       ${store.all('doctors').map((d) => `<tr><td><div class="cell-main">${esc(d.name)}</div><div class="cell-sub">${esc(d.qualification)} · ${esc(d.registrationNo)}</div></td><td>${esc(deptName(d.departmentId))}</td><td>${esc(d.room)} · ${esc(d.start)}–${esc(d.end)}<div class="cell-sub">${d.days.map((x) => DAYS[x]).join(', ')}</div></td>
-        <td class="ta-right">${fmtINR(d.fees.new, true)}</td><td class="ta-right">${fmtINR(d.fees.revisit, true)}</td><td class="ta-right">${d.followUpDays} days</td><td class="ta-right">${fmtINR(d.ipVisitFee, true)}</td>
+        <td class="ta-right">${fmtINR(d.fees.new, true)}</td><td class="ta-right">${fmtINR(d.fees.revisit, true)}</td><td class="ta-right">${fmtINR(d.ipVisitFee, true)}</td>
         <td class="small">${d.userId ? esc(store.get('users', d.userId)?.username || '') : '<span class="muted">—</span>'}</td><td>${d.active ? '<span class="badge badge-success"><span class="dot"></span>Active</span>' : '<span class="badge badge-muted"><span class="dot"></span>Inactive</span>'}</td><td><button class="btn btn-ghost btn-sm" data-edit="${d.id}">${icon('pencil')}</button></td></tr>`).join('')}</tbody></table></div>`;
     const edit = (d) => {
-      const isNew = !d; d = d || { name: 'Dr. ', departmentId: 'DEP-01', qualification: '', registrationNo: '', room: '', fees: { new: 400, revisit: 250 }, followUpDays: cs().op.defaultFollowUpDays, ipVisitFee: 500, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '13:00', userId: null, active: true };
+      const isNew = !d; d = d || { name: 'Dr. ', departmentId: 'DEP-01', qualification: '', registrationNo: '', room: '', fees: { new: 400, revisit: 250 }, ipVisitFee: 500, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '13:00', userId: null, active: true };
       const docUsers = store.all('users').filter((x) => x.role === 'DOCTOR');
       const m = openModal({ title: isNew ? 'Add doctor' : `Edit ${d.name}`, size: 'lg', body: `<form class="form-grid">
         <div class="field col-6"><label>Name</label><input class="input" name="name" value="${esc(d.name)}"></div><div class="field col-6"><label>Department</label><select class="input" name="departmentId">${store.all('departments').map((x) => `<option value="${x.id}" ${x.id === d.departmentId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
         <div class="field col-6"><label>Qualification</label><input class="input" name="qualification" value="${esc(d.qualification)}"></div><div class="field col-3"><label>Registration no.</label><input class="input" name="registrationNo" value="${esc(d.registrationNo)}"></div><div class="field col-3"><label>OP room</label><input class="input" name="room" value="${esc(d.room)}"></div>
         <div class="field col-3"><label>New visit fee</label><input class="input" type="number" min="0" name="new" value="${d.fees.new}"></div><div class="field col-3"><label>Revisit fee</label><input class="input" type="number" min="0" name="revisit" value="${d.fees.revisit}"></div>
-        <div class="field col-3"><label>Free follow-up (days)</label><input class="input" type="number" min="0" name="followUpDays" value="${d.followUpDays}"></div><div class="field col-3"><label>IP visit fee</label><input class="input" type="number" min="0" name="ipVisitFee" value="${d.ipVisitFee}"></div>
+        <div class="field col-6"><label>IP visit fee</label><input class="input" type="number" min="0" name="ipVisitFee" value="${d.ipVisitFee}"></div>
         <div class="field col-6"><label>OP days</label><div class="row">${DAYS.map((x, i) => `<label class="check"><input type="checkbox" name="day${i}" ${d.days.includes(i) ? 'checked' : ''}> ${x}</label>`).join('')}</div></div>
         <div class="field col-3"><label>From</label><input class="input" type="time" name="start" value="${d.start}"></div><div class="field col-3"><label>To</label><input class="input" type="time" name="end" value="${d.end}"></div>
         <div class="field col-6"><label>Linked login (Doctor role)</label><select class="input" name="userId"><option value="">None</option>${docUsers.map((x) => `<option value="${x.id}" ${x.id === d.userId ? 'selected' : ''}>${esc(x.name)} (${esc(x.username)})</option>`).join('')}</select></div>
@@ -44,10 +44,10 @@ export function render(view, params, query) {
           const f = m.el.querySelector('form'); const v = (k) => f[k].value;
           try {
             if (!v('name').replace(/^Dr\.?\s*/, '').trim()) throw new Error('Enter the doctor’s name.');
-            if ([v('new'), v('revisit'), v('ipVisitFee'), v('followUpDays')].some((x) => x === '' || Number(x) < 0)) throw new Error('Fees and days must be zero or more.');
+            if ([v('new'), v('revisit'), v('ipVisitFee')].some((x) => x === '' || Number(x) < 0)) throw new Error('Fees must be zero or more.');
             const days = DAYS.map((_, i) => i).filter((i) => f['day' + i].checked);
             const patch = { name: v('name').trim(), departmentId: v('departmentId'), qualification: v('qualification').trim(), registrationNo: v('registrationNo').trim(), room: v('room').trim(), fees: { new: Number(v('new')), revisit: Number(v('revisit')) },
-              followUpDays: Number(v('followUpDays')), ipVisitFee: Number(v('ipVisitFee')), days, start: v('start'), end: v('end'), userId: v('userId') || null, active: f.active.checked };
+              ipVisitFee: Number(v('ipVisitFee')), days, start: v('start'), end: v('end'), userId: v('userId') || null, active: f.active.checked };
             save(() => { if (isNew) store.insert('doctors', { id: store.nextId('doctors', 'DOC-', 2), phone: '', ...patch }); else Object.assign(store.get('doctors', d.id), patch); }, 'Doctor saved.', isNew ? 'DOCTOR_ADDED' : 'DOCTOR_UPDATED', d.id || 'new', `${patch.name} new ₹${patch.fees.new} revisit ₹${patch.fees.revisit}`);
             c(); draw();
           } catch (e) { toast(e.message, 'error'); }
@@ -114,11 +114,12 @@ export function render(view, params, query) {
   const rules = (h) => {
     const c = cs();
     h.innerHTML = `<div class="grid grid-2"><form class="card" data-r><header class="card-head"><h2>OP rules</h2></header><div class="card-body form-grid">
-        <div class="field col-6"><label>Emergency consultation fee (₹)</label><input class="input" type="number" min="0" name="emergencyFee" value="${c.op.emergencyFee}"></div><div class="field col-6"><label>Default free follow-up (days)</label><input class="input" type="number" min="0" name="defaultFollowUpDays" value="${c.op.defaultFollowUpDays}"></div>
+        <div class="field col-6"><label>Emergency consultation fee (₹)</label><input class="input" type="number" min="0" name="emergencyFee" value="${c.op.emergencyFee}"></div><div class="field col-6"><label>Free return to same department within (hours)</label><input class="input" type="number" min="0" name="freeReturnHours" value="${c.op.freeReturnHours ?? 48}"></div>
+        <div class="field col-6"><label>Registration fee — first registration only (₹)</label><input class="input" type="number" min="0" name="registrationFee" data-optional value="${c.op.registrationFee ?? ''}" placeholder="Not set"><div class="field-hint">Leave empty until the amount is agreed; no fee is collected while it is empty.</div></div>
         <div class="field col-6"><label>Skipped token moves back (places)</label><input class="input" type="number" min="1" name="skipPlaces" value="${c.op.skipPlaces}"></div><div class="field col-6"><label>Skips before no-show</label><input class="input" type="number" min="0" name="maxSkips" value="${c.op.maxSkips}"></div>
         <div class="field col-6"><label>Token display refresh (sec)</label><input class="input" type="number" min="5" name="displayRefreshSec" value="${c.op.displayRefreshSec}"></div></div></form>
       <form class="card" data-r><header class="card-head"><h2>IP & cashier rules</h2></header><div class="card-body form-grid">
-        <div class="field col-6"><label>Check-out hour (discharge day free before)</label><input class="input" type="number" min="0" max="23" name="checkoutHour" value="${c.ip.checkoutHour}"></div><div class="field col-6"><label>Low-deposit alert above (₹)</label><input class="input" type="number" min="0" name="lowDepositMargin" value="${c.ip.lowDepositMargin}"></div>
+        <div class="field col-6"><label>Extra time up to (hours) = half day</label><input class="input" type="number" min="0" max="24" step="0.5" name="halfDayMaxHours" value="${c.ip.halfDayMaxHours ?? 8}"><div class="field-hint">After the completed 24-hour blocks: up to this = half day, more = full day.</div></div><div class="field col-6"><label>Low-deposit alert above (₹)</label><input class="input" type="number" min="0" name="lowDepositMargin" value="${c.ip.lowDepositMargin}"></div>
         <div class="field col-6"><label>Cash counter opening float (₹)</label><input class="input" type="number" min="0" name="openingFloat" value="${c.cashier.openingFloat}"></div><div class="field col-6"><label>Cash variance tolerance (₹)</label><input class="input" type="number" min="0" name="varianceTolerance" value="${c.cashier.varianceTolerance}"></div>
         <div class="col-12 muted small">Discount limit for staff (${store.ph().discountLimits?.staffPct ?? 10}%) is shared with pharmacy billing and set in Settings → Pharmacy & Billing.</div></div></form></div>
       <button class="btn btn-primary mt-2" data-saverules>${icon('save')}Save rules</button>
@@ -127,10 +128,12 @@ export function render(view, params, query) {
         ${card('Corporate tie-ups', `<ul class="list-plain">${c.corporates.map((t) => `<li class="list-row"><span>${esc(t)}</span></li>`).join('')}</ul>${addRow('corp', 'Add company')}`)}</div>`;
     h.querySelector('[data-saverules]').onclick = () => {
       try {
-        const v = Object.fromEntries([...h.querySelectorAll('[data-r] input')].map((i) => [i.name, Number(i.value)]));
+        const v = Object.fromEntries([...h.querySelectorAll('[data-r] input')].filter((i) => !i.hasAttribute('data-optional')).map((i) => [i.name, Number(i.value)]));
+        const regRaw = h.querySelector('[name=registrationFee]').value.trim(); const regFee = regRaw === '' ? null : Number(regRaw);
+        if (regFee !== null && !(regFee > 0)) throw new Error('Registration fee must be more than zero, or left empty.');
         if (Object.values(v).some((x) => !(x >= 0))) throw new Error('Values must be zero or more.');
-        if (v.checkoutHour > 23) throw new Error('Check-out hour is 0–23.');
-        save(() => { ['emergencyFee', 'defaultFollowUpDays', 'skipPlaces', 'maxSkips', 'displayRefreshSec'].forEach((k) => { c.op[k] = v[k]; }); c.ip.checkoutHour = v.checkoutHour; c.ip.lowDepositMargin = v.lowDepositMargin; c.cashier.openingFloat = v.openingFloat; c.cashier.varianceTolerance = v.varianceTolerance; }, 'Rules saved.', 'CLINICAL_RULES_UPDATED', 'RULES', JSON.stringify(v));
+        if (v.halfDayMaxHours > 24) throw new Error('Half-day threshold must be 0–24 hours.');
+        save(() => { ['emergencyFee', 'freeReturnHours', 'skipPlaces', 'maxSkips', 'displayRefreshSec'].forEach((k) => { c.op[k] = v[k]; }); c.op.registrationFee = regFee; delete c.op.defaultFollowUpDays; c.ip.halfDayMaxHours = v.halfDayMaxHours; delete c.ip.checkoutHour; c.ip.lowDepositMargin = v.lowDepositMargin; c.cashier.openingFloat = v.openingFloat; c.cashier.varianceTolerance = v.varianceTolerance; }, 'Rules saved.', 'CLINICAL_RULES_UPDATED', 'RULES', JSON.stringify({ ...v, registrationFee: regFee }));
       } catch (e) { toast(e.message, 'error'); }
     };
     h.querySelectorAll('[data-addlist]').forEach((b) => { b.onclick = () => {

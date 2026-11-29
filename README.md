@@ -35,7 +35,7 @@ The login screen no longer lists these accounts, so type them in. To restore the
 | BRD module | Status |
 |---|---|
 | 01 Patient Management | Done — registration, unique Patient ID (`NH-UH-…`), duplicate check, profile with visit history (pharmacy, OP visits, admissions), patient card with barcode, "Register new patient" inside billing, OP and admission. |
-| 02 OP Management | Done — OP visit & token per doctor, free follow-up / revisit / emergency rules, vitals, doctor queue, case sheet & prescription, investigations billing, cancellation & refund, token display, OP register. |
+| 02 OP Management | Done — OP visit & token per doctor, one-time registration fee, 48-hour free return per department / revisit / emergency rules, vitals, doctor queue, case sheet & prescription, investigations billing, cancellation & refund, token display, OP register. |
 | 03 IP Management | Done — bed board, admission wizard, transfers, deposits, auto bed & nursing charges, services, ward indents (pharmacy issue / return), rounds & nursing notes, Insurance / TPA pre-auth & claims, discharge clearances, summary, final bill & settlement. |
 | 04 Pharmacy Management | Done — counter sale to a **registered patient (Patient ID)** or a **walk-in customer**, prescription details, returns, counter closing. |
 | 05 Store Management | Done — supplier receipts go to the **Central Store**; **Store → Pharmacy** transfers move stock in one step (Store −qty, Pharmacy +qty); only Pharmacy stock can be billed. Full transfer history and printable transfer note. |
@@ -129,13 +129,16 @@ Navigation: **Billing · Pharmacy → Pharmacy Sale · Pharmacy Bills · Sales R
 
 ## Modules 2 & 3 — Outpatient (OP) and Inpatient (IP)
 
+Step-by-step learning guide with swimlanes, status diagrams, ER diagrams and worked billing examples: [`docs/OP_IP_FIELD_GUIDE.md`](docs/OP_IP_FIELD_GUIDE.md).
+
 **OP workflow.** Find / register patient → *New OP Visit* (doctor, visit type worked out automatically, fee collected) → OP sheet generated once the fee is paid, token per doctor per day (`GM-012`); only doctors available today can be chosen and only paid visits join the queue → patient's name and token appear on the display; the OP sheet is handed to the attendant at the doctor's room → vitals by the nurse (optional) → *Doctor Queue* (emergency first, then token order; skip moves a token back, repeated skips mark a no-show) → case sheet: complaints, history, examination, diagnosis, prescription from the pharmacy list, investigations, advice, follow-up → *Complete* (investigations become an unpaid OP services bill at the counter) or *Advise admission* (front office is notified). Printouts: OP sheet with token, prescription, OP receipt (a paid test receipt is shown at the lab). `#/op/display` is a full-screen board showing each doctor's current and next tokens with patient names.
 
 **IP workflow.** Two routes: *OP → IP* (doctor advises admission during the consultation) and *Direct IP* (patient comes straight for admission). *Admit Patient* (patient & consultant → bed → payer & advance deposit) → admission form, wristband (red border = allergy), deposit receipt → during the stay: rounds (each round posts a consultant-visit charge), vitals / nursing notes, services from the tariff, ward indents (nurse raises → pharmacy issues FEFO → value posts to the bill), ward returns (stock back + bill credit), bed transfers, extra deposits, interim bill → doctor initiates discharge → pharmacy and nursing clearance → doctor finalises the discharge summary → billing makes the final bill (discount rule, payer split) → TPA final approval (insurance) → settle (collect balance or refund excess deposit) → discharge (bed goes to Cleaning; the nurse marks it ready).
 
 **Rules implemented**
-- *Free follow-up*: a visit to the same doctor within the doctor's follow-up window (default 7 days) of the last paid visit is free — once per paid visit; otherwise *Revisit* fee; emergency fee for emergency visits.
-- *Bed charges are derived, not posted*: each calendar day is charged at the bed occupied at the end of that day (bed + nursing rate of that category); the discharge day is free before the check-out hour (default 12:00). Frozen in the final bill.
+- *Registration fee* (one time): charged only at a patient's first registration, never again, and kept separate from the consultation fee (its own receipt, source `REG`). The amount is configurable (Super Admin → Doctors, Beds & Tariff → Rules & payers) and ships **unset**; while unset no fee is collected. Registered by a cash role → collected on the registration page; registered by pharmacy or from inside a visit/admission → marked due and collected with the first OP visit or admission (or from the patient profile). Patients registered before the fee was set are never charged.
+- *Consultation fee, 48-hour free return*: a return to the **same department** within 48 hours of the patient's last **paid** consultation in that department has no consultation fee (a free return does not restart the 48 hours). After 48 hours the fee applies: the doctor's revisit fee if the patient has seen that doctor before, otherwise the new-visit fee. Emergency fee for emergency visits. The 48 h is configurable.
+- *Bed charges in 24-hour blocks, derived not posted*: counted from the admission time. Every completed 24 hours = 1 day. Leftover time (or a stay shorter than 24 hours): **up to and including 8 hours = half day, more than 8 hours = full day** (e.g. 24 h + 5 h = 1.5 days, 24 h + 9 h = 2 days, 6 h stay = 0.5 day). Bed transfers: each block is shared between bed categories by the hours spent in each, so no block is charged twice (e.g. 30 h ICU then 20 h ward = ICU 1.25 + ward 1.25 days). Nursing follows the same days. Frozen in the final bill.
 - *Payer split* (`clinical-rules.js`): claimable = net − non-payable items; co-pay % on claimable; insurer / company pays up to the approved amount; the patient pays the rest. Medical consumables and admission / MRD / attender-diet charges are non-payable.
 - *Discounts*: the same 10% staff limit as pharmacy. Above it the OP / IP bill is held and a request goes to the Super Admin (*Billing Approvals* and the main *Approvals* inbox).
 - *OP refunds* of paid fees (cancelled visits) need Super Admin approval; the cashier pays out the approved refund from their own counter.
@@ -145,7 +148,7 @@ Navigation: **Billing · Pharmacy → Pharmacy Sale · Pharmacy Bills · Sales R
 
 | File | Purpose |
 |------|---------|
-| `assets/js/clinical-rules.js` | Pure rules shared with the generator: bed-day plan, payer split, service pricing, visit policy, vitals flags |
+| `assets/js/clinical-rules.js` | Pure rules shared with the generator: 24-hour block bed billing, payer split, service pricing, 48-hour visit policy, vitals flags |
 | `assets/js/clinical.js` | Masters lookups, receipt ledger, approval requests, hospital cash closing |
 | `assets/js/op.js` · `ip.js` · `hospital-approvals.js` | OP and IP transactions (one store transaction each), Super Admin decisions |
 | `modules/op-desk.js` · `op-visit.js` · `op-queue.js` | OP Desk, register, token display · new visit, consultation, prints · doctor queue |

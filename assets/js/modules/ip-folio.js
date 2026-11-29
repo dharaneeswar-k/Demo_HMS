@@ -128,7 +128,7 @@ export function renderFolio(view, params, query) {
     if (tab === 'beds') {
       const ss = staysOf(a.id);
       h.innerHTML = `<ul class="timeline">${ss.map((s) => `<li><span class="tl-dot ${s.to ? 'info' : 'success'}">${icon('bed-double')}</span><strong>${esc(bedCode(s.bedId))} · ${esc(categoryLabel(s.category))}</strong><p>${fmtDateTime(s.from)} → ${s.to ? fmtDateTime(s.to) : '<strong>now</strong>'} · ${esc(s.reason)}</p><p class="tiny">${esc(userName(s.by))}</p></li>`).join('')}</ul>
-        <p class="muted small">Billing rule: each calendar day is charged at the bed occupied at the end of that day; the discharge day is free when the patient leaves before ${store.all('clinicalSettings').ip.checkoutHour}:00.</p>`;
+        <p class="muted small">Billing rule: bed and nursing are charged in 24-hour blocks from the admission time. Each completed 24 hours = 1 day; leftover time up to ${store.all('clinicalSettings').ip.halfDayMaxHours ?? 8} hours = half a day, more = a full day. When the patient changes bed, a block is shared between the beds by the hours spent in each.</p>`;
     }
     if (tab === 'notes') {
       const ns = [...a.notes].sort((x, y) => y.at.localeCompare(x.at));

@@ -8,7 +8,7 @@ import { businessDate } from './pharmacy-calc.js';
 import { PHARMACY, fefoBatches, medicineStock, medName, batchBalance } from './calculations.js';
 import { r2 } from './pricing.js';
 import { bedDayPlan, bedChargeLines, payerSplit } from './clinical-rules.js';
-import { cs, doctor, service, patient, bed, bedCategories, addReceipt, netReceived, receiptsFor, createRequest, discountNeedsApproval, yearOf, dayKey, hourOf, label } from './clinical.js';
+import { cs, doctor, service, patient, bed, bedCategories, addReceipt, netReceived, receiptsFor, createRequest, discountNeedsApproval, yearOf, dayKey, label, registrationDue, collectRegistrationFee } from './clinical.js';
 
 const now = () => new Date().toISOString();
 export const OPEN_STATES = ['ADMITTED', 'DISCHARGE_INITIATED', 'BILL_FINALISED'];
@@ -51,7 +51,7 @@ export function bedSummary() {
 
 /** Bill lines: derived bed + nursing days, plus posted charges (indents, rounds, services), up to a time. */
 export function billLines(adm, { upTo = now(), final = false } = {}) {
-  const plan = bedDayPlan(staysOf(adm.id), upTo, { checkoutHour: Number(cs().ip.checkoutHour) || 12, final, dayKey, hourOf });
+  const plan = bedDayPlan(staysOf(adm.id), upTo, { halfDayMaxHours: Number(cs().ip.halfDayMaxHours ?? 8) });
   const bedLines = bedChargeLines(plan, bedCategories()).map((l) => ({ ...l, nonPayable: false }));
   const ch = chargesOf(adm.id).filter((c) => !c.reversed && c.at <= upTo).map((c) => ({ group: c.group, description: c.description, qty: c.qty, rate: c.rate, amount: c.amount, nonPayable: !!c.nonPayable, at: c.at, chargeId: c.id }));
   return [...bedLines, ...ch];
@@ -120,6 +120,8 @@ export function admit({ patientId, doctorId, bedId, admissionType = 'PLANNED', o
   if (payer.type === 'INSURANCE' && (!payer.tpaId || !payer.insurer || !String(payer.policyNo || '').trim())) throw new Error('Enter the TPA, insurer and policy number.');
   if (payer.type === 'CORPORATE' && !payer.corporate) throw new Error('Select the corporate company.');
   const coPay = Number(payer.coPayPct) || 0; if (coPay < 0 || coPay > 100) throw new Error('Co-pay must be 0–100%.');
+  const regDue = registrationDue(p); // one-time registration fee (first visit) collected as its own receipt
+  if (regDue > 0 && !(Number(deposit?.amount) >= regDue)) throw new Error(`Collect the one-time registration fee of ₹${regDue} (it is collected before the deposit).`);
   return store.transaction(() => {
     const id = store.nextId('ipAdmissions', `IPA-${yearOf()}-`);
     const adm = store.insert('ipAdmissions', {
@@ -137,6 +139,7 @@ export function admit({ patientId, doctorId, bedId, admissionType = 'PLANNED', o
     const adm1 = store.all('services').find((s) => s.code === 'ADM' && s.active);
     if (adm1) insertCharge(adm, { group: adm1.group, serviceId: adm1.id, description: adm1.name, qty: 1, rate: adm1.rate, nonPayable: adm1.nonPayable, source: 'ADMISSION' }, user);
     if (opVisitId) { const v = store.get('opVisits', opVisitId); if (v) { v.admissionId = id; if (v.status !== 'COMPLETED') v.status = 'REFERRED_IP'; } }
+    if (regDue > 0) { collectRegistrationFee(p, { ...deposit, amount: regDue, tendered: null }, user); deposit = { ...deposit, amount: r2(Number(deposit.amount) - regDue), tendered: null }; }
     if (deposit && Number(deposit.amount) > 0) addReceipt({ kind: 'DEPOSIT', source: 'IP', refType: 'IP_ADMISSION', refId: id, patientId, mode: deposit.mode, amount: deposit.amount, tendered: deposit.tendered, reference: deposit.reference || '', note: 'Advance at admission' }, user);
     notify({ type: 'IP_ADMITTED', category: 'Admission', severity: 'info', title: `New admission — ${b.code}`, message: `${p.name} admitted under ${d.name}: ${diagnosis.trim()}.`, refType: 'IP_ADMISSION', refId: id, targetRoles: ['NURSE', 'DOCTOR'] });
     audit(user, 'IP_ADMITTED', 'IP_ADMISSION', id, `${p.uhid} · bed ${b.code} · ${payer.type}`);
