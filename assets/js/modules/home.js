@@ -49,6 +49,7 @@ export function render(view) {
     ret: tile('#/pharmacy/returns', 'undo-2', 'Return / Refund', 'Take back medicines from a bill', 'warning'),
     close: tile('#/pharmacy/closing', 'lock', 'Counter Closing', closingFor(today, u.id) ? 'Your counter is closed today' : 'Count cash and submit', 'purple', null, closingFor(today, u.id) ? { text: 'Closed today', tone: 'success' } : null),
     approvals: tile('#/approvals', 'inbox', 'Approvals', 'Nothing waiting', approvals.length ? 'danger' : 'success', null, approvals.length ? { text: `${approvals.length} waiting`, tone: 'danger' } : null),
+    corrections: (() => { const n = store.all('adjustments').filter((a) => String(a.status).startsWith('PENDING')).length; return tile('#/adjustments', 'scale', 'Stock Corrections', 'Approve or reject stock corrections', n ? 'danger' : 'teal', null, n ? { text: `${n} to approve`, tone: 'danger' } : null); })(),
     reports: tile('#/reports', 'bar-chart-3', 'Reports', 'Sales, stock and expiry reports', 'info'),
     closings: tile('#/pharmacy/closing-report', 'clipboard-list', 'Day Closings', 'Cash and collection by staff', 'purple'),
     sales: tile('#/pharmacy', 'trending-up', 'Sales Today', 'Charts and payment modes', 'teal'),
@@ -87,7 +88,7 @@ export function render(view) {
         : role === 'LAB' ? [T.lab, T.labReports, T.kits, T.findPatient]
           : role === 'SERVICE_COUNTER' ? [T.svc, T.findPatient]
             : role === 'MRD' ? [T.mrd, T.dsum, T.labReports, T.findPatient]
-              : role === 'ADMIN' ? [T.labTests, T.addTest, T.labReports, T.audit]
+              : role === 'ADMIN' ? [T.corrections, T.labTests, T.addTest, T.labReports, T.audit]
               : [T.bill, T.findPatient, T.find, T.ret, T.close, T.shift];
 
   // ---------------- numbers ----------------

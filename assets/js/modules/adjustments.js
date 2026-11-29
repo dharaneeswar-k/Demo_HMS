@@ -28,7 +28,7 @@ export function render(view, params, query) {
   view.innerHTML = `
     <div class="page-head inv-top-bar">
       <div>
-        <p class="muted" style="margin:0">Every correction needs a reason and creates a verified ledger entry. Sensitive corrections (&gt; ${store.settings().approval.adjustmentQtyThreshold} units or &gt; ${fmtINR(store.settings().approval.adjustmentValueThreshold, true)}) require owner approval.</p>
+        <p class="muted" style="margin:0">Every correction needs a reason and creates a verified ledger entry. Every correction is approved by the <strong>Admin</strong> or the <strong>Owner</strong> — the store and the pharmacy raise it, stock changes only after approval. Corrections over ${store.settings().approval.adjustmentQtyThreshold} units or ${fmtINR(store.settings().approval.adjustmentValueThreshold, true)} are marked high value.</p>
       </div>
       <div class="page-actions">
         <button class="btn btn-secondary" data-export>${icon('download')}Export CSV</button>
@@ -40,9 +40,11 @@ export function render(view, params, query) {
       <button type="button" class="inv-zone-card ${current === 'pending' ? 'active' : ''}" data-go-tab="pending">
         <div class="inv-zone-ic ${toDecide.length ? 'tone-warn' : 'tone-ok'}">${zoneSVG('requests')}</div>
         <div class="inv-zone-body">
-          <span class="inv-zone-lbl">Awaiting Your Decision</span>
+          ${can('adjustment.approve') ? `<span class="inv-zone-lbl">Awaiting Your Decision</span>
           <strong class="inv-zone-val">${fmtNum(toDecide.length)}</strong>
-          <span class="inv-zone-sub">${toDecide.length ? 'Approve or reject below' : 'No actions pending'}</span>
+          <span class="inv-zone-sub">${toDecide.length ? 'Approve or reject below' : 'No actions pending'}</span>` : `<span class="inv-zone-lbl">My Corrections Waiting</span>
+          <strong class="inv-zone-val">${fmtNum(listAll.filter((a) => a.status.startsWith('PENDING') && a.requestedBy === currentUser()?.id).length)}</strong>
+          <span class="inv-zone-sub">Sent to the Admin / Owner</span>`}
         </div>
       </button>
       <button type="button" class="inv-zone-card" data-go-tab="pending">
@@ -50,7 +52,7 @@ export function render(view, params, query) {
         <div class="inv-zone-body">
           <span class="inv-zone-lbl">Pending (All)</span>
           <strong class="inv-zone-val">${fmtNum(pendingAll.length)}</strong>
-          <span class="inv-zone-sub">Waiting manager / owner</span>
+          <span class="inv-zone-sub">Waiting for admin / owner</span>
         </div>
       </button>
       <button type="button" class="inv-zone-card ${current === 'approved' ? 'active' : ''}" data-go-tab="approved">
@@ -161,7 +163,7 @@ async function viewAdjustment(a, done) {
   const url = att ? await attachmentURL(att) : null;
   openModal({
     title: `Correction ${a.id}`, subtitle: `${esc(medName(a.medicineId))} · batch ${esc(b.batchNo)}`, size: 'md',
-    body: `<div class="row mb-2" style="gap:8px">${statePillFor(a.status)}${a.requiresOwner ? pillHTML('Owner approval required', 'purple', 'shield-alert') : ''}</div>
+    body: `<div class="row mb-2" style="gap:8px">${statePillFor(a.status)}${a.requiresOwner ? pillHTML('High value', 'purple', 'shield-alert') : ''}</div>
       ${dl([['System Qty', fmtNum(a.systemQty)], ['Physical Qty', fmtNum(a.physicalQty)], ['Difference', `<strong class="${a.difference < 0 ? 'text-danger' : 'text-success'}">${a.difference > 0 ? '+' : ''}${a.difference}</strong>`], ['Value impact', fmtINR(a.difference * b.ptr)],
         ['Reason', esc(a.reason)], ['Requested By', `${esc(userName(a.requestedBy))}<div class="cell-sub">${fmtDateTime(a.requestedAt)}</div>`], ['Decided By', a.approvedBy ? `${esc(userName(a.approvedBy))}<div class="cell-sub">${fmtDateTime(a.approvedAt)}</div>` : '—'],
         ['Stock Movement', a.movementId ? `<a href="#/movements?ref=${a.id}" class="mono">${a.movementId}</a>` : '—']])}
@@ -214,7 +216,7 @@ export function newAdjustment(pre, done) {
     if (b && diff) {
       const owner = adjustmentNeedsOwner(b, diff);
       const self = owner ? can('adjustment.approve.exceptional') : can('adjustment.approve');
-      pol.innerHTML = `<div class="alert ${owner ? 'alert-info' : self ? 'alert-success' : 'alert-warning'}">${icon(owner ? 'shield-alert' : self ? 'check-circle-2' : 'hourglass')}<div>Value impact <strong>${fmtINR(diff * b.ptr)}</strong>. ${owner ? (self ? 'Sensitive adjustment — you are the approving authority; it will be posted on submission.' : 'Sensitive adjustment — will be sent to the <strong>Hospital Owner</strong> for approval.') : self ? 'Routine adjustment within your authority — it will be approved and posted immediately.' : 'Will be sent to the <strong>Pharmacy Manager</strong> for approval.'}</div></div>`;
+      pol.innerHTML = `<div class="alert ${owner ? 'alert-info' : self ? 'alert-success' : 'alert-warning'}">${icon(owner ? 'shield-alert' : self ? 'check-circle-2' : 'hourglass')}<div>Value impact <strong>${fmtINR(diff * b.ptr)}</strong>. ${self ? 'You approve corrections — it will be posted on submission.' : `Will be sent to the <strong>Admin / Owner</strong> for approval${owner ? ' (high value)' : ''}. Stock changes only after they approve.`}</div></div>`;
     } else pol.innerHTML = '';
     refreshIcons(pol);
   };
@@ -246,7 +248,7 @@ export function newAdjustment(pre, done) {
           store.insert('attachments', { id: attachmentId, grnId: null, category: 'ADJUSTMENT', name: file.name, type: file.type, size: file.size, src: null, storage: 'idb', validation: 'PHOTO_UPLOADED', uploadedBy: user.id, uploadedAt: new Date().toISOString() });
         }
         const a = requestAdjustment({ batchId, physicalQty: d.physicalQty, reason: d.reason, notes: d.notes, attachmentId, locationId: locSel() }, user);
-        toast(a.status === 'APPROVED' ? `${a.id} approved and posted. Inventory updated.` : `${a.id} submitted for ${a.requiresOwner ? 'owner' : 'manager'} approval.`, a.status === 'APPROVED' ? 'success' : 'info');
+        toast(a.status === 'APPROVED' ? `${a.id} approved and posted. Inventory updated.` : `${a.id} sent to the Admin / Owner for approval.`, a.status === 'APPROVED' ? 'success' : 'info');
         close(); done?.();
       } catch (err) { toast(err.message, 'error'); }
     } }]
