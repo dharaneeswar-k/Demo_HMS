@@ -15,19 +15,25 @@ import { bed as bedOf, ward as wardOf, doctorName } from '../clinical.js';
 import { businessDate } from '../pharmacy-calc.js';
 import { patientAge } from '../patients.js';
 import { attachmentURL } from '../attachment-store.js';
-import { badge, dataTable, openModal, confirmDialog, kpi, tabs, combo, exportTable } from '../components.js';
+import { badge, dataTable, openModal, confirmDialog, tabs, combo, exportTable } from '../components.js';
 import { toast } from '../notifications.js';
 import { barcodeSVG } from '../barcode.js';
 import { letterhead, docMeta, signBlock } from '../docs.js';
 import { setMeta } from '../app.js';
 import { esc, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons, ymd } from '../utils.js';
 import { icon, emptyState } from './lab/bi.js';
+import { containerSVG, tubeInfo } from './lab/ui.js';
+import { pillHTML } from '../store-svg.js';
 
 const pat = (id) => store.get('patients', id);
 const srcTag = (v) => `<span class="tag tag-${SOURCE[v.source].tone}">${icon(SOURCE[v.source].icon, 'ic-inline')} ${SOURCE[v.source].short}</span>`;
 const prTag = (v) => (v.priority === 'ROUTINE' ? '' : `<span class="tag tag-${PRIORITY[v.priority].tone} strong">${PRIORITY[v.priority].label}</span>`);
-const vBadge = (v) => { const [l, t] = VSTATUS[visitStatus(v)]; return `<span class="badge badge-${t}"><span class="dot"></span>${l}</span>`; };
-const tubeChip = (t) => { const c = containers()[t.container]; return `<span class="tube-chip" style="--tc:${c.color}"><i></i>${esc(c.label.split(' — ')[0])}</span>`; };
+const vBadge = (v) => {
+  const [l, t] = VSTATUS[visitStatus(v)];
+  const tone = t === 'success' ? 'ok' : t === 'warning' ? 'warn' : t === 'danger' ? 'danger' : t === 'info' ? 'info' : 'neutral';
+  return pillHTML(l, tone);
+};
+const tubeChip = (t) => `<span class="tube-chip">${containerSVG(t.container, 'xs')}${esc(tubeInfo(t.container).name)}</span>`;
 const mins = (a, b = new Date().toISOString()) => Math.round((new Date(b) - new Date(a)) / 60000);
 const ageTxt = (m) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} m` : `${Math.floor(m / 1440)} d`);
 const byQueue = (a, b) => priorityRank(a) - priorityRank(b) || (a.token || 0) - (b.token || 0) || a.createdAt.localeCompare(b.createdAt);
@@ -35,18 +41,81 @@ const byQueue = (a, b) => priorityRank(a) - priorityRank(b) || (a.token || 0) - 
 // =====================================================================================================
 export function renderLabels(view, params) {
   const v = visit(params.id); if (!v) { view.innerHTML = emptyState('tag', 'Not found'); return; }
-  const p = pat(v.patientId); const s = store.settings();
-  setMeta({ title: `Labels — SID ${v.sid}`, crumbs: [{ label: 'Laboratory', href: '#/lab' }, 'Labels'] });
-  view.innerHTML = `<div class="row mb-2 no-print" style="justify-content:center"><button class="btn btn-primary" data-print>${icon('printer')}Print labels & request sheet</button></div>
-    <div class="label-sheet">${tubesFor(v).filter((t) => t.orders.some((o) => o.status !== 'CANCELLED')).map((t) => `<div class="tube-label"><div class="tl-top"><strong>${esc(p.name.slice(0, 22))}</strong><span>${patientAge(p) ?? '—'}${esc(p.gender)}</span></div>
-      ${barcodeSVG(t.code, { height: 34 })}<div class="tl-code mono">${t.code}</div><div class="tl-bot"><span>${esc(t.orders.map((o) => svc(o.serviceId).code).join(' · '))}</span><span class="tl-c" style="--tc:${containers()[t.container].color}">${esc(t.container)}</span></div>
-      <div class="tl-bot"><span>${esc(p.uhid)}</span><span>${fmtDate(v.createdAt)}${v.priority !== 'ROUTINE' ? ' · ' + v.priority : ''}</span></div></div>`).join('')}</div>
-    <article class="doc mt-2">${letterhead('LAB REQUEST SHEET', { sub: SOURCE[v.source].label, code: v.sid })}
-      ${docMeta([['Patient', esc(p.name)], ['Patient ID', `<span class="mono">${esc(p.uhid)}</span>`], ['Age / Sex', `${patientAge(p) ?? '—'} Y / ${esc(p.gender)}`], ['Mobile', esc(p.phone)], ['Doctor', esc(v.doctor || 'Self')], ['Priority', PRIORITY[v.priority].label], ['Requested', fmtDateTime(v.createdAt)], [v.ipNo ? 'Ward / bed' : 'Token', v.ipNo ? `${esc(v.ward)} ${esc(v.bed)}` : String(v.token || '—')]])}
-      <table class="rc-table"><thead><tr><th>Tube</th><th>Container</th><th>Tests</th><th>Collected by / time</th></tr></thead><tbody>${tubesFor(v).map((t) => `<tr><td class="mono">${t.code}</td><td>${esc(containers()[t.container].label)}</td><td>${t.orders.map((o) => esc(o.name)).join('<br>')}</td><td>${t.collectedAt ? esc(userName(t.collectedBy)) + ' · ' + fmtDateTime(t.collectedAt) : ''}</td></tr>`).join('')}</tbody></table>
-      ${v.clinicalNotes ? `<p class="mt-2"><strong>Clinical notes:</strong> ${esc(v.clinicalNotes)}</p>` : ''}${signBlock([['Collected by', ''], ['Received in lab', '']])}</article>`;
-  view.querySelector('[data-print]').onclick = () => window.print();
+  const p = pat(v.patientId);
+  const activeTubes = tubesFor(v).filter((t) => t.orders.some((o) => o.status !== 'CANCELLED'));
+  setMeta({ title: `Labels — SID ${v.sid}`, crumbs: [{ label: 'Laboratory', href: '#/lab' }, { label: `SID ${v.sid}`, href: `#/lab/visit/${v.id}` }, 'Labels & Sheet'] });
+
+  let tab = 'all'; // 'all' | 'labels' | 'sheet'
+  view.innerHTML = `
+    <div class="lbl-bar no-print">
+      <a class="btn btn-ghost btn-sm" href="#/lab/visit/${v.id}">${icon('arrow-left')}Back to SID ${esc(v.sid)}</a>
+      <div class="seg" data-lbl-seg role="group" aria-label="View mode">
+        <button type="button" class="seg-btn active" data-v="all">All</button>
+        <button type="button" class="seg-btn" data-v="labels">Tube labels (${activeTubes.length})</button>
+        <button type="button" class="seg-btn" data-v="sheet">Request sheet</button>
+      </div>
+      <div class="lbl-bar-acts">
+        <button type="button" class="btn btn-primary" data-print-labels>${icon('printer')}Print tube labels (${activeTubes.length})</button>
+        <button type="button" class="btn btn-secondary" data-print-sheet>${icon('file-text')}Print request sheet</button>
+      </div>
+    </div>
+
+    <section class="lbl-section" data-sec="labels">
+      <div class="lbl-sec-head no-print">
+        <div><strong>Tube barcode labels</strong><span class="muted small">50 × 25 mm stickers · prints separately for barcode label printer</span></div>
+        <button type="button" class="btn btn-secondary btn-sm" data-print-labels>${icon('printer')}Print labels only</button>
+      </div>
+      <div class="card lbl-card">
+        <div class="label-sheet">${activeTubes.map((t) => `<div class="tube-label">
+          <div class="tl-top"><strong>${esc(p.name.slice(0, 22))}</strong><span>${patientAge(p) ?? '—'}${esc(p.gender)}</span></div>
+          ${barcodeSVG(t.code, { height: 28 })}
+          <div class="tl-code mono">${t.code}</div>
+          <div class="tl-bot"><span>${esc(t.orders.map((o) => svc(o.serviceId).code).join(' · '))}</span><span class="tl-c" style="--tc:${containers()[t.container].color}">${esc(t.container)}</span></div>
+          <div class="tl-bot"><span>${esc(p.uhid)}</span><span>${fmtDate(v.createdAt)}${v.priority !== 'ROUTINE' ? ' · ' + v.priority : ''}</span></div>
+        </div>`).join('')}</div>
+      </div>
+    </section>
+
+    <section class="lbl-section" data-sec="sheet">
+      <div class="lbl-sec-head no-print">
+        <div><strong>Lab request sheet</strong><span class="muted small">A4 portrait · prints separately for ward &amp; bench filing</span></div>
+        <button type="button" class="btn btn-secondary btn-sm" data-print-sheet>${icon('printer')}Print sheet only</button>
+      </div>
+      <article class="doc">${letterhead('LAB REQUEST SHEET', { sub: SOURCE[v.source].label, code: v.sid })}
+        ${docMeta([['Patient', esc(p.name)], ['Patient ID', `<span class="mono">${esc(p.uhid)}</span>`], ['Age / Sex', `${patientAge(p) ?? '—'} Y / ${esc(p.gender)}`], ['Mobile', esc(p.phone)], ['Doctor', esc(v.doctor || 'Self')], ['Priority', PRIORITY[v.priority].label], ['Requested', fmtDateTime(v.createdAt)], [v.ipNo ? 'Ward / bed' : 'Token', v.ipNo ? `${esc(v.ward)} ${esc(v.bed)}` : String(v.token || '—')]])}
+        <table class="rc-table"><thead><tr><th>Tube</th><th>Container</th><th>Tests</th><th>Collected by / time</th></tr></thead><tbody>${tubesFor(v).map((t) => `<tr><td class="mono">${t.code}</td><td>${esc(containers()[t.container].label)}</td><td>${t.orders.map((o) => esc(o.name)).join('<br>')}</td><td>${t.collectedAt ? esc(userName(t.collectedBy)) + ' · ' + fmtDateTime(t.collectedAt) : ''}</td></tr>`).join('')}</tbody></table>
+        ${v.clinicalNotes ? `<p class="mt-2"><strong>Clinical notes:</strong> ${esc(v.clinicalNotes)}</p>` : ''}${signBlock([['Collected by', ''], ['Received in lab', '']])}</article>
+    </section>`;
+
+  const syncView = () => {
+    view.querySelectorAll('[data-lbl-seg] .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === tab));
+    view.querySelector('[data-sec="labels"]').classList.toggle('hidden', tab === 'sheet');
+    view.querySelector('[data-sec="sheet"]').classList.toggle('hidden', tab === 'labels');
+    if (tab === 'labels' || tab === 'sheet') document.body.dataset.printTarget = tab;
+    else delete document.body.dataset.printTarget;
+  };
+
+  view.querySelectorAll('[data-lbl-seg] .seg-btn').forEach((b) => {
+    b.onclick = () => { tab = b.dataset.v; syncView(); };
+  });
+
+  const clearTarget = () => {
+    if (tab === 'labels' || tab === 'sheet') document.body.dataset.printTarget = tab;
+    else delete document.body.dataset.printTarget;
+  };
+  window.addEventListener('afterprint', clearTarget);
+
+  const printOnly = (target) => {
+    document.body.dataset.printTarget = target;
+    window.print();
+  };
+  view.querySelectorAll('[data-print-labels]').forEach((b) => { b.onclick = () => printOnly('labels'); });
+  view.querySelectorAll('[data-print-sheet]').forEach((b) => { b.onclick = () => printOnly('sheet'); });
   refreshIcons(view);
+  return () => {
+    window.removeEventListener('afterprint', clearTarget);
+    delete document.body.dataset.printTarget;
+  };
 }
 
 export function renderVisitReport(view, params, query = {}) {
@@ -106,7 +175,9 @@ export function renderOrderReport(view, params) { const o = store.get('orders', 
 // =====================================================================================================
 export function renderReportDesk(view, params, query) {
   let tab = query.tab || 'ready';
-  view.innerHTML = `<section class="card"><div class="row-between card-pad"><div data-tabs></div><div class="row"><div class="input-icon" style="width:280px">${icon('search')}<input class="input" data-q placeholder="SID, patient, mobile, Patient ID"></div><button class="btn btn-secondary btn-sm" data-csv>${icon('download')}CSV</button></div></div><div data-t></div></section>`;
+  view.innerHTML = `<div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Search, deliver, reprint and track lab reports across collection, verification and counter handover.</p></div>
+    <div class="page-actions"><button type="button" class="btn btn-secondary" data-csv>${icon('download')}Export CSV</button></div></div>
+    <section class="inv-workbench card"><div class="inv-seg-header" style="padding:10px 16px"><div data-tabs style="flex:1"></div><div class="toolbar inv-toolbar" style="border:0;padding:0"><div class="search" style="min-width:260px">${icon('search')}<input class="input" data-q placeholder="SID, patient, mobile, Patient ID"></div></div></div><div data-t></div></section>`;
   const cols = [
     { key: 'sid', label: 'SID', render: (v) => `<span class="mono strong">${v.sid}</span><div class="cell-sub">${fmtDateTime(v.createdAt)}</div>` },
     { key: 'patient', label: 'Patient', value: (v) => pat(v.patientId).name, render: (v) => `${esc(pat(v.patientId).name)}<div class="cell-sub">${esc(pat(v.patientId).phone)}</div>` },

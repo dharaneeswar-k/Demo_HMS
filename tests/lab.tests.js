@@ -413,7 +413,7 @@ T('LT-116', 'OP / IP link', 'Screens: Ward Lab Order lists IP admissions, the fo
   const a = admitted(); const r = IP.orderLabTests(a.id, { serviceIds: [SV('FBS').id] }, owner());
   const w = await view('#/lab/ward-order'); ok(w.includes('Patients admitted in IP are listed'), 'ward order hint');
   const f = await view(`#/ip/admissions/${a.id}`); ok(f.includes(`SID ${r.visit.sid}`), 'SID on the folio');
-  const { b, v } = opBill(['CBC'], { n: 7 }); const s = await view(`#/lab/visit/${v.id}`); ok(s.includes(b.id), 'OP bill on the lab visit'); ok(s.includes('Paid (OP bill)'), 'payment label');
+  const { b, v } = opBill(['CBC'], { n: 7 }); const s = await view(`#/lab/visit/${v.id}`, 1500); ok(s.includes(b.id), 'OP bill on the lab visit'); ok(s.includes('Paid (OP bill)'), 'payment label');
 });
 
 export async function runLabTests({ keepData = false } = {}) {

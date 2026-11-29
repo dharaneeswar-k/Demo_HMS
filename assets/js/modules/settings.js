@@ -30,7 +30,7 @@ export function render(view) {
   const ap = s.approval;
   const ph = store.ph();
   view.innerHTML = `
-    <div class="page-head"><div><p class="muted">${edit ? 'Configuration is stored as data — changing it here updates the whole application without code changes.' : 'Only the Hospital Owner can change system settings. You can view the current configuration and update your profile.'}</p></div>
+    <div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">${edit ? 'Configuration is stored as data — changing it here updates the whole application without code changes.' : 'Only the Hospital Owner can change system settings. You can view the current configuration and update your profile.'}</p></div>
       <div class="page-actions"><a class="btn btn-secondary" href="#/profile">${icon('user-round')}My profile</a>${edit ? `<button class="btn btn-primary" data-save>${icon('save')}Save settings</button>` : ''}</div></div>
     <div class="grid grid-2">
       ${card('Hospital Branding', `<div class="form-grid">
@@ -68,7 +68,7 @@ export function render(view) {
         <div class="field col-6"><label>Adjustment qty needing owner (units)</label><input class="input" type="number" min="0" data-an="adjustmentQtyThreshold" value="${ap.adjustmentQtyThreshold}" ${dis}></div>
         <div class="field col-6"><label>Adjustment value needing owner (₹)</label><input class="input" type="number" min="0" data-an="adjustmentValueThreshold" value="${ap.adjustmentValueThreshold}" ${dis}></div>
         <div class="col-6" style="align-self:end"><label class="switch"><input type="checkbox" data-a="notifyOwnerOnPost" ${ap.notifyOwnerOnPost ? 'checked' : ''} ${dis}> Notify owner when stock is posted</label></div>
-        <div class="col-12"><div class="ai-note">${icon('info')}<span>Routine receipts are verified and posted by the Pharmacy Manager. Only exceptions are escalated — the owner is not asked to approve every receipt.</span></div></div>
+        <div class="col-12"><div class="ai-note">${icon('info')}<span>Routine receipts are verified and posted by the Store in-charge. Only exceptions are escalated — the owner is not asked to approve every receipt.</span></div></div>
       </div>`)}
       ${card('Stock Locations', `<ul class="list-plain">${store.all('locations').map((l) => `<li class="list-row"><div><strong>${esc(l.name)}</strong> <span class="mono muted small">${esc(l.code)}</span>${l.id === s.defaultLocationId ? ' <span class="tag tag-success">Default</span>' : ''}<div class="cell-sub">${esc(l.description)}</div></div>
         ${edit ? `<label class="switch small"><input type="checkbox" data-loc="${l.id}" ${l.active ? 'checked' : ''} ${l.id === s.defaultLocationId ? 'disabled' : ''}> ${l.active ? 'Active' : 'Inactive'}</label>` : badge(l.active ? 'ACTIVE' : 'INACTIVE')}</li>`).join('')}</ul>

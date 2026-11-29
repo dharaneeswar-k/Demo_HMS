@@ -205,6 +205,31 @@ export function issueRequest(id, { packs = {}, note = '' }, user) {
     return r;
   });
 }
+/** The store sends lab supplies without a lab request (e.g. a weekly top-up from the Store Stock screen).
+ *  It is saved like an issued request, so the lab still confirms what arrived and shortages are caught the same way. */
+export function sendToLab({ lines, note = '' }, user) {
+  if (!canRunStore(user)) throw new Error('Only the store can send lab stock.');
+  lines = (lines || []).map((l) => ({ kitId: l.kitId, packs: Number(l.packs) })).filter((l) => l.kitId && l.packs);
+  if (!lines.length) throw new Error('Enter how many to send.');
+  if (lines.some((l) => !Number.isInteger(l.packs) || l.packs < 0)) throw new Error('Send whole packs only.');
+  const dup = lines.find((l, i) => lines.findIndex((x) => x.kitId === l.kitId) !== i); if (dup) throw new Error(`${item(dup.kitId).name} is in the list twice.`);
+  const out = [];
+  for (const l of lines) {
+    const k = item(l.kitId); if (!k) throw new Error('Unknown lab item.');
+    const pl = planIssue(l.kitId, l.packs);
+    if (pl.short > 0) throw new Error(`The store has only ${unitTxt(k, l.packs * k.packSize - pl.short)} of ${k.name} that is not expired.`);
+    out.push(...pl.lines);
+  }
+  return store.transaction(() => {
+    const at = now(); const id = store.nextId('labIndents', 'IND-');
+    out.forEach((x) => move({ kitId: x.kitId, loc: 'STORE', lotId: x.lotId, type: 'ISSUE_OUT', qty: -x.qty, ref: id, user, note: 'To lab (sent by store)', at }));
+    const r = store.insert('labIndents', { id, at, by: user.id, storeInitiated: true, urgent: false, note: note.trim(), status: 'ISSUED', lines,
+      issue: { at, by: user.id, note: note.trim(), packs: Object.fromEntries(lines.map((l) => [l.kitId, l.packs])), lines: out }, receive: null, reject: null });
+    audit(user, 'LAB_STOCK_SENT', 'LABINDENT', id, out.map((x) => `${x.qty} ${item(x.kitId).name} lot ${lot(x.lotId)?.lot}`).join(', '));
+    notify({ type: 'LAB_STOCK_ISSUED', category: 'Lab stock', severity: 'info', title: `Store sent lab supplies — ${id}`, message: lines.map((l) => `${packTxt(item(l.kitId), l.packs)} ${item(l.kitId).name}`).join(', ') + '. Check them when they arrive and press Receive.', refType: 'LABINDENT', refId: id, targetRoles: ['LAB'] });
+    return r;
+  });
+}
 export function rejectRequest(id, reason, user) {
   if (!canRunStore(user)) throw new Error('Only the store can turn down a lab request.');
   if (!reason?.trim()) throw new Error('Tell the lab why it cannot be issued.');
@@ -253,6 +278,34 @@ export function receiveFromSupplier({ kitId, lotNo, expiry, packs, supplier, inv
     const m = move({ kitId, loc: 'STORE', lotId: l.id, type: 'SUPPLIER_IN', qty: packs * (k.packSize || 1), ref: invoiceNo?.trim() || 'SUPPLIER', user, note: `${packTxt(k, packs)} · ${supplier || k.supplier || ''}` });
     audit(user, 'LAB_STOCK_SUPPLIER_IN', 'LABITEM', kitId, `${packTxt(k, packs)} lot ${l.lot} exp ${expiry}`);
     return { lot: l, move: m };
+  });
+}
+/**
+ * Lab line of a stock receipt (Receive Stock / GRN). Called by the GRN posting step inside its transaction, after the
+ * receipt was checked there (lot, expiry, cold chain). Adds the lot and puts the units into the Central Store.
+ * `packs` = packs received (paid + free). Returns { lot, move }.
+ */
+export function postReceiptLot({ kitId, lotNo, expiry, packs, supplier, invoiceNo, grnId, ratePerPack }, user) {
+  const k = item(kitId); if (!k) throw new Error('Lab item not found.');
+  const existing = store.all('labLots').find((l) => l.kitId === kitId && l.lot.toLowerCase() === String(lotNo).trim().toLowerCase());
+  const l = existing || store.insert('labLots', { id: store.nextId('labLots', 'LOT-'), kitId, lot: String(lotNo).trim(), expiry, supplier: supplier || k.supplier || '', receivedAt: now(), invoiceNo: invoiceNo || '', grnId: grnId || null, verified: true });
+  const m = move({ kitId, loc: 'STORE', lotId: l.id, type: 'SUPPLIER_IN', qty: packs * (k.packSize || 1), ref: grnId || invoiceNo || 'SUPPLIER', user, note: `${packTxt(k, packs)} · ${supplier || ''} · ${grnId || ''}`.trim() });
+  if (ratePerPack > 0 && k.packSize > 0) k.unitCost = Math.round(ratePerPack / k.packSize * 100) / 100; // keep the cost per test current
+  audit(user, 'LAB_STOCK_SUPPLIER_IN', 'LABITEM', kitId, `${packTxt(k, packs)} lot ${l.lot} exp ${expiry} via ${grnId || 'receipt'}`);
+  return { lot: l, move: m };
+}
+/** A new lab item met for the first time on a supplier bill. The store may add it; the lab fills in tests later. */
+export function addItemFromReceipt(d, user) {
+  if (!can('grn.create', user) && !canEditItems(user)) throw new Error('You are not allowed to add lab items.');
+  const rec = { ...blankItem(), ...d };
+  const e = validateItem(rec); if (e.length) throw new Error(e[0]);
+  return store.transaction(() => {
+    const nid = store.nextId('labKits', 'KIT-');
+    const k = store.insert('labKits', { id: nid, name: rec.name.trim(), kind: rec.kind, unit: rec.unit.trim().toLowerCase(), packLabel: rec.packLabel.trim().toLowerCase(), packSize: Math.floor(Number(rec.packSize)), storage: rec.storage,
+      openDays: rec.openDays ? Math.floor(Number(rec.openDays)) : null, reorderLevel: Math.floor(Number(rec.reorderLevel)), parLevel: Math.floor(Number(rec.parLevel)), storeMin: Math.floor(Number(rec.storeMin)),
+      unitCost: rec.unitCost === '' ? null : Number(rec.unitCost), supplier: (rec.supplier || '').trim(), container: '', active: true, addedFrom: 'RECEIPT' });
+    audit(user, 'LAB_ITEM_CREATED', 'LABITEM', nid, `${k.name} (added while receiving stock)`);
+    return k;
   });
 }
 export function storeDiscard({ kitId, lotId, qty, reason }, user) {

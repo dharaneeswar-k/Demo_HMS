@@ -3,9 +3,10 @@
 import { store } from './data-service.js';
 import { round2, ymd } from './utils.js';
 import { pendingClosings } from './pharmacy-calc.js';
+import { isSellable, itemTypeOf } from './stock-items.js';
 
 export const IN_TYPES = ['OPENING_STOCK', 'PURCHASE_RECEIPT', 'STOCK_TRANSFER_IN', 'PATIENT_RETURN', 'STOCK_ADJUSTMENT_IN', 'SALE_CANCELLATION', 'IP_RETURN'];
-export const MOVEMENT_TYPES = ['OPENING_STOCK', 'PURCHASE_RECEIPT', 'PHARMACY_SALE', 'STOCK_TRANSFER_IN', 'STOCK_TRANSFER_OUT', 'PATIENT_RETURN', 'SUPPLIER_RETURN', 'STOCK_ADJUSTMENT_IN', 'STOCK_ADJUSTMENT_OUT', 'EXPIRED_WRITE_OFF', 'SALE_CANCELLATION', 'IP_ISSUE', 'IP_RETURN'];
+export const MOVEMENT_TYPES = ['OPENING_STOCK', 'PURCHASE_RECEIPT', 'PHARMACY_SALE', 'STOCK_TRANSFER_IN', 'STOCK_TRANSFER_OUT', 'PATIENT_RETURN', 'SUPPLIER_RETURN', 'STOCK_ADJUSTMENT_IN', 'STOCK_ADJUSTMENT_OUT', 'EXPIRED_WRITE_OFF', 'SALE_CANCELLATION', 'IP_ISSUE', 'IP_RETURN', 'PLACE_USE'];
 export const GRN_STATUSES = ['DRAFT', 'VALIDATION_REQUIRED', 'SUBMITTED', 'PENDING_APPROVAL', 'POSTED', 'REJECTED', 'CANCELLED'];
 export const BATCH_STATUSES = ['ACTIVE', 'NEAR_EXPIRY', 'EXPIRED', 'QUARANTINED', 'RETURNED', 'DEPLETED'];
 
@@ -51,6 +52,7 @@ export function batchStatus(b) {
   if (b.returned) return 'RETURNED';
   if (onHand <= 0) return 'DEPLETED';
   if (b.quarantined) return 'QUARANTINED';
+  if (!b.expiryDate) return 'ACTIVE'; // general items (and some consumables) have no expiry
   const d = daysUntil(b.expiryDate);
   if (d < 0) return 'EXPIRED';
   if (d <= expiryThreshold()) return 'NEAR_EXPIRY';
@@ -62,14 +64,17 @@ export const isIssuable = (b) => ['ACTIVE', 'NEAR_EXPIRY'].includes(batchStatus(
 /** FEFO: First Expiry, First Out recommendation — sellable batches with stock at the given location (default: Pharmacy). */
 export function fefoBatches(medicineId, loc = PHARMACY()) {
   return store.all('batches').filter((b) => b.medicineId === medicineId && isIssuable(b) && batchBalance(b.id, loc) > 0)
-    .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate) || a.receivedAt.localeCompare(b.receivedAt));
+    .sort(byExpiry);
 }
+/** Earliest expiry first; items without expiry last, then oldest receipt first. */
+export const expKey = (b) => b?.expiryDate || '9999-12-31';
+export const byExpiry = (a, b) => expKey(a).localeCompare(expKey(b)) || String(a.receivedAt).localeCompare(String(b.receivedAt));
 
 // ------------- medicines -------------
 export const medicineStockMap = () => cached('medStock', () => {
   const map = {};
   const PH = PHARMACY(); const ST = STORE_LOC();
-  for (const m of store.all('medicines')) map[m.id] = { onHand: 0, available: 0, pharmacy: 0, store: 0, expired: 0, quarantined: 0, batchCount: 0, value: 0, nearestExpiry: null, nearExpiryQty: 0 };
+  for (const m of store.all('medicines')) map[m.id] = { onHand: 0, available: 0, pharmacy: 0, store: 0, places: 0, transit: 0, expired: 0, quarantined: 0, batchCount: 0, value: 0, nearestExpiry: null, nearExpiryQty: 0 };
   for (const b of store.all('batches')) {
     const s = map[b.medicineId]; if (!s) continue;
     const q = batchBalance(b.id); if (q <= 0) continue;
@@ -78,16 +83,19 @@ export const medicineStockMap = () => cached('medStock', () => {
     if (st === 'EXPIRED') s.expired += q;
     else if (st === 'QUARANTINED') s.quarantined += q;
     else if (st !== 'RETURNED') {
-      s.available += q;
-      s.pharmacy += batchBalance(b.id, PH); s.store += batchBalance(b.id, ST);
-      if (!s.nearestExpiry || b.expiryDate < s.nearestExpiry) s.nearestExpiry = b.expiryDate;
+      // "available" = what the hospital can still hand out: Central Store + Pharmacy. Stock already issued to a ward or
+      // department ("places") or on the way to it ("transit") is shown separately and does not hide a reorder need.
+      const ph = batchBalance(b.id, PH); const stq = batchBalance(b.id, ST); const tr = batchBalance(b.id, 'LOC-90');
+      s.pharmacy += ph; s.store += stq; s.transit += tr; s.places += q - ph - stq - tr;
+      s.available += ph + stq;
+      if (b.expiryDate && (!s.nearestExpiry || b.expiryDate < s.nearestExpiry)) s.nearestExpiry = b.expiryDate;
       if (st === 'NEAR_EXPIRY') s.nearExpiryQty += q;
     }
   }
   Object.values(map).forEach((s) => { s.value = round2(s.value); });
   return map;
 });
-export const medicineStock = (id) => medicineStockMap()[id] || { onHand: 0, available: 0, pharmacy: 0, store: 0, expired: 0, quarantined: 0, batchCount: 0, value: 0 };
+export const medicineStock = (id) => medicineStockMap()[id] || { onHand: 0, available: 0, pharmacy: 0, store: 0, places: 0, transit: 0, expired: 0, quarantined: 0, batchCount: 0, value: 0 };
 
 export function stockStatus(med, available = medicineStock(med.id).available) {
   if (available <= 0) return 'OUT_OF_STOCK';
@@ -112,15 +120,18 @@ export function lineCalc(it) {
   return { qty, free, totalQty: qty + free, gross: round2(gross), discount: round2(discount), taxable: round2(taxable), gst: round2(gst), total: round2(taxable + gst) };
 }
 export function grnTotals(grn) {
-  const t = { lines: 0, medicines: 0, qty: 0, free: 0, totalQty: 0, gross: 0, discount: 0, taxable: 0, gst: 0, grand: 0 };
-  const meds = new Set();
+  const t = { lines: 0, medicines: 0, items: 0, qty: 0, free: 0, totalQty: 0, gross: 0, discount: 0, taxable: 0, gst: 0, grand: 0, byType: {} };
+  const meds = new Set(); const all = new Set();
   for (const it of grn.items || []) {
     const c = lineCalc(it);
     t.lines++; if (it.medicineId) meds.add(it.medicineId);
+    const key = it.kitId ? 'L:' + it.kitId : it.medicineId; if (key) all.add(key);
+    const ty = it.kitId ? 'LAB' : it.medicineId ? (itemTypeOf(store.get('medicines', it.medicineId)) || 'MEDICINE') : null;
+    if (ty) { const b = t.byType[ty] ||= { lines: 0, total: 0 }; b.lines++; b.total = round2(b.total + c.total); }
     t.qty += c.qty; t.free += c.free; t.totalQty += c.totalQty;
     t.gross += c.gross; t.discount += c.discount; t.taxable += c.taxable; t.gst += c.gst; t.grand += c.total;
   }
-  t.medicines = meds.size;
+  t.medicines = meds.size; t.items = all.size;
   ['gross', 'discount', 'taxable', 'gst', 'grand'].forEach((k) => { t[k] = round2(t[k]); });
   return t;
 }
@@ -210,6 +221,9 @@ export function ledger() {
 }
 
 // ------------- live alerts (derived from data, not stored) -------------
+/** A receipt entered with “upload documents later” whose invoice or delivery photo is still missing. */
+export const grnDocsPending = (g) => !!g?.docsLater && !['CANCELLED', 'REJECTED'].includes(g.status) && (!g.attachments?.invoice || !g.attachments?.photos?.length);
+
 export function derivedAlerts() {
   return cached('alerts', () => {
     const out = [];
@@ -219,7 +233,7 @@ export function derivedAlerts() {
       if (st === 'OUT_OF_STOCK') out.push({ key: 'OOS-' + m.id, category: 'Out of Stock', severity: 'critical', message: `${m.brandName} is out of stock (reorder level ${m.reorderLevel} ${m.unit}).`, refType: 'MEDICINE', refId: m.id, assignee: 'USR-0002' });
       else if (st === 'LOW_STOCK') out.push({ key: 'LOW-' + m.id, category: 'Low Stock', severity: 'warning', message: `${m.brandName}: ${map[m.id].available} ${m.unit}(s) available — at/below reorder level ${m.reorderLevel}.`, refType: 'MEDICINE', refId: m.id, assignee: 'USR-0002' });
     }
-    for (const m of store.all('medicines').filter((x) => x.active)) {
+    for (const m of store.all('medicines').filter((x) => x.active && isSellable(x))) { // only what the pharmacy sells needs to be on its shelf
       const st = map[m.id];
       if (st.store > 0 && st.pharmacy <= m.reorderLevel) out.push({ key: 'RF-' + m.id, category: 'Pharmacy Refill', severity: st.pharmacy === 0 ? 'critical' : 'warning', message: `${m.brandName}: only ${st.pharmacy} ${m.unit}(s) on the pharmacy shelf, ${st.store} in the central store. Transfer stock to the pharmacy.`, refType: 'TRANSFER', refId: m.id, assignee: 'USR-0002' });
     }
@@ -231,7 +245,12 @@ export function derivedAlerts() {
     for (const g of store.all('grns')) {
       if (g.status === 'SUBMITTED') out.push({ key: 'GPV-' + g.id, category: 'GRN Pending Verification', severity: 'warning', message: `${g.id} from ${supplierName(g.supplierId)} awaits verification.`, refType: 'GRN', refId: g.id, assignee: 'USR-0002', date: g.updatedAt });
       if (g.status === 'PENDING_APPROVAL') out.push({ key: 'GPA-' + g.id, category: 'GRN Discrepancy', severity: 'critical', message: `${g.id} needs owner approval: ${(g.exceptionReasons || []).join('; ')}`, refType: 'GRN', refId: g.id, assignee: 'USR-0003', date: g.updatedAt });
-      if (['DRAFT', 'VALIDATION_REQUIRED', 'SUBMITTED'].includes(g.status) && (!g.attachments?.invoice || !g.attachments?.photos?.length)) out.push({ key: 'DOC-' + g.id, category: 'Missing Documentation', severity: 'info', message: `${g.id}: ${!g.attachments?.invoice ? 'supplier invoice' : 'delivery photographs'} not uploaded.`, refType: 'GRN', refId: g.id, assignee: g.receivedBy, date: g.updatedAt });
+      if (grnDocsPending(g)) {
+        const days = Math.floor((Date.now() - new Date(g.postedAt || g.receivedAt).getTime()) / 86400000);
+        const miss = [!g.attachments?.invoice && 'supplier invoice', !g.attachments?.photos?.length && 'delivery photo'].filter(Boolean).join(' and ');
+        out.push({ key: 'INVP-' + g.id, category: 'Invoice Pending', severity: days >= 3 ? 'critical' : 'warning', message: `${g.id} from ${supplierName(g.supplierId)}: ${miss} not uploaded yet${days > 0 ? ` (${days} day${days > 1 ? 's' : ''} since receipt)` : ''}. Reason: ${g.docsLaterReason || '—'}.`, refType: 'GRN', refId: g.id, assignee: g.receivedBy, date: g.receivedAt });
+      }
+      else if (['DRAFT', 'VALIDATION_REQUIRED', 'SUBMITTED'].includes(g.status) && (!g.attachments?.invoice || !g.attachments?.photos?.length)) out.push({ key: 'DOC-' + g.id, category: 'Missing Documentation', severity: 'info', message: `${g.id}: ${!g.attachments?.invoice ? 'supplier invoice' : 'delivery photographs'} not uploaded.`, refType: 'GRN', refId: g.id, assignee: g.receivedBy, date: g.updatedAt });
     }
     for (const a of store.all('adjustments')) {
       if (a.status.startsWith('PENDING')) out.push({ key: 'ADJ-' + a.id, category: 'Stock Adjustment Approval', severity: a.requiresOwner ? 'critical' : 'warning', message: `${a.id}: ${medName(a.medicineId)} ${a.difference > 0 ? '+' : ''}${a.difference} (${a.reason}) awaiting ${a.requiresOwner ? 'owner' : 'manager'} approval.`, refType: 'ADJUSTMENT', refId: a.id, assignee: a.requiresOwner ? 'USR-0003' : 'USR-0002', date: a.requestedAt });
@@ -239,8 +258,8 @@ export function derivedAlerts() {
     for (const c of store.all('stockCounts').filter((x) => x.status === 'SUBMITTED' && x.totals.shortItems)) out.push({ key: 'SC-' + c.id, category: 'Stock Shortage', severity: 'critical', message: `Daily count on ${c.businessDate}: ${c.totals.shortUnits} unit(s) missing (₹${Math.abs(c.totals.valueDifference)}). Possible items given without a bill.`, refType: 'STOCKCOUNT', refId: c.id, assignee: 'USR-0003', date: c.countedAt });
     // Module 3 — pharmacy tasks
     const users = (id) => store.get('users', id)?.name || id;
-    for (const r of store.all('pReturns').filter((x) => x.status === 'PENDING_APPROVAL')) out.push({ key: 'RFA-' + r.id, category: 'Refund Approval', severity: r.requiresOwner ? 'critical' : 'warning', message: `${r.id}: refund ₹${r.refundAmount} against ${r.billId} (${r.reason}) awaiting ${r.requiresOwner ? 'owner' : 'manager'} verification.`, refType: 'RETURN', refId: r.id, assignee: r.requiresOwner ? 'USR-0003' : 'USR-0002', date: r.at });
-    for (const c of store.all('cancellations').filter((x) => x.status === 'PENDING')) out.push({ key: 'BCR-' + c.id, category: 'Bill Cancellation', severity: 'warning', message: `Cancellation of ${c.billId} requested by ${users(c.requestedBy)}: ${c.reason}`, refType: 'BILL', refId: c.billId, assignee: 'USR-0002', date: c.requestedAt });
+    for (const r of store.all('pReturns').filter((x) => x.status === 'PENDING_APPROVAL')) out.push({ key: 'RFA-' + r.id, category: 'Refund Approval', severity: r.requiresOwner ? 'critical' : 'warning', message: `${r.id}: refund ₹${r.refundAmount} against ${r.billId} (${r.reason}) awaiting owner approval.`, refType: 'RETURN', refId: r.id, assignee: 'USR-0003', date: r.at });
+    for (const c of store.all('cancellations').filter((x) => x.status === 'PENDING')) out.push({ key: 'BCR-' + c.id, category: 'Bill Cancellation', severity: 'warning', message: `Cancellation of ${c.billId} requested by ${users(c.requestedBy)}: ${c.reason}`, refType: 'BILL', refId: c.billId, assignee: 'USR-0003', date: c.requestedAt });
     for (const p of pendingClosings()) out.push({ key: 'DCP-' + p.date + p.cashierId, category: 'Daily Closing', severity: 'warning', message: `Counter of ${users(p.cashierId)} for ${p.date} has not been closed.`, refType: 'CLOSING_PENDING', refId: `${p.date}|${p.cashierId}`, assignee: p.cashierId, date: p.date });
     const tol = store.ph().cashVarianceTolerance;
     for (const c of store.all('closings').filter((x) => x.status !== 'VERIFIED' && Math.abs(x.cashDifference) > tol)) out.push({ key: 'CV-' + c.id, category: 'Cash Variance', severity: 'critical', message: `${c.businessDate} · ${users(c.cashierId)}: cash variance ₹${c.cashDifference} (tolerance ₹${tol}) not yet verified.`, refType: 'CLOSING', refId: c.id, assignee: 'USR-0003', date: c.submittedAt });

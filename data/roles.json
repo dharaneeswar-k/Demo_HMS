@@ -111,7 +111,10 @@
       "ip.clear.pharmacy",
       "hospital.approve",
       "hospital.closing.verify",
-      "clinical.masters"
+      "clinical.masters",
+      "stock.request",
+      "stock.issue",
+      "approvals.view"
     ]
   },
   {
@@ -128,7 +131,24 @@
       "lab.kits",
       "hbill.view",
       "package.view",
-      "audit.view"
+      "audit.view",
+      "stock.request",
+      "adjustment.view",
+      "adjustment.approve",
+      "adjustment.approve.exceptional",
+      "approvals.view",
+      "pharmacy.history",
+      "pharmacy.return.approve",
+      "pharmacy.refund.exceptional",
+      "pharmacy.cancel",
+      "discount.approve",
+      "pharmacy.discount.owner",
+      "pharmacy.closing.all",
+      "pharmacy.closing.report",
+      "pharmacy.closing.verify",
+      "pharmacy.closing.correct",
+      "stockcount.review",
+      "pharmacy.batch.override"
     ]
   },
   {
@@ -162,7 +182,8 @@
       "ip.deposit",
       "ip.transfer",
       "bed.manage",
-      "hospital.closing"
+      "hospital.closing",
+      "stock.request"
     ]
   },
   {
@@ -175,9 +196,7 @@
       "movement.view",
       "medicine.view",
       "supplier.view",
-      "grn.view",
       "alerts.view",
-      "reports.view",
       "dashboard.view",
       "adjustment.view",
       "adjustment.request",
@@ -197,7 +216,8 @@
       "ip.view",
       "ip.indents",
       "ip.indent.issue",
-      "ip.clear.pharmacy"
+      "ip.clear.pharmacy",
+      "stock.request"
     ]
   },
   {
@@ -212,7 +232,6 @@
       "supplier.view",
       "grn.view",
       "alerts.view",
-      "reports.view",
       "dashboard.view",
       "labstock.issue",
       "grn.create",
@@ -222,11 +241,13 @@
       "batch.manage",
       "adjustment.view",
       "adjustment.request",
-      "adjustment.approve",
       "supplier.manage",
       "medicine.manage",
       "labels.print",
-      "store.transfer"
+      "store.transfer",
+      "stock.issue",
+      "stock.request",
+      "approvals.view"
     ]
   },
   {
@@ -244,7 +265,8 @@
       "labtest.view",
       "lab.deliver",
       "lab.order.ip",
-      "service.request"
+      "service.request",
+      "stock.request"
     ]
   },
   {
@@ -258,7 +280,8 @@
       "mrd.manage",
       "lab.view",
       "labtest.view",
-      "orders.view"
+      "orders.view",
+      "stock.request"
     ]
   },
   {
@@ -271,7 +294,8 @@
       "orders.view",
       "service.work",
       "service.request",
-      "lab.order.ip"
+      "lab.order.ip",
+      "stock.request"
     ]
   },
   {
@@ -307,7 +331,8 @@
       "ip.transfer",
       "ip.clear.nursing",
       "bed.manage",
-      "lab.order.ip"
+      "lab.order.ip",
+      "stock.request"
     ]
   },
   {
@@ -329,7 +354,8 @@
       "ip.transfer",
       "ip.bill.final",
       "ip.tpa",
-      "hospital.closing"
+      "hospital.closing",
+      "stock.request"
     ]
   }
 ]

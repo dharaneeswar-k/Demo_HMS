@@ -5,6 +5,8 @@ import { validateGrn } from './validation.js';
 import { notify } from './notifications.js';
 import { can } from './auth.js';
 import { round2 } from './utils.js';
+import { lineType } from './stock-items.js';
+import { postReceiptLot } from './labstock.js';
 
 const now = () => new Date().toISOString();
 
@@ -38,7 +40,7 @@ export function newGrnDraft(user) {
   return {
     id: store.nextId('grns', `GRN-${new Date().getFullYear()}-`), supplierId: '', invoiceNo: '', invoiceDate: '', invoiceAmount: '', poRef: '',
     locationId: s.defaultLocationId, receivedAt: now(), receivedBy: user.id, remarks: '', status: 'DRAFT', items: [],
-    attachments: { invoice: null, photos: [] }, verifiedBy: null, verifiedAt: null, approvedBy: null, approvedAt: null, postedBy: null, postedAt: null,
+    attachments: { invoice: null, photos: [] }, docsLater: false, docsLaterReason: '', einvoice: null, itemSource: '', verifiedBy: null, verifiedAt: null, approvedBy: null, approvedAt: null, postedBy: null, postedAt: null,
     rejectedReason: null, requiresOwnerApproval: false, exceptionReasons: [], history: [], createdBy: user.id, createdAt: now(), updatedAt: now(), isNew: true
   };
 }
@@ -76,7 +78,7 @@ export function submitGrn(g, user) {
       return { ok: false, grn: saved, validation: v };
     }
     saved.status = 'SUBMITTED';
-    history(saved, 'SUBMITTED', user, 'Submitted for verification');
+    history(saved, 'SUBMITTED', user, 'Submitted for verification' + (saved.docsLater && (!saved.attachments.invoice || !saved.attachments.photos.length) ? ` — documents to be uploaded later (${saved.docsLaterReason})` : ''));
     audit(user, 'GRN_SUBMITTED', 'GRN', saved.id, `${grnTotals(saved).lines} lines`);
     if (!can('grn.verify', user)) notify({ type: 'GRN_PENDING_VERIFICATION', category: 'GRN Pending Verification', severity: 'warning', title: `GRN awaiting verification — ${saved.id}`,
       message: `Submitted by ${user.name}. Supplier: ${supplierName(saved.supplierId)}.`, refType: 'GRN', refId: saved.id, targetRoles: ['STORE_INCHARGE', 'SUPER_ADMIN'], assignedTo: 'USR-0002' });
@@ -121,13 +123,25 @@ export function approveGrn(id, user) {
   });
 }
 
+/** Batch number for an item that has none on its pack (general items): one batch per receipt. */
+export const autoBatchNo = (g) => 'GRN-' + String(g.id).split('-').pop();
+
 function postStock(g, user) {
   for (const it of g.items) {
     const qty = Number(it.receivedQty) + Number(it.freeQty || 0);
-    let b = store.all('batches').find((x) => x.medicineId === it.medicineId && x.batchNo.toUpperCase() === it.batchNo.trim().toUpperCase() && x.expiryDate === it.expiryDate && Number(x.mrp) === Number(it.mrp) && !x.returned);
+    const type = lineType(it);
+    if (type === 'LAB') { // lab items live in the lab ledger (lots), in the Central Store until the lab asks for them
+      const r = postReceiptLot({ kitId: it.kitId, lotNo: it.batchNo, expiry: it.expiryDate, packs: qty, supplier: supplierName(g.supplierId), invoiceNo: g.invoiceNo, grnId: g.id, ratePerPack: Number(it.ptr) }, user);
+      it.lotId = r.lot.id;
+      continue;
+    }
+    if (type === 'GENERAL') { it.batchNo = it.batchNo?.trim() || autoBatchNo(g); it.expiryDate = ''; it.mfgDate = ''; if (!(Number(it.mrp) > 0)) it.mrp = Number(it.ptr); }
+    if (type === 'CONSUMABLE' && !(Number(it.mrp) > 0)) it.mrp = Number(it.ptr);
+    const exp = it.expiryDate || null;
+    let b = store.all('batches').find((x) => x.medicineId === it.medicineId && x.batchNo.toUpperCase() === it.batchNo.trim().toUpperCase() && (x.expiryDate || null) === exp && Number(x.mrp) === Number(it.mrp) && !x.returned);
     if (b) b.receivedQty += qty;
     else {
-      b = store.insert('batches', { id: store.nextId('batches', 'BAT-'), batchNo: it.batchNo.trim().toUpperCase(), medicineId: it.medicineId, expiryDate: it.expiryDate,
+      b = store.insert('batches', { id: store.nextId('batches', 'BAT-'), batchNo: it.batchNo.trim().toUpperCase(), medicineId: it.medicineId, expiryDate: exp,
         mfgDate: it.mfgDate || null, mrp: Number(it.mrp), ptr: Number(it.ptr), receivedQty: qty, supplierId: g.supplierId, grnId: g.id, locationId: g.locationId,
         receivedAt: now(), quarantined: false, returned: false, notes: it.remarks || '' });
     }
@@ -147,6 +161,7 @@ function postStock(g, user) {
 }
 
 export function rejectGrn(id, user, reason) {
+  if (!can('grn.verify', user)) throw new Error('You are not allowed to reject stock receipts.');
   if (!reason?.trim()) throw new Error('A rejection reason is required.');
   return store.transaction(() => {
     const g = store.get('grns', id);
@@ -163,6 +178,7 @@ export function cancelGrn(id, user, reason) {
   if (!reason?.trim()) throw new Error('A cancellation reason is required.');
   return store.transaction(() => {
     const g = store.get('grns', id);
+    if (!can('grn.verify', user) && !(can('grn.create', user) && [g.createdBy, g.receivedBy].includes(user.id))) throw new Error('You are not allowed to cancel this stock receipt.');
     if (!['DRAFT', 'VALIDATION_REQUIRED', 'SUBMITTED'].includes(g.status)) throw new Error(`A ${g.status} GRN cannot be cancelled. Use a supplier return or stock adjustment for corrections.`);
     g.status = 'CANCELLED'; g.updatedAt = now(); g.remarks = (g.remarks ? g.remarks + ' | ' : '') + 'Cancelled: ' + reason;
     history(g, 'CANCELLED', user, reason);
@@ -171,6 +187,8 @@ export function cancelGrn(id, user, reason) {
   });
 }
 export function sendBackGrn(id, user, reason) {
+  if (!can('grn.verify', user)) throw new Error('You are not allowed to send stock receipts back.');
+  if (!reason?.trim()) throw new Error('Write what needs to be corrected.');
   return store.transaction(() => {
     const g = store.get('grns', id);
     if (g.status !== 'SUBMITTED') throw new Error('Only submitted GRNs can be returned for correction.');
@@ -180,6 +198,54 @@ export function sendBackGrn(id, user, reason) {
     notify({ type: 'GRN_CORRECTION', category: 'GRN Discrepancy', severity: 'warning', title: `Correction requested — ${g.id}`, message: reason, refType: 'GRN', refId: g.id, targetRoles: [], assignedTo: g.receivedBy });
     return g;
   });
+}
+
+/**
+ * Add the supplier invoice / delivery photos to a receipt afterwards (it was saved with “upload documents later”).
+ * Works on any receipt that is not cancelled or rejected, including one already posted. Stock is never touched.
+ * `invoice` = attachment id, `photos` = attachment ids to add. The attachment records must already exist.
+ */
+export function attachGrnDocs(id, { invoice, photos = [] }, user) {
+  if (!can('grn.create', user) && !can('grn.verify', user)) throw new Error('You are not allowed to add documents to stock receipts.');
+  return store.transaction(() => {
+    const g = store.get('grns', id);
+    if (!g) throw new Error('Stock receipt not found.');
+    if (['CANCELLED', 'REJECTED'].includes(g.status)) throw new Error(`${g.id} is ${g.status.toLowerCase()}; documents cannot be added.`);
+    if (!invoice && !photos.length) throw new Error('Choose the invoice or at least one photo to upload.');
+    const max = store.settings().maxDeliveryPhotos || 10;
+    if (g.attachments.photos.length + photos.length > max) throw new Error(`A receipt can hold at most ${max} photos.`);
+    for (const a of [invoice, ...photos].filter(Boolean)) { const rec = store.get('attachments', a); if (!rec) throw new Error('Upload not found — try again.'); rec.grnId = g.id; }
+    if (invoice) g.attachments.invoice = invoice;
+    g.attachments.photos.push(...photos);
+    const done = g.attachments.invoice && g.attachments.photos.length;
+    if (done && g.docsLater) g.docsCompletedAt = now();
+    g.updatedAt = now();
+    audit(user, 'GRN_DOCUMENTS_ADDED', 'GRN', g.id, [invoice && 'supplier invoice', photos.length && `${photos.length} photo(s)`].filter(Boolean).join(' + ') + (done ? ' — documents complete' : ''));
+    return g;
+  });
+}
+
+/** Remember which of our medicines a supplier's item name means, so the next import from that supplier matches it by itself. */
+export function rememberItemNames(supplierId, pairs, user) {
+  if (!can('grn.create', user)) throw new Error('You are not allowed to change item matching.');
+  const sup = store.get('suppliers', supplierId);
+  if (!sup) throw new Error('Choose the supplier first.');
+  // value = a medicine id, or "L:<kitId>" for a lab item
+  const known = (v) => (String(v).startsWith('L:') ? store.get('labKits', v.slice(2)) : store.get('medicines', String(v).replace(/^M:/, '')));
+  const nameOf = (v) => (String(v).startsWith('L:') ? known(v)?.name : medName(String(v).replace(/^M:/, '')));
+  const clean = Object.entries(pairs).filter(([k, mid]) => k && known(mid)).map(([k, mid]) => [k, String(mid).startsWith('L:') ? mid : String(mid).replace(/^M:/, '')]);
+  if (!clean.length) return 0;
+  return store.transaction(() => {
+    sup.itemAliases = { ...(sup.itemAliases || {}) };
+    clean.forEach(([k, mid]) => { sup.itemAliases[k] = mid; });
+    audit(user, 'SUPPLIER_ITEM_NAMES', 'SUPPLIER', sup.id, clean.map(([k, mid]) => `“${k}” → ${nameOf(mid)}`).join('; '));
+    return clean.length;
+  });
+}
+/** Forget one remembered name. */
+export function forgetItemName(supplierId, key, user) {
+  if (!can('grn.create', user)) throw new Error('You are not allowed to change item matching.');
+  return store.transaction(() => { const sup = store.get('suppliers', supplierId); if (sup?.itemAliases) delete sup.itemAliases[key]; audit(user, 'SUPPLIER_ITEM_NAME_REMOVED', 'SUPPLIER', supplierId, key); });
 }
 
 // ---------------- adjustments ----------------
@@ -204,12 +270,13 @@ export function requestAdjustment({ batchId, physicalQty, reason, notes, attachm
       type: diff > 0 ? 'IN' : 'OUT', locationId: loc, reason, notes, attachmentId: attachmentId || null, requestedBy: user.id, requestedAt: now(),
       status: requiresOwner ? 'PENDING_OWNER_APPROVAL' : 'PENDING_APPROVAL', requiresOwner, approvedBy: null, approvedAt: null, rejectionReason: null, movementId: null });
     audit(user, 'ADJUSTMENT_REQUESTED', 'ADJUSTMENT', a.id, `${medName(b.medicineId)} ${b.batchNo}: ${diff} (${reason})`);
-    // Routine adjustments raised by an approver are approved in the same step (still recorded as a separate approval).
+    // Only the Admin or the Owner approves corrections. The store and the pharmacy raise them; they wait for a decision.
+    // (An Admin / Owner who raises one is the approving authority, so it is posted at once — still recorded as an approval.)
     const selfApprove = !requiresOwner ? can('adjustment.approve', user) : can('adjustment.approve.exceptional', user);
     if (selfApprove) { applyAdjustment(a, user); return a; }
     notify({ type: 'ADJUSTMENT_APPROVAL', category: 'Stock Adjustment Approval', severity: requiresOwner ? 'critical' : 'warning', title: `Adjustment approval — ${a.id}`,
       message: `${medName(b.medicineId)} (${b.batchNo}): ${diff > 0 ? '+' : ''}${diff}. Reason: ${reason}. Requested by ${user.name}.`, refType: 'ADJUSTMENT', refId: a.id,
-      targetRoles: requiresOwner ? ['SUPER_ADMIN'] : ['STORE_INCHARGE', 'SUPER_ADMIN'], assignedTo: requiresOwner ? 'USR-0003' : 'USR-0002' });
+      targetRoles: ['ADMIN', 'SUPER_ADMIN'], assignedTo: null });
     return a;
   });
 }
@@ -246,6 +313,8 @@ export function rejectAdjustment(id, user, reason) {
 
 // ---------------- batch operations ----------------
 export function supplierReturn(batchId, qty, reason, user, locationId = STORE_LOC()) {
+  if (!can('batch.manage', user)) throw new Error('You are not allowed to return stock to the supplier.');
+  if (!reason?.trim()) throw new Error('A reason is required for a supplier return.');
   return store.transaction(() => {
     const b = store.get('batches', batchId);
     const mv = createMovement({ batchId, type: 'SUPPLIER_RETURN', qty, reference: 'SRN-' + String(store.all('movements').filter((m) => m.type === 'SUPPLIER_RETURN').length + 1).padStart(4, '0'), user, reason, locationId });
@@ -255,10 +324,12 @@ export function supplierReturn(batchId, qty, reason, user, locationId = STORE_LO
   });
 }
 export function writeOffExpired(batchId, user, reason) {
+  if (!can('batch.manage', user)) throw new Error('You are not allowed to write off stock.');
   return store.transaction(() => {
     const b = store.get('batches', batchId);
-    if (batchStatus(b) !== 'EXPIRED') throw new Error('Only expired batches can be written off here.');
     const q = batchBalance(batchId);
+    if (q <= 0) throw new Error(`Batch ${b.batchNo} has nothing left to write off.`);
+    if (batchStatus(b) !== 'EXPIRED') throw new Error('Only expired batches can be written off here.');
     const ref = 'WO-' + String(store.all('movements').filter((m) => m.type === 'EXPIRED_WRITE_OFF').length + 1).padStart(4, '0');
     let mv;
     for (const loc of [PHARMACY(), STORE_LOC()]) { const lq = batchBalance(batchId, loc); if (lq > 0) mv = createMovement({ batchId, type: 'EXPIRED_WRITE_OFF', qty: lq, reference: ref, user, reason: reason || 'Expired stock removed for destruction', locationId: loc }); }
@@ -267,6 +338,8 @@ export function writeOffExpired(batchId, user, reason) {
   });
 }
 export function setQuarantine(batchId, on, reason, user) {
+  if (!can('batch.manage', user)) throw new Error('You are not allowed to quarantine or release batches.');
+  if (!reason?.trim()) throw new Error(on ? 'A reason is required to quarantine a batch.' : 'A reason is required to release a batch.');
   return store.transaction(() => {
     const b = store.get('batches', batchId);
     b.quarantined = on; b.notes = on ? 'Quarantined: ' + reason : (b.notes ? b.notes + ' | ' : '') + 'Released from quarantine: ' + reason;

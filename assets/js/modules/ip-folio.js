@@ -6,6 +6,7 @@ import { admission, openAdmissions, ipPosition, groupTotals, GROUPS, GROUP_ORDER
   initiateDischarge, updatePreAuth, returnFromWard, returnableQty, stockFor, PREAUTH_STAGES, payerApproved, pendingIndentsOf } from '../ip.js';
 import { medName, userName } from '../calculations.js';
 import { ORDER_LABEL } from '../hospital.js';
+import { medFormSVG, pillHTML, classifyStorage, zoneSVG } from '../store-svg.js';
 // a lab test on the IP bill links to its lab visit (SID) and shows how far the lab has got
 const labTag = (c) => { const o = c?.source === 'LAB' && store.get('orders', c.refId); const v = o && store.get('labVisits', o.labVisitId); return v ? ` <a class="tag tag-purple" href="#/lab/visit/${v.id}" title="Open in the lab">SID ${esc(v.sid)} · ${esc(ORDER_LABEL[o.status] || o.status)}</a>` : ''; };
 import { patientStrip, payPanel, vitalsChips, vitalsForm, wireVitalsForm, ageSex } from './clinical-ui.js';
@@ -30,13 +31,17 @@ export function renderList(view, params, query) {
     return all;
   };
   const open = openAdmissions(); const pos = open.map(ipPosition);
-  view.innerHTML = `<div class="page-head"><div><p class="muted">Admitted patients with their bed, consultant, running bill and deposit position.</p></div>
+  const lowCnt = pos.filter((p) => p.low).length;
+  view.innerHTML = `<div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Admitted patients with live bed allocation, consultant, running bill and advance deposit balance.</p></div>
     <div class="page-actions"><button class="btn btn-secondary" data-csv>${icon('download')}Export CSV</button>${can('ip.admit') ? `<a class="btn btn-primary" href="#/ip/admit">${icon('hospital')}Admit patient</a>` : ''}</div></div>
-    <div class="kpis">${kpi({ label: 'In hospital', value: fmtNum(open.length), iconName: 'bed-double', tone: 'teal' })}
-      ${kpi({ label: 'Running bills', value: fmtINR(pos.reduce((t, p) => t + p.net, 0), true), iconName: 'receipt-text', tone: 'navy', sub: 'bed, nursing, medicines, services' })}
-      ${kpi({ label: 'Deposits held', value: fmtINR(pos.reduce((t, p) => t + p.paid, 0), true), iconName: 'wallet', tone: 'success' })}
-      ${kpi({ label: 'Low deposit', value: fmtNum(pos.filter((p) => p.low).length), iconName: 'alert-triangle', tone: pos.some((p) => p.low) ? 'danger' : 'success' })}</div>
-    <section class="card flush mt-2"><div data-tabs></div><div class="toolbar"><div class="search">${icon('search')}<input class="input" data-q placeholder="IP no., patient, Patient ID, bed, diagnosis…"></div></div><div data-table></div></section>`;
+    <section class="inv-zones" aria-label="Inpatient summary">
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('beds')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">In Hospital</span><strong class="inv-zone-val">${fmtNum(open.length)}</strong><span class="inv-zone-sub">Active inpatient stays</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('posCart')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Running Bills</span><strong class="inv-zone-val">${fmtINR(pos.reduce((t, p) => t + p.net, 0), true)}</strong><span class="inv-zone-sub">Bed, nursing, meds &amp; services</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-ok">${zoneSVG('cashNote')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Deposits Held</span><strong class="inv-zone-val">${fmtINR(pos.reduce((t, p) => t + p.paid, 0), true)}</strong><span class="inv-zone-sub">Advance &amp; receipts</span></div></div>
+      <button type="button" class="inv-zone-card ${tab === 'low' ? 'active' : ''}" data-go-tab="low"><div class="inv-zone-ic ${lowCnt ? 'tone-danger' : 'tone-ok'}">${zoneSVG('alerts')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Low Deposit</span><strong class="inv-zone-val">${fmtNum(lowCnt)}</strong><span class="inv-zone-sub">Bill ahead of deposit</span></div></button>
+    </section>
+    <section class="inv-workbench card"><div data-tabs></div><div class="toolbar inv-toolbar"><div class="search">${icon('search')}<input class="input" data-q placeholder="IP no., patient, Patient ID, bed, diagnosis…"></div></div><div data-table></div></section>`;
+  view.querySelector('[data-go-tab]').onclick = () => { tab = 'low'; renderList(view, params, { ...query, tab: 'low' }); };
   const cols = [
     { key: 'id', label: 'IP no.', render: (a) => `<div class="cell-main mono">${esc(a.id)}</div><div class="cell-sub">${fmtDate(a.admittedAt)}</div>`, value: (a) => a.admittedAt, csv: (a) => a.id },
     { key: 'patient', label: 'Patient', value: (a) => patient(a.patientId).name, render: (a) => { const p = patient(a.patientId); return `<div class="who">${personAv(p.name)}<div><div class="cell-main">${esc(p.name)}</div><div class="cell-sub">${esc(p.uhid)} · ${esc(ageSex(p))}</div></div></div>`; } },
@@ -162,16 +167,54 @@ export function renderFolio(view, params, query) {
   return () => off();
 }
 
+const IND_PILL = {
+  RAISED: ['Waiting for pharmacy', 'warn', 'hourglass'],
+  ISSUED: ['Issued', 'ok', 'check-circle-2'],
+  PARTIAL: ['Partial issue', 'warn', 'alert-triangle'],
+  CANCELLED: ['Cancelled', 'neutral', 'ban']
+};
+
 export function indentCard(i, { canReturn = false, issue = false } = {}) {
   const p = patient(i.patientId);
-  return `<div class="ind-card ${i.priority === 'STAT' && i.status === 'RAISED' ? 'stat' : ''}"><div class="ind-head"><div><strong class="mono">${esc(i.id)}</strong> ${i.priority === 'STAT' ? cbadge('STAT') : ''}<div class="small muted">${esc(p.name)} · bed ${esc(bedCode(i.bedId))} · raised ${relTime(i.raisedAt)} by ${esc(userName(i.raisedBy))}</div></div>${cbadge(i.status)}</div>
-    ${i.note ? `<div class="small">${icon('message-square', 'ic-inline')} ${esc(i.note)}</div>` : ''}
-    <table class="table dense"><thead><tr><th>Medicine</th><th class="ta-right">Asked</th><th class="ta-right">${i.status === 'RAISED' ? 'On shelf' : 'Issued'}</th>${i.items.some((x) => x.returnedQty) ? '<th class="ta-right">Returned</th>' : ''}</tr></thead><tbody>
-    ${i.items.map((x) => `<tr><td>${esc(medName(x.medicineId))}${x.batches.length ? `<div class="cell-sub">${x.batches.map((b) => `${esc(b.batchNo)} × ${b.qty} @ ${fmtINR(b.mrp)}`).join(', ')}</div>` : ''}</td><td class="ta-right">${x.qty}</td>
-      <td class="ta-right">${i.status === 'RAISED' ? `<span class="${stockFor(x.medicineId) >= x.qty ? 'text-success' : 'text-danger'}">${stockFor(x.medicineId)}</span>` : x.issuedQty}</td>${i.items.some((y) => y.returnedQty) ? `<td class="ta-right">${x.returnedQty || ''}</td>` : ''}</tr>`).join('')}</tbody></table>
-    ${i.cancel ? `<div class="small text-danger">Cancelled: ${esc(i.cancel.reason)}</div>` : ''}
-    <div class="row">${issue && i.status === 'RAISED' ? `<button class="btn btn-primary btn-sm" data-issue="${i.id}">${icon('package-check')}Issue (FEFO)</button><button class="btn btn-ghost btn-sm" data-cancel="${i.id}">Cancel</button>` : ''}
-      ${canReturn && ['ISSUED', 'PARTIAL'].includes(i.status) ? `<button class="btn btn-ghost btn-sm" data-ret="${i.id}">${icon('undo-2')}Ward return</button>` : ''}${i.issuedAt ? `<span class="muted small">Issued ${relTime(i.issuedAt)} by ${esc(userName(i.issuedBy))}</span>` : ''}</div></div>`;
+  const [stLbl, stTone, stIc] = IND_PILL[i.status] || [label(i.status), 'neutral', 'circle'];
+  return `<article class="ind-card ph-ind-card ${i.priority === 'STAT' && i.status === 'RAISED' ? 'stat' : ''}">
+    <header class="ph-ind-head">
+      <div style="min-width:0">
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:3px">
+          <h3>${esc(i.id)}</h3>
+          ${i.priority === 'STAT' ? pillHTML('STAT', 'danger', 'zap') : ''}
+        </div>
+        <div class="small muted"><strong>${esc(p.name)}</strong> · Bed <span class="mono">${esc(bedCode(i.bedId))}</span> · raised ${relTime(i.raisedAt)} by ${esc(userName(i.raisedBy))}</div>
+      </div>
+      ${pillHTML(stLbl, stTone, stIc)}
+    </header>
+    ${i.note ? `<div class="ph-ind-note">${icon('message-square')}<span>${esc(i.note)}</span></div>` : ''}
+    <div class="ph-ind-table-wrap">
+      <table class="table dense">
+        <thead><tr><th>Medicine</th><th class="ta-right">Asked</th><th class="ta-right">${i.status === 'RAISED' ? 'On shelf' : 'Issued'}</th>${i.items.some((x) => x.returnedQty) ? '<th class="ta-right">Returned</th>' : ''}</tr></thead>
+        <tbody>
+          ${i.items.map((x) => {
+            const m = store.get('medicines', x.medicineId);
+            const shelfQty = stockFor(x.medicineId);
+            return `<tr>
+              <td><div class="inv-tbl-med"><div class="inv-tbl-ic">${m ? medFormSVG(m, m.category, { size: 'sm', cold: classifyStorage(m.storage).key === 'cold' }) : ''}</div><div><div class="cell-main">${esc(medName(x.medicineId))}</div>${x.batches.length ? `<div class="cell-sub">${x.batches.map((b) => `${esc(b.batchNo)} × ${b.qty} @ ${fmtINR(b.mrp)}`).join(', ')}</div>` : ''}</div></div></td>
+              <td class="ta-right mono strong">${x.qty}</td>
+              <td class="ta-right mono">${i.status === 'RAISED' ? `<strong class="${shelfQty >= x.qty ? 'text-success' : 'text-danger'}">${shelfQty}</strong>` : `<strong>${x.issuedQty}</strong>`}</td>
+              ${i.items.some((y) => y.returnedQty) ? `<td class="ta-right mono">${x.returnedQty || '—'}</td>` : ''}
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+    ${i.cancel ? `<div class="small text-danger">${icon('ban', 'ic-inline')} Cancelled: ${esc(i.cancel.reason)}</div>` : ''}
+    <footer class="ph-ind-foot">
+      <div class="row" style="gap:8px">
+        ${issue && i.status === 'RAISED' ? `<button type="button" class="btn btn-primary btn-sm" data-issue="${i.id}">${icon('package-check')}Issue (FEFO)</button><button type="button" class="btn btn-danger-outline btn-sm" data-cancel="${i.id}">Cancel</button>` : ''}
+        ${canReturn && ['ISSUED', 'PARTIAL'].includes(i.status) ? `<button type="button" class="btn btn-secondary btn-sm" data-ret="${i.id}">${icon('undo-2')}Ward return</button>` : ''}
+      </div>
+      ${i.issuedAt ? `<span class="muted small">Issued ${relTime(i.issuedAt)} by ${esc(userName(i.issuedBy))}</span>` : '<span class="muted small">FEFO batch pickup</span>'}
+    </footer>
+  </article>`;
 }
 
 // ---------------- modals ----------------

@@ -109,17 +109,42 @@ const REPORTS = [
 export function render(view, params, query) {
   const LIST = [...REPORTS, ...HOSPITAL_REPORTS.filter((r) => can(r.perm))];
   let current = LIST.find((r) => r.id === query.r) || LIST[0];
+  let navQ = '';
   const f = { from: '', to: '', supplier: '', medicine: '', category: '', status: '', type: '', days: '90', cashier: '', billType: '', payMode: '' };
-  view.innerHTML = `<div class="report-grid">
-    <section class="card report-nav no-print"><div class="report-list">${LIST.map((r) => `<button class="report-link" data-r="${r.id}">${icon(r.icon)}${esc(r.title)}</button>`).join('')}</div></section>
-    <div data-report></div></div>`;
+  view.innerHTML = `
+    <div class="page-head inv-top-bar no-print">
+      <div><p class="muted" style="margin:0">Dynamic financial, stock, batch expiry, and operational reports — export to CSV or print cleanly.</p></div>
+      <div class="page-actions"><button type="button" class="btn btn-secondary" data-top-csv>${icon('download')}Export CSV</button><button type="button" class="btn btn-primary" data-top-print>${icon('printer')}Print report</button></div>
+    </div>
+    <div class="report-grid">
+      <section class="card report-nav no-print" style="overflow:hidden">
+        <div class="card-head"><h2>Report Catalogue</h2><span class="inv-cnt">${LIST.length}</span></div>
+        <div class="toolbar inv-toolbar" style="padding:10px 12px">
+          <div class="search" style="max-width:none;width:100%">${icon('search')}<input class="input" type="search" placeholder="Filter reports…" data-nav-q></div>
+        </div>
+        <div class="report-list" data-rlist></div>
+      </section>
+      <div data-report></div>
+    </div>`;
+
   const host = view.querySelector('[data-report]');
+  const drawNav = () => {
+    const q = navQ.trim().toLowerCase();
+    const matched = LIST.filter((r) => !q || r.title.toLowerCase().includes(q));
+    view.querySelector('[data-rlist]').innerHTML = matched.length
+      ? matched.map((r) => `<button type="button" class="report-link ${r.id === current.id ? 'active' : ''}" data-r="${r.id}">${icon(r.icon)}<span>${esc(r.title)}</span></button>`).join('')
+      : `<div class="muted small" style="padding:14px">No report matches “${esc(navQ)}”.</div>`;
+    view.querySelectorAll('[data-r]').forEach((b) => {
+      b.onclick = () => { current = LIST.find((r) => r.id === b.dataset.r); history.replaceState(null, '', '#/reports?r=' + current.id); drawNav(); draw(); };
+    });
+    refreshIcons(view.querySelector('[data-rlist]'));
+  };
   const opts = {
     supplier: () => `<option value="">All suppliers</option>${store.all('suppliers').map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}`,
     medicine: () => `<option value="">All medicines</option>${[...store.all('medicines')].sort((a, b) => a.brandName.localeCompare(b.brandName)).map((m) => `<option value="${m.id}">${esc(m.brandName)}</option>`).join('')}`,
     category: () => `<option value="">All categories</option>${store.all('categories').map((c) => `<option>${esc(c)}</option>`).join('')}`,
     status: () => `<option value="">All statuses</option>${['DRAFT', 'VALIDATION_REQUIRED', 'SUBMITTED', 'PENDING_APPROVAL', 'POSTED', 'REJECTED', 'CANCELLED'].map((s) => `<option value="${s}">${titleCase(s)}</option>`).join('')}`,
-    type: () => `<option value="">All movement types</option>${['OPENING_STOCK', 'PURCHASE_RECEIPT', 'PHARMACY_SALE', 'PATIENT_RETURN', 'SUPPLIER_RETURN', 'STOCK_ADJUSTMENT_IN', 'STOCK_ADJUSTMENT_OUT', 'EXPIRED_WRITE_OFF', 'STOCK_TRANSFER_IN', 'STOCK_TRANSFER_OUT'].map((s) => `<option value="${s}">${titleCase(s)}</option>`).join('')}`,
+    type: () => `<option value="">All movement types</option>${['OPENING_STOCK', 'PURCHASE_RECEIPT', 'PHARMACY_SALE', 'PATIENT_RETURN', 'SUPPLIER_RETURN', 'STOCK_ADJUSTMENT_IN', 'STOCK_ADJUSTMENT_OUT', 'EXPIRED_WRITE_OFF', 'STOCK_TRANSFER_IN', 'STOCK_TRANSFER_OUT', 'PLACE_USE'].map((s) => `<option value="${s}">${titleCase(s)}</option>`).join('')}`,
     cashier: () => `<option value="">All cashiers</option>${store.all('users').map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}`,
     billType: () => '<option value="">All customers</option><option value="PATIENT">Registered patients</option><option value="WALKIN">Walk-in customers</option>',
     payMode: () => `<option value="">All modes</option>${['CASH', 'UPI', 'CARD', 'OTHER'].map((m) => `<option value="${m}">${esc(modeLabel(m))}</option>`).join('')}`,
@@ -130,24 +155,33 @@ export function render(view, params, query) {
     const rows = current.rows(f);
     const fl = current.filters.map((k) => (k === 'from' || k === 'to' ? `<span class="filter-label">${k === 'from' ? 'From' : 'To'}</span><input type="date" class="input" data-k="${k}" value="${f[k]}">` : `<select class="input" data-k="${k}">${opts[k]()}</select>`)).join('');
     const filterDesc = Object.entries(f).filter(([k, v]) => v && current.filters.includes(k)).map(([k, v]) => `${titleCase(k)}: ${k === 'supplier' ? supplierName(v) : k === 'medicine' ? medName(v) : k === 'cashier' ? userName(v) : v}`).join(' · ') || 'No filters';
-    host.innerHTML = `<section class="card">
-      <header class="card-head"><div><h2>${esc(current.title)}</h2><p class="muted small">Generated ${fmtDateTime(new Date())} by ${esc(currentUser().name)} · ${esc(filterDesc)}</p></div>
-        <div class="card-actions"><button class="btn btn-secondary btn-sm" data-csv>${icon('download')}Export CSV</button><button class="btn btn-secondary btn-sm" data-print>${icon('printer')}Print</button></div></header>
-      <div class="print-only" style="padding:0 0 10px"><strong>${esc(store.settings().hospitalName)}</strong> — ${esc(store.settings().city)}</div>
-      ${current.filters.length ? `<div class="toolbar">${fl}<button class="btn btn-ghost btn-sm" data-reset>${icon('x')}Clear</button></div>` : ''}
-      <div class="card-body"><div class="kpis" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr))">${current.summary(rows).map(([l, v]) => `<div class="kpi kpi-teal" style="padding:12px 14px"><div class="kpi-body"><div class="kpi-label">${esc(l)}</div><div class="kpi-value" style="font-size:19px">${v}</div></div></div>`).join('')}</div></div>
-      ${rows.length ? `<div class="table-scroll"><table class="table dense"><thead><tr>${current.cols.map((c) => `<th class="${c[2] === 'r' ? 'ta-right' : ''}">${esc(c[0])}</th>`).join('')}</tr></thead><tbody>
-        ${rows.map((r) => `<tr>${current.cols.map((c) => { const v = c[1](r); return `<td class="${c[2] === 'r' ? 'ta-right' : ''}">${c[3] ? c[3](v) : typeof v === 'number' ? fmtNum(v) : esc(v ?? '—')}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : emptyState('file-search', 'No data for these filters')}
-      <div class="muted tiny" style="padding:12px 20px">${rows.length} row(s) · Figures are calculated from live records.</div></section>`;
-    host.querySelectorAll('[data-k]').forEach((el) => { el.value = f[el.dataset.k]; el.onchange = () => { f[el.dataset.k] = el.value; draw(); }; });
-    host.querySelector('[data-reset]')?.addEventListener('click', () => { Object.keys(f).forEach((k) => { f[k] = k === 'days' ? '90' : ''; }); draw(); });
-    host.querySelector('[data-print]').onclick = () => window.print();
-    host.querySelector('[data-csv]').onclick = () => {
+    const exportCsv = () => {
       downloadCSV(`${current.id}-${ymd()}.csv`, current.cols.map((c) => c[0]), rows.map((r) => current.cols.map((c) => { const v = c[1](r); return typeof v === 'number' ? Math.round(v * 100) / 100 : v ?? ''; })));
       toast(`${current.title} exported.`);
     };
+    host.innerHTML = `<section class="inv-workbench card">
+      <div class="inv-seg-header" style="padding:12px 16px">
+        <div>
+          <h2 style="margin:0;font-size:15px">${esc(current.title)}</h2>
+          <p class="muted small" style="margin:2px 0 0">Generated ${fmtDateTime(new Date())} by ${esc(currentUser().name)} · ${esc(filterDesc)}</p>
+        </div>
+        <div class="row no-print" style="gap:6px"><button type="button" class="btn btn-secondary btn-sm" data-csv>${icon('download')}Export CSV</button><button type="button" class="btn btn-secondary btn-sm" data-print>${icon('printer')}Print</button></div>
+      </div>
+      <div class="print-only" style="padding:0 0 10px"><strong>${esc(store.settings().hospitalName)}</strong> — ${esc(store.settings().city)}</div>
+      ${current.filters.length ? `<div class="toolbar inv-toolbar no-print">${fl}<button type="button" class="btn btn-ghost btn-sm" data-reset>${icon('x')}Clear</button></div>` : ''}
+      <div class="ph-pvs-grid">${current.summary(rows).map(([l, v]) => `<div class="ph-pvs-tile"><span>${esc(l)}</span><strong>${v}</strong></div>`).join('')}</div>
+      ${rows.length ? `<div class="table-scroll"><table class="table dense"><thead><tr>${current.cols.map((c) => `<th class="${c[2] === 'r' ? 'ta-right' : ''}">${esc(c[0])}</th>`).join('')}</tr></thead><tbody>
+        ${rows.map((r) => `<tr>${current.cols.map((c) => { const v = c[1](r); return `<td class="${c[2] === 'r' ? 'ta-right' : ''}">${c[3] ? c[3](v) : typeof v === 'number' ? fmtNum(v) : esc(v ?? '—')}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : emptyState('file-search', 'No data for these filters')}
+      <div class="muted tiny" style="padding:12px 16px;border-top:1px solid var(--h-line-2)">${rows.length} row(s) · Figures are calculated from live records.</div></section>`;
+    host.querySelectorAll('[data-k]').forEach((el) => { el.value = f[el.dataset.k]; el.onchange = () => { f[el.dataset.k] = el.value; draw(); }; });
+    host.querySelector('[data-reset]')?.addEventListener('click', () => { Object.keys(f).forEach((k) => { f[k] = k === 'days' ? '90' : ''; }); draw(); });
+    host.querySelector('[data-print]').onclick = () => window.print();
+    host.querySelector('[data-csv]').onclick = exportCsv;
+    view.querySelector('[data-top-csv]').onclick = exportCsv;
+    view.querySelector('[data-top-print]').onclick = () => window.print();
     refreshIcons(view);
   }
-  view.querySelectorAll('[data-r]').forEach((b) => { b.onclick = () => { current = LIST.find((r) => r.id === b.dataset.r); history.replaceState(null, '', '#/reports?r=' + current.id); draw(); }; });
+  view.querySelector('[data-nav-q]').addEventListener('input', (e) => { navQ = e.target.value; drawNav(); });
+  drawNav();
   draw();
 }

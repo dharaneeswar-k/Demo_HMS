@@ -39,9 +39,9 @@ const STEP = (on, done, ic, label, sub) => `<li class="${done ? 'done' : ''} ${o
 export function reqJourney(r) {
   const issued = !!r.issue; const recv = !!r.receive; const stopped = ['REJECTED', 'CANCELLED'].includes(r.status);
   return `<ol class="ls-journey ${stopped ? 'stopped' : ''}">
-    ${STEP(false, true, 'send', 'Requested', `${esc(userName(r.by))} · ${fmtDateTime(r.at)}`)}
+    ${r.storeInitiated ? '' : STEP(false, true, 'send', 'Requested', `${esc(userName(r.by))} · ${fmtDateTime(r.at)}`)}
     ${stopped ? STEP(true, false, r.status === 'REJECTED' ? 'x-circle' : 'ban', r.status === 'REJECTED' ? 'Store could not issue' : 'Cancelled by lab', r.reject ? `${esc(userName(r.reject.by))} · ${esc(r.reject.reason)}` : r.cancelled ? fmtDateTime(r.cancelled.at) : '')
-      : `${STEP(r.status === 'REQUESTED', issued, 'warehouse', 'Issued by store', issued ? `${esc(userName(r.issue.by))} · ${fmtDateTime(r.issue.at)}` : 'Waiting for the store')}
+      : `${STEP(r.status === 'REQUESTED', issued, 'warehouse', 'Issued by store', issued ? `${esc(userName(r.issue.by))} · ${fmtDateTime(r.issue.at)}${r.storeInitiated ? ' · sent without a request' : ''}` : 'Waiting for the store')}
          ${STEP(r.status === 'ISSUED', recv, 'package-check', 'Received in lab', recv ? `${esc(userName(r.receive.by))} · ${fmtDateTime(r.receive.at)}` : issued ? 'Check the items and press Receive' : '')}`}
   </ol>`;
 }

@@ -11,19 +11,19 @@ import { fmtINR } from './utils.js';
 
 const now = () => new Date().toISOString();
 const ph = () => store.ph();
-const OWNER_ROLES = ['SUPER_ADMIN'];
+const OWNER_ROLES = ['SUPER_ADMIN', 'ADMIN']; // the Admin and the Owner decide pharmacy approvals
 
 // ---------------- discount authority ----------------
 export function discountLimit(user) {
   if (user && can('pharmacy.discount.owner', user)) return 100;
-  // One hospital-wide ceiling (default 10%) for staff and managers; only the owner can approve more.
+  // One hospital-wide ceiling (default 10%) for staff; only the Admin or the Owner can approve more.
   return Number(ph().discountLimits.staffPct) || 0;
 }
 /** Supervisor override at the counter. Returns the authorising user or throws. */
 export function verifyAuthorizer(username, password, neededPct) {
   const u = store.all('users').find((x) => x.username === String(username).trim().toLowerCase());
   if (!u || u.password !== password || !u.active) throw new Error('Authoriser credentials are not valid.');
-  if (!can('pharmacy.discount.owner', u)) throw new Error(`Only the Hospital Owner can approve a discount above ${discountLimit(null)}%. ${u.name} (${roleLabel(u)}) cannot.`);
+  if (!can('pharmacy.discount.owner', u)) throw new Error(`Only the Admin or the Owner can approve a discount above ${discountLimit(null)}%. ${u.name} (${roleLabel(u)}) cannot.`);
   return u;
 }
 
@@ -62,7 +62,7 @@ export function validateBillDraft(draft, user) {
     const req = draft.discountRequestId && store.get('discountRequests', draft.discountRequestId);
     const reqOk = req && req.status === 'APPROVED' && req.requestedPct + 0.001 >= eff && Math.abs(req.snapshot.gross - priced.totals.gross) < 1;
     if (eff > lim + 0.001 && !(draft.authorizer && discountLimit(draft.authorizer) >= eff) && !reqOk) {
-      errors.push(req && req.status === 'PENDING' ? `Waiting for the owner to approve the ${req.requestedPct}% discount.` : req && req.status === 'APPROVED' ? 'The bill changed after the discount was approved. Send a new request or reduce the discount.' : `Discount ${eff}% is above the ${lim}% limit. Owner approval is required.`);
+      errors.push(req && req.status === 'PENDING' ? `Waiting for the Admin / Owner to approve the ${req.requestedPct}% discount.` : req && req.status === 'APPROVED' ? 'The bill changed after the discount was approved. Send a new request or reduce the discount.' : `Discount ${eff}% is above the ${lim}% limit. Owner approval is required.`);
     }
     const pay = paymentPlan(draft, priced.totals.grandTotal);
     errors.push(...pay.errors); warnings.push(...pay.warnings);
@@ -135,13 +135,13 @@ export function completeBill(draft, user) {
     if (eff >= ph().largeDiscountNotifyPct) {
       notify({ type: 'LARGE_DISCOUNT', category: 'Large Discount', severity: 'warning', title: `Large discount ${eff}% — ${id}`,
         message: `Discount ${fmtINR(totals.discountTotal)} on ${fmtINR(totals.gross)}${bill.discountAuthorizedBy ? ` authorised by ${store.get('users', bill.discountAuthorizedBy).name}` : ''}.`,
-        refType: 'BILL', refId: id, targetRoles: OWNER_ROLES, assignedTo: 'USR-0003' });
+        refType: 'BILL', refId: id, targetRoles: OWNER_ROLES, assignedTo: null });
     }
     Object.entries(medsBefore).forEach(([mid, before]) => {
       const m = store.get('medicines', mid); const after = stockStatus(m);
       if (after !== before && after !== 'IN_STOCK') notify({ type: after, category: after === 'OUT_OF_STOCK' ? 'Out of Stock' : 'Low Stock', severity: after === 'OUT_OF_STOCK' ? 'critical' : 'warning',
         title: `${m.brandName} is now ${after === 'OUT_OF_STOCK' ? 'out of stock' : 'low on stock'}`, message: `Available ${medicineStock(mid).available} ${m.unit}(s) after bill ${id}; reorder level ${m.reorderLevel}.`,
-        refType: 'MEDICINE', refId: mid, targetRoles: ['PHARMACY_STAFF', 'STORE_INCHARGE', 'SUPER_ADMIN'], assignedTo: 'USR-0002' });
+        refType: 'MEDICINE', refId: mid, targetRoles: ['PHARMACY_STAFF', 'STORE_INCHARGE', 'SUPER_ADMIN'], assignedTo: null });
     });
     return bill;
   });
@@ -186,12 +186,12 @@ export function requestCancellation(billId, reason, user) {
     bill.cancellationId = c.id;
     audit(user, 'BILL_CANCEL_REQUESTED', 'BILL', billId, reason);
     notify({ type: 'CANCELLATION_REQUEST', category: 'Bill Cancellation', severity: 'warning', title: `Bill cancellation requested — ${billId}`, message: `${fmtINR(bill.grandTotal)} · ${reason}`,
-      refType: 'BILL', refId: billId, targetRoles: ['SUPER_ADMIN'], assignedTo: 'USR-0003' });
+      refType: 'BILL', refId: billId, targetRoles: OWNER_ROLES, assignedTo: null });
     return c;
   });
 }
 export function cancelBill(billId, reason, user, existing) {
-  if (!can('pharmacy.cancel', user)) throw new Error('Only a Pharmacy Manager or the Owner can cancel bills.');
+  if (!can('pharmacy.cancel', user)) throw new Error('Only the Admin or the Owner can cancel bills.');
   const bill = store.get('bills', billId);
   const block = cancellationBlockers(bill); if (block) throw new Error(block);
   return store.transaction(() => {
@@ -207,7 +207,7 @@ export function cancelBill(billId, reason, user, existing) {
     bill.status = 'CANCELLED'; bill.cancellationId = c.id; bill.cancelledAt = at; refreshBill(bill);
     audit(user, 'BILL_CANCELLED', 'BILL', billId, `${reason} · stock reversed, ${fmtINR(billPaid(bill))} refunded`);
     notify({ type: 'BILL_CANCELLED', category: 'Bill Cancellation', severity: 'info', title: `Bill cancelled — ${billId}`, message: `${fmtINR(bill.grandTotal)} cancelled by ${user.name}: ${reason}`,
-      refType: 'BILL', refId: billId, targetRoles: OWNER_ROLES, assignedTo: c.requestedBy !== user.id ? c.requestedBy : 'USR-0003' });
+      refType: 'BILL', refId: billId, targetRoles: OWNER_ROLES, assignedTo: c.requestedBy !== user.id ? c.requestedBy : null });
     return c;
   });
 }
@@ -270,13 +270,13 @@ export function createReturn({ billId, items, reason, notes, refundMode, decisio
   }
   store.transaction(() => notify({ type: 'REFUND_APPROVAL', category: 'Refund Approval', severity: requiresOwner ? 'critical' : 'warning', title: `Refund approval requested — ${r.id}`,
     message: `${fmtINR(amount)} against ${billId} (${reason}). Requested by ${user.name}.`, refType: 'RETURN', refId: r.id,
-    targetRoles: OWNER_ROLES, assignedTo: 'USR-0003' }));
+    targetRoles: OWNER_ROLES, assignedTo: null }));
   return r;
 }
 
 export function approveReturn(returnId, decisions, user) {
   const r = store.get('pReturns', returnId);
-  if (!canDecideReturn(r, user)) throw new Error(r.requiresOwner ? 'This refund needs the Hospital Owner’s approval.' : 'You are not allowed to approve returns.');
+  if (!canDecideReturn(r, user)) throw new Error(r.requiresOwner ? 'This refund needs the Admin or the Owner to approve it.' : 'You are not allowed to approve returns.');
   const its = store.all('pReturnItems').filter((x) => x.returnId === returnId);
   its.forEach((ri) => { const d = decisions[ri.id]; if (!d) throw new Error(`Choose what to do with returned ${medName(ri.medicineId)}.`); if (!allowedDispositions(ri).includes(d)) throw new Error(`${medName(ri.medicineId)} cannot be restocked (condition ${ri.condition}, batch ${batchStatus(store.get('batches', ri.batchId)).toLowerCase()}).`); });
   return store.transaction(() => {
@@ -334,14 +334,14 @@ export function submitClosing({ date, cashierId, openingFloat, actual, remarks }
     PAY_MODES.forEach((m) => store.insert('closingPayments', { id: store.nextId('closingPayments', 'DCP-', 5), closingId: id, mode: m, recorded: s.byMode[m].payments, refunds: s.byMode[m].refunds, expected: expected[m], actual: act[m], difference: r2(act[m] - expected[m]) }));
     audit(user, 'DAILY_CLOSING_SUBMITTED', 'CLOSING', id, `${date} · ${store.get('users', cashierId).name} · expected ${fmtINR(totalExpected)}, actual ${fmtINR(totalActual)}`);
     notify({ type: 'DAILY_CLOSING_SUBMITTED', category: 'Daily Closing', severity: Math.abs(cashDiff) > tol ? 'warning' : 'info', title: `Daily closing submitted — ${date}`,
-      message: `${store.get('users', cashierId).name}: registered patients ${fmtINR(s.bySale.PATIENT.sales)} · walk-in ${fmtINR(s.bySale.WALKIN.sales)} · Cash ${fmtINR(s.byMode.CASH.net)} · Online ${fmtINR(s.byMode.UPI.net + s.byMode.CARD.net + s.byMode.OTHER.net)} · cash variance ${fmtINR(cashDiff)}.`, refType: 'CLOSING', refId: id, targetRoles: OWNER_ROLES, assignedTo: 'USR-0003' });
+      message: `${store.get('users', cashierId).name}: registered patients ${fmtINR(s.bySale.PATIENT.sales)} · walk-in ${fmtINR(s.bySale.WALKIN.sales)} · Cash ${fmtINR(s.byMode.CASH.net)} · Online ${fmtINR(s.byMode.UPI.net + s.byMode.CARD.net + s.byMode.OTHER.net)} · cash variance ${fmtINR(cashDiff)}.`, refType: 'CLOSING', refId: id, targetRoles: OWNER_ROLES, assignedTo: null });
     if (Math.abs(cashDiff) > tol) notify({ type: 'CASH_VARIANCE', category: 'Cash Variance', severity: 'critical', title: `Cash variance ${fmtINR(cashDiff)} — ${date}`,
-      message: `Expected cash ${fmtINR(expected.CASH)}, counted ${fmtINR(act.CASH)} (tolerance ${fmtINR(tol)}).`, refType: 'CLOSING', refId: id, targetRoles: ['SUPER_ADMIN'], assignedTo: 'USR-0003' });
+      message: `Expected cash ${fmtINR(expected.CASH)}, counted ${fmtINR(act.CASH)} (tolerance ${fmtINR(tol)}).`, refType: 'CLOSING', refId: id, targetRoles: OWNER_ROLES, assignedTo: null });
     return c;
   });
 }
 export function correctClosing(id, { actual, reason }, user) {
-  if (!can('pharmacy.closing.correct', user)) throw new Error('Only a Pharmacy Manager or the Owner can correct a submitted closing.');
+  if (!can('pharmacy.closing.correct', user)) throw new Error('Only the Admin or the Owner can correct a submitted closing.');
   if (!reason?.trim()) throw new Error('A correction reason is required.');
   return store.transaction(() => {
     const c = store.get('closings', id);
@@ -354,12 +354,12 @@ export function correctClosing(id, { actual, reason }, user) {
     c.corrections.push({ at: now(), by: user.id, reason, before, after });
     c.status = 'CORRECTED'; c.verifiedBy = null; c.verifiedAt = null;
     audit(user, 'DAILY_CLOSING_CORRECTED', 'CLOSING', id, `${reason} · ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
-    notify({ type: 'CLOSING_CORRECTED', category: 'Daily Closing', severity: 'warning', title: `Closing corrected — ${c.businessDate}`, message: `${user.name}: ${reason}`, refType: 'CLOSING', refId: id, targetRoles: OWNER_ROLES, assignedTo: 'USR-0003' });
+    notify({ type: 'CLOSING_CORRECTED', category: 'Daily Closing', severity: 'warning', title: `Closing corrected — ${c.businessDate}`, message: `${user.name}: ${reason}`, refType: 'CLOSING', refId: id, targetRoles: OWNER_ROLES, assignedTo: null });
     return c;
   });
 }
 export function verifyClosing(id, user) {
-  if (!can('pharmacy.closing.verify', user)) throw new Error('Only the owner can verify closings.');
+  if (!can('pharmacy.closing.verify', user)) throw new Error('Only the Admin or the Owner can verify closings.');
   return store.transaction(() => { const c = store.get('closings', id); c.status = 'VERIFIED'; c.verifiedBy = user.id; c.verifiedAt = now(); audit(user, 'DAILY_CLOSING_VERIFIED', 'CLOSING', id, c.businessDate); return c; });
 }
 
@@ -371,11 +371,11 @@ export function runDailyChecks() {
   if (!due.length) return;
   store.transaction(() => due.forEach((b) => notify({ type: 'CRITICAL_EXPIRY', category: 'Critical Expiry', severity: 'critical', title: `Critical expiry — ${medName(b.medicineId)} ${b.batchNo}`,
     message: `Expires on ${b.expiryDate} (${daysUntil(b.expiryDate)} days) with ${batchBalance(b.id)} unit(s) in stock. Prioritise issue or return to supplier.`, refType: 'BATCH', refId: b.id,
-    targetRoles: ['PHARMACY_STAFF', 'STORE_INCHARGE', 'SUPER_ADMIN'], assignedTo: 'USR-0002', performedBy: null })));
+    targetRoles: ['PHARMACY_STAFF', 'STORE_INCHARGE', 'SUPER_ADMIN'], assignedTo: null, performedBy: null })));
 }
 
 // ---------------- discount approval (BRD module 09) ----------------
-/** Staff ask the Super Admin for a discount above the limit. The bill is held until the owner decides. */
+/** Staff ask the Super Admin for a discount above the limit. The bill is held until the Admin / Owner decides. */
 export function requestDiscount(draft, reason, user) {
   if (!can('discount.request', user)) throw new Error('You are not allowed to request discounts.');
   if (!reason?.trim()) throw new Error('Give a reason for the discount.');
@@ -388,12 +388,12 @@ export function requestDiscount(draft, reason, user) {
       decidedBy: null, decidedAt: null, decisionNote: '', billId: null });
     audit(user, 'DISCOUNT_REQUESTED', 'DISCOUNT', r.id, `${pct}% (${fmtINR(totals.discountTotal)} on ${fmtINR(totals.gross)}): ${reason}`);
     notify({ type: 'DISCOUNT_REQUEST', category: 'Discount Approval', severity: 'warning', title: `Discount approval requested — ${pct}%`,
-      message: `${r.snapshot.patientName}: ${fmtINR(totals.discountTotal)} off ${fmtINR(totals.gross)}. Reason: ${reason}`, refType: 'DISCOUNT', refId: r.id, targetRoles: OWNER_ROLES, assignedTo: 'USR-0003' });
+      message: `${r.snapshot.patientName}: ${fmtINR(totals.discountTotal)} off ${fmtINR(totals.gross)}. Reason: ${reason}`, refType: 'DISCOUNT', refId: r.id, targetRoles: OWNER_ROLES, assignedTo: null });
     return r;
   });
 }
 export function decideDiscount(id, approve, note, user) {
-  if (!can('discount.approve', user)) throw new Error('Only the Super Admin can approve discounts above the limit.');
+  if (!can('discount.approve', user)) throw new Error('Only the Admin or the Owner can approve discounts above the limit.');
   if (!approve && !note?.trim()) throw new Error('Give a reason for rejecting.');
   return store.transaction(() => {
     const r = store.get('discountRequests', id);

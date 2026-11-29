@@ -6,7 +6,11 @@
     "type": "PHARMACY",
     "active": true,
     "isDefault": false,
-    "description": "Ground floor pharmacy counter — sells to patients"
+    "description": "Ground floor pharmacy counter — sells to patients",
+    "use": "SELL",
+    "staffRoles": [
+      "PHARMACY_STAFF"
+    ]
   },
   {
     "id": "LOC-02",
@@ -15,15 +19,112 @@
     "type": "STORE",
     "active": true,
     "isDefault": true,
-    "description": "Receives all supplier deliveries and transfers stock to the pharmacy"
+    "description": "Receives all supplier deliveries and transfers stock to the pharmacy",
+    "use": "STORE"
   },
   {
     "id": "LOC-03",
-    "name": "Ward Sub-store (2nd Floor)",
-    "code": "WARD2",
-    "type": "SUB_STORE",
-    "active": false,
+    "name": "Wards",
+    "code": "WARD",
+    "type": "WARD",
+    "use": "PATIENT",
+    "staffRoles": [
+      "NURSE"
+    ],
+    "active": true,
     "isDefault": false,
-    "description": "Configured for future use"
+    "description": "General, semi-private and private wards — nurses station"
+  },
+  {
+    "id": "LOC-04",
+    "name": "ICU",
+    "code": "ICU",
+    "type": "WARD",
+    "use": "PATIENT",
+    "staffRoles": [
+      "NURSE"
+    ],
+    "active": true,
+    "isDefault": false,
+    "description": "Intensive care unit"
+  },
+  {
+    "id": "LOC-05",
+    "name": "Operation Theatre",
+    "code": "OT",
+    "type": "WARD",
+    "use": "PATIENT",
+    "staffRoles": [
+      "NURSE"
+    ],
+    "active": true,
+    "isDefault": false,
+    "description": "OT and recovery"
+  },
+  {
+    "id": "LOC-06",
+    "name": "Laboratory",
+    "code": "LAB",
+    "type": "DEPT",
+    "use": "DEPT",
+    "staffRoles": [
+      "LAB"
+    ],
+    "active": true,
+    "isDefault": false,
+    "description": "Lab gloves, tubes, cotton and other non-kit items"
+  },
+  {
+    "id": "LOC-07",
+    "name": "Front Office",
+    "code": "FRONT",
+    "type": "DEPT",
+    "use": "DEPT",
+    "staffRoles": [
+      "RECEPTION",
+      "BILLING",
+      "MRD"
+    ],
+    "active": true,
+    "isDefault": false,
+    "description": "Reception, billing and records — stationery, bill rolls"
+  },
+  {
+    "id": "LOC-08",
+    "name": "Housekeeping",
+    "code": "HSK",
+    "type": "DEPT",
+    "use": "DEPT",
+    "staffRoles": [
+      "ADMIN"
+    ],
+    "active": true,
+    "isDefault": false,
+    "description": "Cleaning staff — no login; the store issues directly",
+    "receiveMode": "DIRECT"
+  },
+  {
+    "id": "LOC-09",
+    "name": "Service Counter",
+    "code": "SVC",
+    "type": "DEPT",
+    "use": "PATIENT",
+    "staffRoles": [
+      "SERVICE_COUNTER"
+    ],
+    "active": true,
+    "isDefault": false,
+    "description": "Dressings, injections and procedures for OP patients"
+  },
+  {
+    "id": "LOC-90",
+    "name": "On the way",
+    "code": "TRANSIT",
+    "type": "TRANSIT",
+    "use": "TRANSIT",
+    "staffRoles": [],
+    "active": true,
+    "isDefault": false,
+    "description": "Stock issued by the store and not yet confirmed by the receiver"
   }
 ]

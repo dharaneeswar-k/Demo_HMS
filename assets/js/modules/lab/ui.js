@@ -32,12 +32,92 @@ export const critPill = () => `<span class="lx-pill lx-crit">${icon('siren')}Cri
 
 // ---------- tubes & tests ----------
 export const tubeInfo = (key) => { const c = containers()[key] || { label: key, color: '#8FA3B3' }; const [name, sub] = c.label.split(' — '); return { name, sub: sub || '', color: c.color }; };
-/** A small drawn tube with the cap colour of its container. */
-export const cap = (key, size = '') => `<span class="lx-tube ${size}" style="--tc:${tubeInfo(key).color}" title="${esc(tubeInfo(key).name)}"><b></b><i></i></span>`;
-/** Test codes as chips, each marked with its tube colour. */
+
+let _svgSeq = 0;
+/** Studio-vector vacutainer blood tube or wide-mouth specimen cup SVG, tinted to container colour. */
+export function containerSVG(key, size = '') {
+  const info = tubeInfo(key);
+  const c = info.color || '#8FA3B3';
+  const uid = `nhc_${++_svgSeq}`;
+  const isCup = /urine|stool|sputum|cup/i.test(String(key || '') + ' ' + info.name);
+
+  if (isCup) {
+    return `<svg class="lx-tube-svg is-cup ${size}" viewBox="0 0 40 48" fill="none" role="img" aria-label="${esc(info.name)}">
+      <defs>
+        <linearGradient id="${uid}_cap" x1="4" y1="0" x2="36" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="${c}" stop-opacity="0.92"/>
+          <stop offset="28%" stop-color="#FFFFFF" stop-opacity="0.35"/>
+          <stop offset="65%" stop-color="${c}"/>
+          <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+        </linearGradient>
+        <linearGradient id="${uid}_liq" x1="0" y1="24" x2="0" y2="45" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="${c}" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="${c}" stop-opacity="0.68"/>
+        </linearGradient>
+        <linearGradient id="${uid}_glass" x1="8" y1="13" x2="32" y2="13" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/>
+          <stop offset="50%" stop-color="#F2F7FA" stop-opacity="0.65"/>
+          <stop offset="100%" stop-color="#DCE7EF" stop-opacity="0.8"/>
+        </linearGradient>
+      </defs>
+      <path d="M8 13 H32 L29.4 42.2 C29.1 44.4 27.3 46 25.1 46 H14.9 C12.7 46 10.9 44.4 10.6 42.2 Z" fill="url(#${uid}_glass)" stroke="#9FB3C3" stroke-width="1.35"/>
+      <path d="M9.6 25.5 H30.4 L28.9 41.8 C28.7 43.5 27.2 44.8 25.5 44.8 H14.5 C12.8 44.8 11.3 43.5 11.1 41.8 Z" fill="url(#${uid}_liq)"/>
+      <ellipse cx="20" cy="25.5" rx="10.4" ry="1.9" fill="${c}" fill-opacity="0.25" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="0.7"/>
+      <rect x="13.5" y="18.5" width="11.5" height="14" rx="2" fill="#FFFFFF" fill-opacity="0.72" stroke="#D2DEE7" stroke-width="0.6"/>
+      <path d="M15.5 22 H23 M15.5 25 H21.5 M15.5 28 H22.5" stroke="#7A8E9E" stroke-width="0.9" stroke-linecap="round"/>
+      <path d="M27.5 19 H29.8 M27.3 23.5 H29.5 M27 28 H29.2 M26.8 32.5 H29" stroke="#8CA1B2" stroke-width="0.85" stroke-linecap="round"/>
+      <path d="M10.8 15.5 L12.6 41" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.85"/>
+      <rect x="5" y="4" width="30" height="9" rx="2.8" fill="${c}"/>
+      <rect x="5" y="4" width="30" height="9" rx="2.8" fill="url(#${uid}_cap)"/>
+      <path d="M9 5.5 V11.5 M13 5.5 V11.5 M17 5.5 V11.5 M21 5.5 V11.5 M25 5.5 V11.5 M29 5.5 V11.5" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="1" stroke-linecap="round"/>
+      <rect x="7" y="12.2" width="26" height="2" rx="1" fill="#8FA3B3" fill-opacity="0.45"/>
+    </svg>`;
+  }
+
+  return `<svg class="lx-tube-svg ${size}" viewBox="0 0 32 52" fill="none" role="img" aria-label="${esc(info.name)}">
+    <defs>
+      <linearGradient id="${uid}_cap" x1="6" y1="0" x2="26" y2="0" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+        <stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+        <stop offset="72%" stop-color="#000000" stop-opacity="0.04"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity="0.24"/>
+      </linearGradient>
+      <linearGradient id="${uid}_liq" x1="0" y1="28" x2="0" y2="49" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="${c}" stop-opacity="0.38"/>
+        <stop offset="100%" stop-color="${c}" stop-opacity="0.78"/>
+      </linearGradient>
+      <linearGradient id="${uid}_glass" x1="9" y1="14" x2="23" y2="14" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+        <stop offset="55%" stop-color="#F1F7FA" stop-opacity="0.65"/>
+        <stop offset="100%" stop-color="#DAE6EF" stop-opacity="0.82"/>
+      </linearGradient>
+    </defs>
+    <path d="M9.5 14.5 H22.5 V42 C22.5 45.9 19.6 49 16 49 C12.4 49 9.5 45.9 9.5 42 Z" fill="url(#${uid}_glass)" stroke="#9FB3C3" stroke-width="1.35"/>
+    <path d="M10.4 29 H21.6 V41.8 C21.6 45.1 19.1 47.8 16 47.8 C12.9 47.8 10.4 45.1 10.4 41.8 Z" fill="url(#${uid}_liq)"/>
+    <ellipse cx="16" cy="29" rx="5.6" ry="1.4" fill="${c}" fill-opacity="0.32" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="0.7"/>
+    <rect x="12" y="19.5" width="7.2" height="14" rx="1.6" fill="#FFFFFF" fill-opacity="0.72" stroke="#D2DEE7" stroke-width="0.55"/>
+    <path d="M13.5 22.5 H17.8 M13.5 25 H17 M13.5 27.5 H17.6" stroke="#7A8E9E" stroke-width="0.85" stroke-linecap="round"/>
+    <path d="M20.2 21 H21.8 M20.2 25 H21.8 M20.2 29 H21.8 M20.2 33 H21.8" stroke="#8CA1B2" stroke-width="0.8" stroke-linecap="round"/>
+    <path d="M11.6 16.5 V41.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-opacity="0.88"/>
+    <rect x="8.2" y="12.6" width="15.6" height="2.6" rx="1.1" fill="#445565" fill-opacity="0.55"/>
+    <path d="M6.5 5.2 C6.5 3.6 7.8 2.5 9.5 2.5 H22.5 C24.2 2.5 25.5 3.6 25.5 5.2 V11.8 C25.5 12.7 24.8 13.4 23.9 13.4 H8.1 C7.2 13.4 6.5 12.7 6.5 11.8 Z" fill="${c}"/>
+    <path d="M6.5 5.2 C6.5 3.6 7.8 2.5 9.5 2.5 H22.5 C24.2 2.5 25.5 3.6 25.5 5.2 V11.8 C25.5 12.7 24.8 13.4 23.9 13.4 H8.1 C7.2 13.4 6.5 12.7 6.5 11.8 Z" fill="url(#${uid}_cap)"/>
+    <path d="M10.5 4.2 V11.5 M14 4.2 V11.5 M18 4.2 V11.5 M21.5 4.2 V11.5" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="0.95" stroke-linecap="round"/>
+    <ellipse cx="16" cy="3.9" rx="6.5" ry="0.8" fill="#FFFFFF" fill-opacity="0.28"/>
+  </svg>`;
+}
+
+/** Specimen container graphic (vacutainer tube or urine cup) in sm / md / lg sizes. */
+export const cap = (key, size = '') => `<span class="lx-tube ${size}" title="${esc(tubeInfo(key).name)}">${containerSVG(key, size)}</span>`;
+
+/** Test codes as chips, each paired with its mini specimen container SVG. */
 export function testChips(v, { max = 6 } = {}) {
   const os = liveOrders(v);
-  const chips = os.slice(0, max).map((o) => { const s = svc(o.serviceId); return `<span class="lx-chip" style="--tc:${tubeInfo(s?.lab?.container).color}" title="${esc(o.name)}"><i></i>${esc(s?.code || o.name)}</span>`; });
+  const chips = os.slice(0, max).map((o) => {
+    const s = svc(o.serviceId);
+    const k = s?.lab?.container;
+    return `<span class="lx-chip" title="${esc(o.name)} (${esc(tubeInfo(k).name)})">${containerSVG(k, 'xs')}${esc(s?.code || o.name)}</span>`;
+  });
   if (os.length > max) chips.push(`<span class="lx-chip more">+${os.length - max}</span>`);
   return `<span class="lx-chips">${chips.join('')}</span>`;
 }

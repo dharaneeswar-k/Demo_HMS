@@ -16,7 +16,8 @@ export const thisWorkstation = () => { try { return localStorage.getItem(WS_KEY)
 export function render(view, params, query) {
   const user = currentUser(); const edit = can('catalog.manage');
   let tab = query.tab || 'services';
-  view.innerHTML = `<p class="page-intro">Prices, test formats, kits, shift timings and workstation rules. Changes apply immediately at every counter and are recorded in the audit log.</p><section class="card"><div class="card-pad" data-tabs></div><div data-b></div></section>`;
+  view.innerHTML = `<div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Configure service prices, test masters, lab kits, shift timings, WhatsApp messaging and workstation rules.</p></div></div>
+    <section class="inv-workbench card"><div data-tabs></div><div data-b></div></section>`;
   const save = (what, fn) => { try { store.transaction(() => { fn(); audit(user, 'HOSPITAL_SETUP_CHANGED', 'SETUP', what, ''); }); toast('Saved.'); draw(); } catch (e) { toast(e.message, 'error'); } };
   const draw = () => {
     tabs(view.querySelector('[data-tabs]'), [{ id: 'services', label: 'Services & prices', icon: 'tag' }, { id: 'lab', label: 'Lab tests', icon: 'flask-conical' }, { id: 'kits', label: 'Lab kits', icon: 'boxes' }, { id: 'shifts', label: 'Shifts & cash', icon: 'timer' }, { id: 'ws', label: 'Workstations', icon: 'monitor-check' }, { id: 'msg', label: 'Messaging (WhatsApp)', icon: 'message-circle' }, { id: 'refdoc', label: 'Referral doctors', icon: 'stethoscope' }, { id: 'rules', label: 'Rules', icon: 'shield-check' }], tab, (t) => { tab = t; draw(); });

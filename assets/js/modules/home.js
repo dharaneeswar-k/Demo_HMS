@@ -1,7 +1,7 @@
 // Home — one calm page per role: what to do, four key numbers, and what needs attention.
 import { store } from '../data-service.js';
 import { currentUser, can, roleLabel } from '../auth.js';
-import { inventoryKPIs, userName, medicineStockMap } from '../calculations.js';
+import { inventoryKPIs, userName, medicineStockMap, supplierName, grnTotals } from '../calculations.js';
 import { daySummary, businessDate, pendingClosings, closingFor, billModeLabel } from '../pharmacy-calc.js';
 import { approvalItems, APPROVAL_TYPES } from '../approvals.js';
 import { countForDate } from '../stock-count.js';
@@ -19,6 +19,8 @@ import { criticalCallOk, verifyState } from '../hospital.js';
 import { canSign } from '../labrules.js';
 import { labAttention, storeAttention } from '../labstock.js';
 import { alertsFor } from '../alert-rules.js';
+import { storeInbox, onTheWay, canIssue } from '../stock-requests.js';
+import { myPlaces, placeName } from '../stock-items.js';
 
 const tile = (href, ic, title, desc, tone = 'teal', count, pill) => `<a class="task-tile tone-${tone}" href="${href}">
   <span class="tt-icon">${icon(ic)}</span><span class="tt-text"><strong>${esc(title)}</strong>${pill ? `<span class="tt-pill tt-pill-${pill.tone || tone}">${esc(pill.text)}</span>` : `<small>${esc(desc)}</small>`}</span>
@@ -47,6 +49,7 @@ export function render(view) {
     ret: tile('#/pharmacy/returns', 'undo-2', 'Return / Refund', 'Take back medicines from a bill', 'warning'),
     close: tile('#/pharmacy/closing', 'lock', 'Counter Closing', closingFor(today, u.id) ? 'Your counter is closed today' : 'Count cash and submit', 'purple', null, closingFor(today, u.id) ? { text: 'Closed today', tone: 'success' } : null),
     approvals: tile('#/approvals', 'inbox', 'Approvals', 'Nothing waiting', approvals.length ? 'danger' : 'success', null, approvals.length ? { text: `${approvals.length} waiting`, tone: 'danger' } : null),
+    corrections: (() => { const n = store.all('adjustments').filter((a) => String(a.status).startsWith('PENDING')).length; return tile('#/adjustments', 'scale', 'Stock Corrections', 'Approve or reject stock corrections', n ? 'danger' : 'teal', null, n ? { text: `${n} to approve`, tone: 'danger' } : null); })(),
     reports: tile('#/reports', 'bar-chart-3', 'Reports', 'Sales, stock and expiry reports', 'info'),
     closings: tile('#/pharmacy/closing-report', 'clipboard-list', 'Day Closings', 'Cash and collection by staff', 'purple'),
     sales: tile('#/pharmacy', 'trending-up', 'Sales Today', 'Charts and payment modes', 'teal'),
@@ -55,6 +58,7 @@ export function render(view) {
     register: tile('#/patients/new', 'user-plus', 'Register Patient', 'New patient — generates Patient ID', 'teal'),
     findPatient: tile('#/patients', 'user-search', 'Find Patient', 'Search by name, ID or mobile', 'info'),
     transfer: tile('#/transfers', 'arrow-right-left', 'Send to Pharmacy', 'Store → Pharmacy transfer', 'navy', null, refillSuggestions().length ? { text: `${refillSuggestions().length} to refill`, tone: 'warning' } : null),
+    storeStock: tile('#/store/stock', 'warehouse', 'Store Stock', 'What is in the store now — send it on', 'teal'),
     grnList: tile('#/grn', 'package-check', 'Received Stock', 'Supplier deliveries and status', 'info'),
     users: tile('#/users', 'user-cog', 'User Accounts', 'Staff logins and roles', 'navy'),
     mgmt: tile('#/management', 'layout-dashboard', 'Management Dashboard', 'Whole hospital — billing, lab, stock, cash', 'navy'),
@@ -65,7 +69,7 @@ export function render(view) {
     lab: tile('#/lab', 'test-tube', 'Lab Worklist', 'Collect → receive → results → verify → send', 'teal'),
     labReports: tile('#/lab/reports', 'file-check-2', 'Lab Reports', 'Find and reprint reports', 'info'),
     kits: tile('#/lab/stock', 'boxes', 'Lab Stock', 'Reagents, cards, tubes, QC', labAttention().low.length ? 'danger' : 'navy', labAttention().arriving.length || null, labAttention().low.length ? { text: `${labAttention().low.length} item${labAttention().low.length === 1 ? '' : 's'} low`, tone: 'danger' } : null),
-    labSupplies: tile('#/store/lab', 'flask-conical', 'Lab Supplies', 'Lab requests and reagent stock', storeAttention().requests.length ? 'danger' : 'purple', null, storeAttention().requests.length ? { text: `${storeAttention().requests.length} lab request${storeAttention().requests.length > 1 ? 's' : ''}`, tone: 'danger' } : null),
+    labSupplies: tile('#/store/lab', 'flask-conical', 'Send to Lab', 'Store → Lab transfer and lab requests', storeAttention().requests.length ? 'danger' : 'purple', null, storeAttention().requests.length ? { text: `${storeAttention().requests.length} lab request${storeAttention().requests.length > 1 ? 's' : ''}`, tone: 'danger' } : null),
     labTests: tile('#/lab/tests', 'list-checks', 'Lab Test Master', 'Tests, prices, normal ranges, kits', 'purple'),
     addTest: tile('#/lab/tests/new', 'plus-circle', 'Add a Lab Test', 'New test — billable at reception at once', 'teal'),
     audit: tile('#/audit', 'history', 'Audit Log', 'Who changed what, and when', 'navy'),
@@ -73,16 +77,18 @@ export function render(view) {
     mrd: tile('#/mrd', 'folder-open', 'Medical Records', 'Code, file and retrieve records', 'teal'),
     dsum: tile('#/mrd?tab=summaries', 'file-text', 'Discharge Summaries', 'Prepare and print', 'info')
   };
-  T.receive = tile('#/grn/new', 'package-plus', 'Receive Stock', 'Enter a supplier delivery into the store', 'teal');
+  T.receive = tile('#/grn/new', 'package-plus', 'Receive Stock', 'Medicines, consumables, lab and general items — one bill', 'teal');
+  const inbox = canIssue(u) ? storeInbox().filter((x) => x.kind !== 'LAB') : [];
+  T.requests = tile('#/requests', 'inbox', 'Stock Requests', 'Wards, departments and pharmacy ask here', inbox.length ? 'danger' : 'purple', null, inbox.length ? { text: `${inbox.length} waiting`, tone: 'danger' } : null);
   const clin = clinicalHome(u, { tile, stat }); // OP / IP (modules 02, 03)
   const isClin = CLINICAL_ROLES.includes(role);
   const tiles = isClin ? clin.tiles : role === 'SUPER_ADMIN' ? [T.approvals, T.mgmt, T.sales, T.closings, T.labTests, T.users]
-    : role === 'STORE_INCHARGE' ? [T.receive, T.transfer, T.labSupplies, T.approvals, T.find, T.grnList]
+    : role === 'STORE_INCHARGE' ? [T.storeStock, T.receive, T.requests, T.transfer, T.labSupplies, T.approvals]
       : role === 'RECEPTION' ? [T.hbill, T.register, T.findPatient, ...clin.tiles, T.hbills, T.shift]
         : role === 'LAB' ? [T.lab, T.labReports, T.kits, T.findPatient]
           : role === 'SERVICE_COUNTER' ? [T.svc, T.findPatient]
             : role === 'MRD' ? [T.mrd, T.dsum, T.labReports, T.findPatient]
-              : role === 'ADMIN' ? [T.labTests, T.addTest, T.labReports, T.audit]
+              : role === 'ADMIN' ? [T.corrections, T.labTests, T.addTest, T.labReports, T.audit]
               : [T.bill, T.findPatient, T.find, T.ret, T.close, T.shift];
 
   // ---------------- numbers ----------------
@@ -149,6 +155,10 @@ export function render(view) {
     la.arriving.forEach((r) => todo.push({ ic: 'truck', tone: 'info', text: `Store sent ${r.id} — receive it`, sub: `${r.issue.lines.length} lot(s) on the way. Count them and confirm.`, href: '#/lab/stock', btn: 'Receive' }));
     if (la.suggest.length) todo.push({ ic: 'trending-down', tone: 'warning', text: `${la.suggest.length} lab item(s) running low`, sub: la.suggest.slice(0, 3).map((x) => x.k.name).join(', ') + ' — the request is ready', href: '#/lab/stock', btn: 'Request' });
     if (la.packsDue.length) todo.push({ ic: 'package-open', tone: 'danger', text: `${la.packsDue.length} open pack(s) at or past use-by`, sub: 'Replace before running patient samples', href: '#/lab/stock?filter=open', btn: 'Check' }); }
+  if (canIssue(u) && role !== 'SUPER_ADMIN') inbox.forEach((x) => todo.push(x.kind === 'SHORT'
+    ? { ic: 'alert-triangle', tone: 'danger', text: `Short arrival at ${placeName(x.placeId)} — ${x.id}`, sub: 'Less arrived than was sent. Find it or write it off.', href: '#/requests?tab=inbox', btn: 'Settle' }
+    : { ic: x.urgent ? 'zap' : 'inbox', tone: x.urgent ? 'danger' : 'warning', text: `${x.urgent ? 'URGENT: ' : ''}${placeName(x.placeId)} asks for ${x.lines} item(s) — ${x.id}`, sub: `Asked by ${userName(x.by)}`, href: '#/requests?open=' + x.id, btn: 'Issue' }));
+  if (!canIssue(u)) myPlaces(u).forEach((pl) => onTheWay(pl.id).forEach((r) => todo.push({ ic: 'truck', tone: 'info', text: `Store sent ${r.id} to ${pl.name} — confirm it`, sub: `${r.lines.filter((l) => l.givenQty > 0).length} item(s) on the way. Count them and confirm.`, href: '#/my-stock?place=' + pl.id, btn: 'Confirm' })));
   if (role === 'STORE_INCHARGE') storeAttention().requests.forEach((r) => todo.push({ ic: r.urgent ? 'zap' : 'inbox', tone: r.urgent ? 'danger' : 'warning', text: `${r.urgent ? 'URGENT: ' : ''}Lab requests ${r.lines.length} item(s) — ${r.id}`, sub: `Asked by ${userName(r.by)}`, href: '#/store/lab', btn: 'Issue' }));
   if (role === 'LAB') labQ.filter((o) => o.status === 'RESULTED' && isCritical(o)).forEach((o) => todo.push({ ic: 'siren', tone: 'danger', text: `Critical result — ${o.name}`, sub: `${store.get('patients', o.patientId)?.name} · verify and inform the doctor`, href: `#/lab/orders/${o.id}`, btn: 'Open' }));
   if (role === 'MRD') store.all('medicalRecords').filter(codingOverdue).forEach((r) => todo.push({ ic: 'file-code-2', tone: 'danger', text: `Code ${r.mrdNo}`, sub: 'Overdue after discharge', href: `#/mrd/${r.id}`, btn: 'Code' }));
@@ -223,6 +233,14 @@ export function render(view) {
   const hrecent = [...store.all('hbills')].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
   const workRecent = role === 'MRD' ? store.all('medicalRecords').slice().sort((a, b) => (b.dischargedAt || b.admittedAt).localeCompare(a.dischargedAt || a.admittedAt)).slice(0, 5).map((r) => `<a class="todo" href="#/mrd/${r.id}"><span class="todo-ic sev-info">${icon('folder-open')}</span><span class="todo-txt"><strong>${esc(store.get('patients', r.patientId)?.name)} · ${esc(r.diagnosis || '—')}</strong><small>${esc(r.mrdNo)} · ${r.dischargedAt ? 'discharged ' + relTime(r.dischargedAt) : 'admitted ' + relTime(r.admittedAt)}</small></span></a>`)
     : store.all('orders').filter((o) => (role === 'LAB' ? o.category === 'LAB' : o.category !== 'LAB') && o.status === 'COMPLETED').sort((a, b) => (b.performedAt || '').localeCompare(a.performedAt || '')).slice(0, 5).map((o) => `<a class="todo" href="${o.category === 'LAB' ? '#/lab/report/' + o.id : '#/services?tab=done'}"><span class="todo-ic sev-success">${icon('check')}</span><span class="todo-txt"><strong>${esc(o.name)} · ${esc(store.get('patients', o.patientId)?.name)}</strong><small>${o.lab?.reportNo || o.id} · ${relTime(o.performedAt)}</small></span></a>`);
+  // Store in-charge: the last stock receipts and transfers (not pharmacy sales bills, which are not the store's work)
+  const storeRecent = role === 'STORE_INCHARGE' ? (() => {
+    const rows = [...store.all('grns').filter((g) => g.status === 'POSTED').map((g) => ({ at: g.postedAt || g.updatedAt, href: `#/grn/${g.id}`, ic: 'package-check', t: `${supplierName(g.supplierId)} · ${fmtINR(grnTotals(g).grand)}`, s: `${g.id} · stock received · ${g.items.length} item(s)` })),
+      ...store.all('transfers').map((t) => ({ at: t.at, href: `#/transfers?focus=${t.id}`, ic: 'arrow-right-left', t: `Sent to pharmacy · ${fmtNum(t.totalQty)} units`, s: `${t.id} · ${t.items.length} batch line(s)` }))]
+      .sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 5);
+    return `<section class="card"><header class="card-head"><h2>Recent stock activity</h2><a class="btn btn-ghost btn-sm" href="#/movements">Stock history ${icon('arrow-right')}</a></header>
+      <div class="todo-list">${rows.map((r) => `<a class="todo" href="${r.href}"><span class="todo-ic sev-info">${icon(r.ic)}</span><span class="todo-txt"><strong>${esc(r.t)}</strong><small>${esc(r.s)} · ${relTime(r.at)}</small></span></a>`).join('') || emptyState('package', 'Nothing yet', 'Stock receipts and transfers will appear here.')}</div></section>`;
+  })() : '';
   const recentCard = hosp && !can('hbill.view') ? `<section class="card"><header class="card-head"><h2>Recently completed</h2></header><div class="todo-list">${workRecent.join('') || emptyState('inbox', 'Nothing yet')}</div></section>` : hosp ? `<section class="card"><header class="card-head"><h2>Latest hospital bills</h2><a class="btn btn-ghost btn-sm" href="#/hbills">All ${icon('arrow-right')}</a></header>
         <div class="todo-list">${hrecent.map((b) => `<a class="todo" href="#/hbills/${b.id}"><span class="todo-ic sev-info">${icon('receipt')}</span><span class="todo-txt"><strong>${esc(b.patientName)} · ${fmtINR(b.grandTotal)}</strong><small>${b.id} · ${esc(b.items.map((x) => x.name).slice(0, 2).join(', '))} · ${relTime(b.at)}</small></span>${badge(b.status === 'PAID' ? 'PAID' : b.status === 'CANCELLED' ? 'CANCELLED' : 'UNPAID', b.status === 'PAID' ? 'Paid' : b.status === 'CANCELLED' ? 'Cancelled' : b.credit ? 'Credit' : 'Due')}</a>`).join('')}</div></section>` : null;
 
@@ -250,7 +268,7 @@ export function render(view) {
       <section class="card"><header class="card-head"><h2>Needs your attention</h2><a class="btn btn-ghost btn-sm" href="#/alerts">All alerts (${alertsCount}) ${icon('arrow-right')}</a></header>
         <div class="todo-list">${todo.length ? todo.slice(0, 7).map((t) => `<a class="todo" href="${t.href}"><span class="todo-ic sev-${t.tone === 'danger' ? 'critical' : t.tone}">${icon(t.ic)}</span><span class="todo-txt"><strong>${esc(t.text)}</strong><small>${esc(t.sub)}</small></span><span class="btn btn-secondary btn-sm">${esc(t.btn)}</span></a>`).join('')
           : emptyState('party-popper', 'All caught up', 'Nothing needs your attention right now.')}</div></section>
-      ${recentCard || clin.recent || `<section class="card"><header class="card-head"><h2>${role === 'PHARMACY_STAFF' ? 'My recent bills' : 'Recent bills'}</h2><a class="btn btn-ghost btn-sm" href="#/pharmacy/bills">All bills ${icon('arrow-right')}</a></header>
+      ${recentCard || clin.recent || storeRecent || `<section class="card"><header class="card-head"><h2>${role === 'PHARMACY_STAFF' ? 'My recent bills' : 'Recent bills'}</h2><a class="btn btn-ghost btn-sm" href="#/pharmacy/bills">All bills ${icon('arrow-right')}</a></header>
         <div class="todo-list">${recent.length ? recent.map((b) => `<a class="todo" href="#/pharmacy/bills/${b.id}"><span class="todo-ic sev-info">${icon('receipt')}</span><span class="todo-txt"><strong>${esc(b.patientName)} · ${fmtINR(b.grandTotal)}</strong><small>${b.id} · ${esc(billModeLabel(b))} · ${relTime(b.at)}${role !== 'PHARMACY_STAFF' ? ' · ' + esc(userName(b.cashierId)) : ''}</small></span>${badge(b.status)}</a>`).join('') : emptyState('receipt', 'No bills yet', 'Your bills will appear here.')}</div></section>`}
     </div>`}`;
   view.querySelectorAll('.home-next tr[data-href]').forEach((tr) => { tr.onclick = (e) => { if (!e.target.closest('a')) location.hash = tr.dataset.href; }; });

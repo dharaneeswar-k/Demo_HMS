@@ -10,18 +10,22 @@ import { NOTIFIABLE } from './labrules.js';
 import { items, labBalance, labState, storeBalance, storeState, lotsAt, daysLeft, openPacks, unitTxt, item as labItem } from './labstock.js';
 import { visitStatus, reportReadyAt, isUncollected } from './labflow.js';
 import { codingOverdue } from './mrd.js';
+import { placeName, place } from './stock-items.js';
+import { medName } from './calculations.js';
 
 /** Permission that makes an alert relevant, by category. */
 export const ALERT_PERM = {
   // stock & pharmacy (Store, Pharmacy, Super Admin)
   'Low Stock': 'inventory.view', 'Out of Stock': 'inventory.view', 'Near Expiry': 'inventory.view', 'Expired Stock': 'inventory.view', 'Pharmacy Refill': 'inventory.view',
-  'GRN Pending Verification': 'grn.verify', 'GRN Discrepancy': 'grn.approve.exceptional', 'Missing Documentation': 'grn.create',
+  'GRN Pending Verification': 'grn.verify', 'GRN Discrepancy': 'grn.approve.exceptional', 'Missing Documentation': 'grn.create', 'Invoice Pending': 'grn.create',
   'Stock Adjustment Approval': 'adjustment.approve', 'Stock Shortage': 'stockcount.review',
   'Refund Approval': 'pharmacy.return.approve', 'Bill Cancellation': 'pharmacy.cancel', 'Daily Closing': 'pharmacy.closing.all', 'Cash Variance': 'pharmacy.closing.verify',
   // laboratory
   'Critical Result': 'lab.verify', 'Critical Not Informed': 'lab.verify', 'Notifiable Not Reported': 'lab.work', 'Sample Waiting': 'lab.work', 'Lab Stock Low': 'lab.work', 'Lab Stock Expiring': 'lab.work', 'Open Pack Past Use-by': 'lab.work', 'Lab Stock Arrived': 'lab.work', 'Report Not Sent': 'lab.deliver', 'Report Not Collected': 'lab.deliver',
   // central store — lab supplies
   'Lab Request Waiting': 'labstock.issue', 'Lab Supplies to Order': 'labstock.issue',
+  // one request flow (any place ↔ Central Store)
+  'Stock Request Waiting': 'stock.issue', 'Short Arrival': 'stock.issue', 'Delivery to Confirm': 'alerts.all',
   // reception / billing
   'Lab Payment Pending': 'hbill.collect', 'Advised, Not Billed': 'hbill.create', 'Credit Approval': 'credit.approve',
   // medical records
@@ -30,9 +34,9 @@ export const ALERT_PERM = {
 /** Icon per category (alert chips and lists). */
 export const ALERT_ICON = {
   'Low Stock': 'trending-down', 'Out of Stock': 'ban', 'Near Expiry': 'calendar-clock', 'Expired Stock': 'calendar-x', 'GRN Pending Verification': 'clipboard-check', 'GRN Discrepancy': 'shield-alert',
-  'Stock Adjustment Approval': 'scale', 'Missing Documentation': 'file-warning', 'Stock Shortage': 'clipboard-x', 'Pharmacy Refill': 'arrow-right-left', 'Refund Approval': 'undo-2',
+  'Stock Adjustment Approval': 'scale', 'Missing Documentation': 'file-warning', 'Invoice Pending': 'file-clock', 'Stock Shortage': 'clipboard-x', 'Pharmacy Refill': 'arrow-right-left', 'Refund Approval': 'undo-2',
   'Bill Cancellation': 'circle-slash', 'Daily Closing': 'lock', 'Cash Variance': 'scale',
-  'Critical Result': 'siren', 'Critical Not Informed': 'telephone', 'Notifiable Not Reported': 'megaphone', 'Sample Waiting': 'test-tube', 'Lab Stock Low': 'boxes', 'Lab Stock Expiring': 'calendar-clock', 'Open Pack Past Use-by': 'package-open', 'Lab Stock Arrived': 'truck', 'Lab Request Waiting': 'inbox', 'Lab Supplies to Order': 'shopping-cart', 'Report Not Sent': 'send', 'Report Not Collected': 'file-clock',
+  'Critical Result': 'siren', 'Critical Not Informed': 'telephone', 'Notifiable Not Reported': 'megaphone', 'Sample Waiting': 'test-tube', 'Lab Stock Low': 'boxes', 'Lab Stock Expiring': 'calendar-clock', 'Open Pack Past Use-by': 'package-open', 'Lab Stock Arrived': 'truck', 'Lab Request Waiting': 'inbox', 'Lab Supplies to Order': 'shopping-cart', 'Stock Request Waiting': 'inbox', 'Short Arrival': 'alert-triangle', 'Delivery to Confirm': 'package-check', 'Report Not Sent': 'send', 'Report Not Collected': 'file-clock',
   'Lab Payment Pending': 'lock', 'Advised, Not Billed': 'clipboard-list', 'Credit Approval': 'hand-coins', 'MRD Coding Overdue': 'file-code-2'
 };
 
@@ -52,6 +56,12 @@ export function hospitalAlerts() {
     if (ss !== 'OK') out.push({ key: 'SST-' + k.id, category: 'Lab Supplies to Order', severity: ss === 'OUT' ? 'critical' : 'warning', message: `${k.name}: ${unitTxt(k, storeBalance(k.id))} in the store (reorder at ${k.storeMin}). Order from ${k.supplier || 'the supplier'}.`, refType: 'LABITEM', refId: k.id, label: k.name, href: '#/store/lab?tab=stock' });
   }
   for (const p of openPacks().filter((x) => daysLeft(x.useBy) < 0)) out.push({ key: 'OPK-' + p.id, category: 'Open Pack Past Use-by', severity: 'critical', message: `${labItem(p.kitId).name}: the open pack is past its use-by date. Replace it before running patient samples.`, refType: 'LABITEM', refId: p.kitId, label: labItem(p.kitId).name, date: p.useBy, href: '#/lab/stock?item=' + p.kitId });
+  // stock requests from wards / departments / pharmacy (labIndents above are the lab's own)
+  for (const r of store.all('stockRequests')) {
+    if (r.status === 'REQUESTED') out.push({ key: 'SRQ-' + r.id, category: 'Stock Request Waiting', severity: r.urgent || mins(r.at) > 24 * 60 ? 'critical' : 'warning', message: `${r.urgent ? 'URGENT — ' : ''}${placeName(r.placeId)} asked for ${r.lines.length} item(s): ${r.lines.slice(0, 3).map((l) => medName(l.medicineId)).join(', ')}${r.lines.length > 3 ? '…' : ''}.`, refType: 'STOCK_REQUEST', refId: r.id, label: r.id, date: r.at, href: '#/requests?open=' + r.id });
+    if (r.status === 'SHORT' && !r.short?.resolved) out.push({ key: 'SSH-' + r.id, category: 'Short Arrival', severity: 'critical', message: `${placeName(r.placeId)} got less than was sent on ${r.id}: ${r.short.lines.map((x) => `${x.missing} × ${medName(x.medicineId)}`).join(', ')}. Find it or write it off.`, refType: 'STOCK_REQUEST', refId: r.id, label: r.id, date: r.receive?.at, href: '#/requests?tab=inbox' });
+    if (r.status === 'ISSUED') out.push({ key: 'SDC-' + r.id, category: 'Delivery to Confirm', severity: mins(r.issue.at) > 12 * 60 ? 'warning' : 'info', message: `The store sent ${r.id} to ${placeName(r.placeId)}. Count the items and confirm — they show in your stock only after that.`, refType: 'STOCK_REQUEST', refId: r.id, label: r.id, date: r.issue.at, href: '#/my-stock?place=' + r.placeId, assignee: r.by, roles: place(r.placeId)?.staffRoles || [] });
+  }
   for (const r of store.all('labIndents')) {
     if (r.status === 'REQUESTED') out.push({ key: 'LRQ-' + r.id, category: 'Lab Request Waiting', severity: r.urgent ? 'critical' : 'warning', message: `${r.urgent ? 'URGENT — ' : ''}Lab asked for ${r.lines.length} item(s): ${r.lines.map((l) => labItem(l.kitId).name).join(', ')}.`, refType: 'LABINDENT', refId: r.id, label: r.id, date: r.at, href: '#/store/lab' });
     if (r.status === 'ISSUED') out.push({ key: 'LAR-' + r.id, category: 'Lab Stock Arrived', severity: 'info', message: `Store sent ${r.id}. Count the items and press Receive — lab stock goes up only after that.`, refType: 'LABINDENT', refId: r.id, label: r.id, date: r.issue.at, href: '#/lab/stock' });
@@ -85,5 +95,5 @@ export function hospitalAlerts() {
 /** The live alerts this user should see. */
 export function alertsFor(user) {
   if (!user) return [];
-  return [...derivedAlerts(), ...hospitalAlerts()].filter((a) => a.assignee === user.id || can(ALERT_PERM[a.category] || 'alerts.all', user));
+  return [...derivedAlerts(), ...hospitalAlerts()].filter((a) => a.assignee === user.id || a.roles?.includes(user.role) || can(ALERT_PERM[a.category] || 'alerts.all', user));
 }
