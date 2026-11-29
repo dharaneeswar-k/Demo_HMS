@@ -13,6 +13,7 @@
     "followUpDays": 7,
     "ipVisitFee": 500,
     "days": [
+      0,
       1,
       2,
       3,

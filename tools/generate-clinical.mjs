@@ -620,6 +620,10 @@ export function buildClinical(ctx) {
   ipBills.forEach((b) => log(b.finalisedAt, b.finalisedBy, 'IP_FINAL_BILL', 'IP_BILL', b.id, `Net ₹${b.net}, patient ₹${b.patientPays}`));
   audit.sort((a, b) => a.at.localeCompare(b.at)).forEach((a, i) => { a.id = 'AUD-' + pad(i + 1, 5); });
 
+  // Dr. A. Ravichandran also covers Sunday OP, so at least one doctor is available every day for demos.
+  // Set after the sample visits are generated so the existing history stays the same.
+  docById['DOC-01'].days = [0, 1, 2, 3, 4, 5, 6];
+
   return {
     'clinical-settings.json': clinicalSettings, 'departments.json': departments, 'doctors.json': doctors, 'service-tariff.json': services, 'wards.json': wards, 'beds.json': beds,
     'op-visits.json': opVisits, 'op-bills.json': opBills, 'ip-admissions.json': admissions, 'ip-bed-stays.json': stays, 'ip-charges.json': charges, 'ip-indents.json': indents, 'ip-bills.json': ipBills,
