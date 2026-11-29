@@ -164,6 +164,7 @@ const NAV = [
   { id: 'mrd', label: 'Medical Records', icon: 'folder-open', href: '#/mrd', perm: 'mrd.view' },
   { section: 'Stock' },
   { id: 'store-stock', label: 'Store Stock', icon: 'warehouse', href: '#/store/stock', perm: 'store.transfer' },
+  { id: 'store-log', label: 'Store Log', icon: 'history', href: '#/store-log', perm: 'store.transfer' },
   { id: 'requests', label: 'Stock Requests', icon: 'inbox', href: '#/requests', perm: 'stock.request', badge: 'stockreq' },
   { id: 'my-stock', label: 'My Stock', icon: 'boxes', href: '#/my-stock', perm: 'stock.request', hide: [MANAGER] },
   { id: 'grn-new', label: 'Receive Stock', icon: 'package-plus', href: '#/grn/new', perm: 'grn.create', more: [OWNER] },

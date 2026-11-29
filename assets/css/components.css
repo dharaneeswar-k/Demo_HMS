@@ -404,3 +404,10 @@ button.type-opt { font: inherit; text-align: left; color: inherit; }
 .req-pick .input-sm { width: 80px; }
 .place-switch { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 760px) { .req-row { flex-wrap: wrap; } .req-act { width: 100%; } }
+
+/* Store Log — day rows and a compact table */
+.slog-sum { padding: 8px 16px; border-bottom: 1px solid var(--border); }
+.slog-sum:empty { display: none; }
+.slog-table .slog-day td { background: var(--bg); font-size: 12px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .03em; padding-top: 8px; padding-bottom: 8px; }
+.slog-table td { vertical-align: top; }
+.slog-table .type-tag { margin-right: 2px; }

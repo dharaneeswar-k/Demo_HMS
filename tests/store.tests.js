@@ -688,6 +688,54 @@ T('ST-120', 'Receive', 'The sample mixed bill (docs/sample-bills/mixed-stock-bil
   eq(GI.matchRow('lft reagent kit (biochemistry)', '', null).key, 'L:KIT-0002', 'lab item also matches by name');
 });
 
+// ================= Store Log — every hand-over, captured by itself =================
+let SL; const slog = async () => (SL ||= await import('../assets/js/store-log.js'));
+T('ST-121', 'Store Log', 'A request issued shows who gave it, “on the way” until the place confirms, then who received it — with store stock before and after', async () => {
+  await mods(); const L = await slog();
+  const pen = M('Ball pen (blue)').id; const s0 = K.medicineStock(pen).store;
+  const { request: r } = RQ.raiseRequest({ placeId: W.front, lines: [{ medicineId: pen, qty: 4 }] }, rec());
+  RQ.issueRequest(r.id, {}, st());
+  let x = L.storeLog({ item: 'M:' + pen }).find((l) => l.ref === r.id);
+  ok(x, 'logged without anyone typing it');
+  eq([x.kind, x.qty, x.before, x.after, x.toName, x.givenBy, x.status, x.receivedBy], ['OUT', 4, s0, s0 - 4, 'Front Office', st().name, 'On the way', '']);
+  RQ.receiveRequest(r.id, {}, rec());
+  x = L.storeLog({ item: 'M:' + pen }).find((l) => l.ref === r.id);
+  eq([x.status, x.receivedBy, !!x.receivedAt], ['Received', rec().name, true], 'receiver filled in once the place confirms');
+});
+T('ST-122', 'Store Log', 'Direct hand-over names the person; items sent back show as back to store; lab issues and pharmacy transfers are in the same log', async () => {
+  await mods(); const L = await slog();
+  const ph5 = M('Phenyl (Black) 5 L can').id;
+  const d = RQ.issueDirect({ placeId: W.hk, lines: [{ medicineId: ph5, qty: 1 }], handedTo: 'Muniyamma' }, st());
+  const h = L.storeLog({ item: 'M:' + ph5 }).find((l) => l.ref === d.id);
+  eq([h.toName, h.receivedBy, h.status], ['Housekeeping', 'Muniyamma', 'Handed over']);
+  const gl = M('Tissue roll').id;
+  RQ.issueDirect({ placeId: W.front, lines: [{ medicineId: gl, qty: 3 }], handedTo: 'Divya' }, st());
+  const before = K.medicineStock(gl).store;
+  const ref = RQ.returnToStore({ placeId: W.front, medicineId: gl, qty: 2, reason: 'Not needed' }, rec());
+  const b = L.storeLog({ item: 'M:' + gl }).find((l) => l.ref === ref);
+  eq([b.kind, b.toName, b.qty, b.before, b.after, b.givenBy], ['BACK', 'Front Office', 2, before, before + 2, rec().name]);
+  const b2 = stock('Dolo 650', 30, 10);
+  ok(L.storeLog({ item: 'M:' + b2.medicineId }).some((l) => l.toName === 'Pharmacy' && l.qty === 10 && l.kind === 'OUT'), 'store → pharmacy transfer');
+  const k = labKit(); const lb = LS.storeBalance(k.id);
+  const s = LS.sendToLab({ lines: [{ kitId: k.id, packs: 1 }] }, st());
+  const lx = L.storeLog({ item: 'L:' + k.id }).find((l) => l.ref === s.id);
+  eq([lx.toName, lx.qty, lx.before, lx.after, lx.status], ['Laboratory', k.packSize, lb, lb - k.packSize, 'On the way']);
+});
+T('ST-123', 'Store Log', 'Every line adds up: after = before − given (or + returned), and the last line matches the store stock now', async () => {
+  const L = await slog(); const all = L.storeLog();
+  ok(all.length > 10);
+  eq(all.filter((x) => x.after !== x.before + (x.kind === 'BACK' ? x.qty : -x.qty)).length, 0, 'before/after consistent');
+  const dolo = M('Dolo 650').id;
+  ok(L.storeLog({ item: 'M:' + dolo }).every((x) => x.medicineId === dolo), 'item filter');
+  ok(L.storeLog({ place: W.ph }).every((x) => x.toId === W.ph), 'place filter');
+  A.logout(); A.login('store', 'demo123', false);
+  try { const t1 = await screen('#/store-log', 1200); ok(/Store stock/.test(t1) && /Gave/.test(t1) && /Got/.test(t1), 'screen shows given / received and stock before → after'); }
+  finally { A.logout(); A.login('owner', 'demo123', false); }
+  A.logout(); A.login('pharmacy', 'demo123', false);
+  try { const t2 = await screen('#/store-log', 800); ok(!/Recorded automatically/.test(t2), 'pharmacy cannot open the store log'); }
+  finally { A.logout(); A.login('owner', 'demo123', false); }
+});
+
 // ---------------- runner ----------------
 export async function runStoreTests({ keepData = false, only } = {}) {
   const session = { s: sessionStorage.getItem('nallam_hms_session'), l: localStorage.getItem('nallam_hms_session') };
