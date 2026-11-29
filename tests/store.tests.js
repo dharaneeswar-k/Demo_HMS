@@ -679,6 +679,15 @@ T('ST-119', 'Screens', 'Store Stock shows 4 sections; Receive Stock adapts a lab
 function validateLine(it) { const g = draft(st(), []); g.items = [{ freeQty: 0, invoiceQty: '', gstPct: 12, discountPct: 0, remarks: '', ...it }]; return validateGrnAll(g); }
 function validateGrnAll(g) { return validateGrn(g).errors.filter((e) => e.step === 2).map((e) => e.msg); }
 
+T('ST-120', 'Receive', 'The sample mixed bill (docs/sample-bills/mixed-stock-bill.xlsx) imports all 4 types and matches every row', async () => {
+  const buf = await (await fetch('docs/sample-bills/mixed-stock-bill.xlsx')).blob();
+  const r = await GI.parseInvoiceFile(new File([buf], 'mixed-stock-bill.xlsx'), 'SUP-0011');
+  eq([r.lines.length, r.unmatched.length], [13, 0], 'every row matched');
+  eq(r.lines.filter((l) => l.key.startsWith('L:')).map((l) => l.kitId), ['KIT-0002', 'KIT-0001', 'KIT-0015'], 'lab items matched from the lab list');
+  const lft = r.lines.find((l) => l.kitId === 'KIT-0002'); eq([lft.batchNo, lft.receivedQty, lft.ptr], ['LFT2611B', 2, 1800], 'lot, packs, rate per pack');
+  eq(GI.matchRow('lft reagent kit (biochemistry)', '', null).key, 'L:KIT-0002', 'lab item also matches by name');
+});
+
 // ---------------- runner ----------------
 export async function runStoreTests({ keepData = false, only } = {}) {
   const session = { s: sessionStorage.getItem('nallam_hms_session'), l: localStorage.getItem('nallam_hms_session') };

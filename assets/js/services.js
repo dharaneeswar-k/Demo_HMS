@@ -230,12 +230,15 @@ export function rememberItemNames(supplierId, pairs, user) {
   if (!can('grn.create', user)) throw new Error('You are not allowed to change item matching.');
   const sup = store.get('suppliers', supplierId);
   if (!sup) throw new Error('Choose the supplier first.');
-  const clean = Object.entries(pairs).filter(([k, mid]) => k && store.get('medicines', mid));
+  // value = a medicine id, or "L:<kitId>" for a lab item
+  const known = (v) => (String(v).startsWith('L:') ? store.get('labKits', v.slice(2)) : store.get('medicines', String(v).replace(/^M:/, '')));
+  const nameOf = (v) => (String(v).startsWith('L:') ? known(v)?.name : medName(String(v).replace(/^M:/, '')));
+  const clean = Object.entries(pairs).filter(([k, mid]) => k && known(mid)).map(([k, mid]) => [k, String(mid).startsWith('L:') ? mid : String(mid).replace(/^M:/, '')]);
   if (!clean.length) return 0;
   return store.transaction(() => {
     sup.itemAliases = { ...(sup.itemAliases || {}) };
     clean.forEach(([k, mid]) => { sup.itemAliases[k] = mid; });
-    audit(user, 'SUPPLIER_ITEM_NAMES', 'SUPPLIER', sup.id, clean.map(([k, mid]) => `“${k}” → ${medName(mid)}`).join('; '));
+    audit(user, 'SUPPLIER_ITEM_NAMES', 'SUPPLIER', sup.id, clean.map(([k, mid]) => `“${k}” → ${nameOf(mid)}`).join('; '));
     return clean.length;
   });
 }

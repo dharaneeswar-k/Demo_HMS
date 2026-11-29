@@ -41,20 +41,31 @@ const num = (v) => { const n = Number(String(v ?? '').replace(/[₹,%\s]/g, ''))
 export const aliasKey = (name) => norm(name);
 export const supplierAliases = (supplierId) => (supplierId && store.get('suppliers', supplierId)?.itemAliases) || {};
 
-/** Find our medicine for a row of the supplier's file. Returns { med, how } — how = remembered | code | name | null. */
+/**
+ * Find our item for a row of the supplier's file — any type: medicine, consumable, general item (item list) or lab item (lab list).
+ * Returns { med, kit, key, how } — key = "M:<id>" or "L:<kitId>", how = remembered | code | name | null.
+ */
 export function matchRow(name, code, supplierId) {
   const meds = store.all('medicines').filter((m) => m.active !== false);
+  const kits = store.all('labKits').filter((k) => k.active !== false);
+  const hit = (med, kit, how) => ({ med: med || null, kit: kit || null, key: med ? 'M:' + med.id : kit ? 'L:' + kit.id : '', how: med || kit ? how : null });
   const al = supplierAliases(supplierId);
   for (const k of [aliasKey(name), aliasKey(code)].filter(Boolean)) {
-    const med = al[k] && meds.find((m) => m.id === al[k]);
-    if (med) return { med, how: 'remembered' };
+    const v = al[k]; if (!v) continue;
+    if (v.startsWith('L:')) { const kit = kits.find((x) => x.id === v.slice(2)); if (kit) return hit(null, kit, 'remembered'); }
+    const med = meds.find((m) => m.id === v.replace(/^M:/, '')); if (med) return hit(med, null, 'remembered');
   }
   const c = String(code || '').trim().toLowerCase();
-  if (c) { const byCode = meds.find((m) => [m.id, m.code, m.barcode].filter(Boolean).some((x) => String(x).toLowerCase() === c)); if (byCode) return { med: byCode, how: 'code' }; }
+  if (c) {
+    const byCode = meds.find((m) => [m.id, m.code, m.barcode].filter(Boolean).some((x) => String(x).toLowerCase() === c)); if (byCode) return hit(byCode, null, 'code');
+    const kitCode = kits.find((k) => k.id.toLowerCase() === c); if (kitCode) return hit(null, kitCode, 'code');
+  }
   const n = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!n) return { med: null, how: null };
+  if (!n) return hit(null, null, null);
   const med = meds.find((m) => m.brandName.toLowerCase() === n) || meds.find((m) => n.startsWith(m.brandName.toLowerCase() + ' ')) || meds.find((m) => m.brandName.toLowerCase().startsWith(n));
-  return { med: med || null, how: med ? 'name' : null };
+  if (med) return hit(med, null, 'name');
+  const kit = kits.find((k) => k.name.toLowerCase() === n) || kits.find((k) => n.startsWith(k.name.toLowerCase() + ' ')) || kits.find((k) => k.name.toLowerCase().startsWith(n));
+  return hit(null, kit, 'name');
 }
 export const matchMedicine = (name, code, supplierId) => matchRow(name, code, supplierId).med;
 
@@ -82,10 +93,10 @@ export function parseInvoiceRows(table, supplierId) {
     const g = (k) => (col[k] >= 0 ? c[col[k]] || '' : '');
     if (!c.some(Boolean) || (!g('name') && !g('code'))) return;
     if (/^(total|grand total|sub ?total|net amount)/i.test(g('name')) && !g('batch')) return; // totals row at the bottom of the bill
-    const { med, how } = matchRow(g('name'), g('code'), supplierId);
-    const line = { row: hi + i + 2, name: g('name') || g('code'), code: g('code'), medicineId: med?.id || '', how, batchNo: g('batch').toUpperCase(), mfgDate: parseDate(g('mfg')), expiryDate: parseDate(g('exp'), true),
+    const { med, kit, key, how } = matchRow(g('name'), g('code'), supplierId);
+    const line = { row: hi + i + 2, name: g('name') || g('code'), code: g('code'), key, medicineId: med?.id || '', kitId: kit?.id || '', how, batchNo: g('batch').toUpperCase(), mfgDate: parseDate(g('mfg')), expiryDate: parseDate(g('exp'), true),
       invoiceQty: num(g('qty')), receivedQty: num(g('qty')), freeQty: num(g('free')), ptr: num(g('ptr')), mrp: num(g('mrp')), discountPct: num(g('disc')), gstPct: col.gst >= 0 && g('gst') !== '' ? num(g('gst')) : (med?.gstPct ?? 12), gstGiven: col.gst >= 0 && g('gst') !== '' };
-    (med ? lines : unmatched).push(line);
+    (key ? lines : unmatched).push(line);
   });
   if (!lines.length && !unmatched.length) throw new Error('The file has a header row but no item rows under it.');
   return { lines, unmatched, headerRow: hi + 1 };

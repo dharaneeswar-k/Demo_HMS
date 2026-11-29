@@ -492,34 +492,37 @@ export function renderWizard(view, params, query = {}) {
   const HOW = { remembered: ['Remembered from last time', 'success'], code: ['Matched by code', 'success'], name: ['Matched by name', 'success'], chosen: ['You chose', 'info'] };
   function importDialog(fileName, { lines, unmatched }) {
     const sup = store.get('suppliers', g.supplierId);
-    const rows = [...lines, ...unmatched].sort((a, b) => a.row - b.row).map((l) => ({ ...l, use: true, auto: l.medicineId }));
+    const rows = [...lines, ...unmatched].sort((a, b) => a.row - b.row).map((l) => ({ ...l, use: true, auto: l.key }));
     const nRem = lines.filter((l) => l.how === 'remembered').length;
-    const sum = () => { const used = rows.filter((r) => r.use); return { used: used.length, missing: used.filter((r) => !r.medicineId).length }; };
-    const howHTML = (r) => { const h = r.medicineId ? HOW[r.medicineId === r.auto ? r.how : 'chosen'] : null; return h ? `<span class="badge badge-${h[1]}"><span class="dot"></span>${h[0]}</span>` : '<span class="badge badge-warning"><span class="dot"></span>Choose the medicine</span>'; };
+    const sum = () => { const used = rows.filter((r) => r.use); return { used: used.length, missing: used.filter((r) => !r.key).length }; };
+    const typeTag = (r) => { const t = r.key && lineType(blankLine(r.key)); return t ? `<span class="type-tag t-${t.toLowerCase()}">${icon(ITEM_TYPES[t].icon)}${typeLabel(t)}</span>` : ''; };
+    const howHTML = (r) => { const h = r.key ? HOW[r.key === r.auto ? r.how : 'chosen'] : null; return h ? `<div class="row" style="gap:6px;flex-wrap:wrap">${typeTag(r)}<span class="badge badge-${h[1]}"><span class="dot"></span>${h[0]}</span></div>` : '<span class="badge badge-warning"><span class="dot"></span>Choose the item</span>'; };
     openModal({ title: 'Check the imported bill', size: 'xl',
       subtitle: `${esc(fileName)} · ${rows.length} item row(s) found${sup ? ` · ${esc(sup.name)}` : ''}`,
       body: `<div class="row mb-2" style="flex-wrap:wrap;gap:8px">
           <span class="tag tag-success">${lines.length} matched automatically${nRem ? ` (${nRem} remembered)` : ''}</span>
-          ${unmatched.length ? `<span class="tag tag-warning">${unmatched.length} need you to pick the medicine — only once</span>` : ''}
+          ${unmatched.length ? `<span class="tag tag-warning">${unmatched.length} need you to pick the item — only once</span>` : ''}
           <span class="muted small">Untick a row to leave it out. Quantities are taken as billed — change them on the next screen if fewer packs came.</span></div>
-        <div class="table-scroll" style="max-height:52vh"><table class="table dense imp-table"><thead><tr><th><input type="checkbox" data-all checked title="Select all"></th><th>Row</th><th>Name in supplier’s file</th><th>Our medicine</th><th>Batch</th><th>Expiry</th><th class="ta-right">Qty</th><th class="ta-right">Free</th><th class="ta-right">PTR</th><th class="ta-right">MRP</th></tr></thead>
-        <tbody>${rows.map((r, i) => `<tr data-r="${i}" class="${r.medicineId ? '' : 'row-warning'}"><td><input type="checkbox" data-use checked></td><td class="muted">${r.row}</td><td class="imp-src">${esc(r.name)}${r.code && r.code !== r.name ? `<div class="cell-sub">${esc(r.code)}</div>` : ''}</td>
+        <div class="table-scroll" style="max-height:52vh"><table class="table dense imp-table"><thead><tr><th><input type="checkbox" data-all checked title="Select all"></th><th>Row</th><th>Name in supplier’s file</th><th>Our item</th><th>Batch / lot</th><th>Expiry</th><th class="ta-right">Qty</th><th class="ta-right">Free</th><th class="ta-right">Rate</th><th class="ta-right">MRP</th></tr></thead>
+        <tbody>${rows.map((r, i) => `<tr data-r="${i}" class="${r.key ? '' : 'row-warning'}"><td><input type="checkbox" data-use checked></td><td class="muted">${r.row}</td><td class="imp-src">${esc(r.name)}${r.code && r.code !== r.name ? `<div class="cell-sub">${esc(r.code)}</div>` : ''}</td>
           <td><div data-med></div><div class="mt-1" data-how>${howHTML(r)}</div></td><td class="mono">${esc(r.batchNo || '—')}</td><td>${r.expiryDate ? fmtDate(r.expiryDate) : '<span class="text-warning">—</span>'}</td>
           <td class="ta-right">${fmtNum(r.receivedQty)}</td><td class="ta-right">${fmtNum(r.freeQty)}</td><td class="ta-right">${r.ptr ? fmtINR(r.ptr) : '—'}</td><td class="ta-right">${r.mrp ? fmtINR(r.mrp) : '—'}</td></tr>`).join('')}</tbody></table></div>
         <label class="check mt-2"><input type="checkbox" data-remember ${sup ? 'checked' : 'disabled'}> <span>${sup ? `<strong>Remember my choices for ${esc(sup.name)}</strong> — next time these names match by themselves.` : 'Choose the supplier on step 1 to remember your choices for next time.'}</span></label>`,
       footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Add lines', cls: 'btn-primary', icon: 'check', onClick: (close, wrap) => {
         const used = rows.filter((r) => r.use);
-        const miss = used.find((r) => !r.medicineId);
+        const miss = used.find((r) => !r.key);
         if (!used.length) { toast('Tick at least one row.', 'warning'); return; }
-        if (miss) { toast(`Row ${miss.row} (“${miss.name}”): choose our medicine, or untick the row.`, 'warning'); wrap.querySelector(`[data-r="${rows.indexOf(miss)}"] .combo input`)?.focus(); return; }
+        if (miss) { toast(`Row ${miss.row} (“${miss.name}”): choose our item, or untick the row.`, 'warning'); wrap.querySelector(`[data-r="${rows.indexOf(miss)}"] .combo input`)?.focus(); return; }
         const remember = wrap.querySelector('[data-remember]').checked && sup;
         const pairs = {};
-        used.forEach((r) => { if (r.medicineId !== r.auto) pairs[aliasKey(r.name)] = r.medicineId; }); // only what the user picked or corrected
+        used.forEach((r) => { if (r.key !== r.auto) pairs[aliasKey(r.name)] = r.key.startsWith('L:') ? r.key : r.key.slice(2); }); // only what the user picked or corrected
         const startAt = g.items.length;
         used.forEach((r) => {
-          const m = store.get('medicines', r.medicineId); const base = blankLine(r.medicineId);
-          g.items.push({ ...base, batchNo: r.batchNo, mfgDate: r.mfgDate, expiryDate: r.expiryDate, invoiceQty: r.invoiceQty, receivedQty: r.receivedQty, freeQty: r.freeQty,
-            ptr: r.ptr || base.ptr, mrp: r.mrp || base.mrp, discountPct: r.discountPct, gstPct: r.gstGiven ? r.gstPct : (m?.gstPct ?? r.gstPct), src: `File row ${r.row}` });
+          // Each line keeps only what its type needs: a general item has no batch / expiry / MRP; a lab item reads Qty as packs and Rate as rate per pack.
+          const base = blankLine(r.key); const t = lineType(base); const m = base.medicineId && store.get('medicines', base.medicineId);
+          g.items.push({ ...base, batchNo: t === 'GENERAL' ? '' : r.batchNo, mfgDate: t === 'MEDICINE' || t === 'CONSUMABLE' ? r.mfgDate : '', expiryDate: t === 'GENERAL' ? '' : r.expiryDate,
+            invoiceQty: r.invoiceQty, receivedQty: r.receivedQty, freeQty: r.freeQty,
+            ptr: r.ptr || base.ptr, mrp: t === 'LAB' || t === 'GENERAL' ? '' : (r.mrp || base.mrp), discountPct: r.discountPct, gstPct: r.gstGiven ? r.gstPct : (m?.gstPct ?? base.gstPct ?? r.gstPct), src: `File row ${r.row}` });
         });
         let saved = 0;
         if (remember && Object.keys(pairs).length) { try { saved = rememberItemNames(sup.id, pairs, user); } catch (e) { toast(e.message, 'error'); } }
@@ -533,8 +536,8 @@ export function renderWizard(view, params, query = {}) {
         const upd = () => { const t = sum(); btn.lastChild.textContent = `Add ${t.used} line${t.used === 1 ? '' : 's'}`; btn.title = t.missing ? `${t.missing} row(s) still need a medicine` : ''; };
         wrap.querySelectorAll('[data-r]').forEach((tr) => {
           const r = rows[+tr.dataset.r];
-          combo(tr.querySelector('[data-med]'), { options: medOptions, value: r.medicineId, placeholder: 'Search our medicine…',
-            onChange: (v) => { r.medicineId = v; tr.classList.toggle('row-warning', !v); tr.querySelector('[data-how]').innerHTML = howHTML(r); upd(); } });
+          combo(tr.querySelector('[data-med]'), { options: itemOptions, value: r.key, placeholder: 'Search our item — any type…',
+            onChange: (v) => { r.key = v; tr.classList.toggle('row-warning', !v); const h = tr.querySelector('[data-how]'); h.innerHTML = howHTML(r); refreshIcons(h); upd(); } });
           tr.querySelector('[data-use]').onchange = (e) => { r.use = e.target.checked; tr.style.opacity = r.use ? '' : '.45'; upd(); };
         });
         wrap.querySelector('[data-all]').onchange = (e) => { wrap.querySelectorAll('[data-use]').forEach((c) => { c.checked = e.target.checked; c.onchange({ target: c }); }); };
@@ -667,10 +670,6 @@ export function renderWizard(view, params, query = {}) {
     host.querySelectorAll('[data-line]').forEach((el) => wireLine(el, +el.dataset.line));
     refreshIcons(host);
     drawIssues();
-  }
-  /** Items of the medicines list only (used when matching a supplier's file). value = medicine id. */
-  function medOptions() {
-    return catalog({ types: ['MEDICINE', 'CONSUMABLE', 'GENERAL'] }).map((o) => ({ ...o, value: o.id }));
   }
   /** Every item of every type (for a line). value = "M:<id>" or "L:<kitId>". */
   const itemOptions = () => catalog();
