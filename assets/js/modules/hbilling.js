@@ -30,9 +30,11 @@ export function render(view, params, query) {
   const doctors = store.ph().doctors || [];
 
   view.innerHTML = `
-    <div class="row-between mb-2"><div class="bill-steps"><span><b>1</b>Patient</span>${icon('chevron-right')}<span><b>2</b>Services</span>${icon('chevron-right')}<span><b>3</b>Payment</span></div>
-      <div class="row"><span data-shift></span><a class="btn btn-ghost btn-sm" href="#/hbills">${icon('history')}Hospital bills</a><button class="btn btn-ghost btn-sm" data-clear>${icon('eraser')}Clear</button></div></div>
-    <div class="bill-grid">
+    <div class="page-head inv-top-bar">
+      <div class="bill-steps"><span><b>1</b>Patient</span>${icon('chevron-right')}<span><b>2</b>Services</span>${icon('chevron-right')}<span><b>3</b>Payment</span></div>
+      <div class="page-actions"><span data-shift></span><a class="btn btn-secondary btn-sm" href="#/hbills">${icon('history')}Hospital bills</a><button type="button" class="btn btn-ghost btn-sm" data-clear>${icon('eraser')}Clear</button></div>
+    </div>
+    <div class="bill-grid ph-pos-grid">
       <div class="bill-left">
         <section class="card"><header class="card-head"><h2><span class="step-dot">1</span> Patient</h2><span class="muted small">Bills are raised against a Patient ID</span></header>
           <div class="card-body"><div class="form-grid">
@@ -88,7 +90,7 @@ export function render(view, params, query) {
   // ---------------- catalog ----------------
   const covers = () => { const m = {}; if (d.patientId) activeEnrolments(d.patientId).forEach((pp) => packageUsage(pp).forEach((u) => { m[u.serviceId] = (m[u.serviceId] || 0) + u.remaining; })); return m; };
   function drawCats() {
-    $('[data-cats]').innerHTML = [['ALL', 'All', 'layout-grid'], ...CATS().map((c) => [c.code, c.label, c.icon])].map(([c, l, ic]) => `<button class="chip ${cat === c ? 'active' : ''}" data-cat="${c}">${icon(ic)}${esc(l)}</button>`).join('');
+    $('[data-cats]').innerHTML = [['ALL', 'All', 'layout-grid'], ...CATS().map((c) => [c.code, c.label, c.icon])].map(([c, l, ic]) => `<button type="button" class="inv-form-pill ${cat === c ? 'active' : ''}" data-cat="${c}">${icon(ic)}<span>${esc(l)}</span></button>`).join('');
     $('[data-cats]').querySelectorAll('[data-cat]').forEach((b) => { b.onclick = () => { cat = b.dataset.cat; drawCats(); drawResults(); }; });
     refreshIcons($('[data-cats]'));
   }

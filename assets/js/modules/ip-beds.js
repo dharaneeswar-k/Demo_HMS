@@ -5,10 +5,11 @@ import { patient, doctorName, bed as getBed, ward, bedCategories, categoryLabel,
 import { bedStatus, bedAdmission, bedSummary, ipSummary, ipPosition, daysAdmitted, availableBeds, transferBed, setBedState, currentBedId, pendingIndentsOf } from '../ip.js';
 import { userName } from '../calculations.js';
 import { patientStrip } from './clinical-ui.js';
-import { kpi, openModal, confirmDialog } from '../components.js';
+import { openModal, confirmDialog } from '../components.js';
 import { toast } from '../notifications.js';
 import { esc, icon, fmtINR, fmtNum, relTime, refreshIcons, debounce } from '../utils.js';
 import { navigate } from '../router.js';
+import { zoneSVG } from '../store-svg.js';
 
 const LEG = [['AVAILABLE', 'var(--success)'], ['OCCUPIED', 'var(--info)'], ['CLEANING', 'var(--warning)'], ['RESERVED', 'var(--purple)'], ['BLOCKED', '#8FA3B3']];
 
@@ -49,17 +50,16 @@ export function render(view, params, query) {
     const s = bedSummary(); const ip = ipSummary();
     const wards = store.all('wards').filter((w) => w.active);
     view.innerHTML = `
-      <div class="page-head"><div><p class="muted">Live view of every bed. Click a bed for details and actions. Bed and nursing charges are worked out automatically from each patient's stay.</p></div>
+      <div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Live view of every ward and bed — bed &amp; nursing charges calculate automatically from each patient's stay.</p></div>
         <div class="page-actions">${can('ip.admit') ? `<a class="btn btn-primary" href="#/ip/admit">${icon('hospital')}Admit patient</a>` : ''}</div></div>
-      <div class="kpis">
-        ${kpi({ label: 'Occupancy', value: s.pct + '%', iconName: 'activity', tone: s.pct > 85 ? 'danger' : 'teal', sub: `${s.occupied} of ${s.total} beds` })}
-        ${kpi({ label: 'Available now', value: fmtNum(s.available), iconName: 'bed', tone: 'success', sub: `${s.cleaning} cleaning · ${s.reserved} reserved · ${s.blocked} blocked` })}
-        ${kpi({ label: 'Admissions today', value: fmtNum(ip.admittedToday), iconName: 'log-in', tone: 'navy', sub: `${ip.dischargedToday} discharged today` })}
-        ${kpi({ label: 'Discharges in progress', value: fmtNum(ip.discharging), iconName: 'log-out', tone: 'purple', href: '#/ip/admissions?tab=discharging' })}
-        ${kpi({ label: 'Low deposit', value: fmtNum(ip.low), iconName: 'wallet', tone: ip.low ? 'danger' : 'success', sub: 'bill running ahead of deposit', href: '#/ip/admissions?tab=low' })}
-      </div>
-      <div class="row-between mt-2 mb-2"><div class="chip-row">${['', ...wards.map((w) => w.id)].map((id) => `<button class="chip ${st.ward === id ? 'active' : ''}" data-w="${id}">${id ? esc(ward(id).name) : 'All wards'}</button>`).join('')}</div>
-        <div class="bed-legend">${LEG.map(([k, c]) => `<span><i style="background:${c}"></i>${esc(label(k))}</span>`).join('')}</div></div>
+      <section class="inv-zones" aria-label="Bed board summary">
+        <div class="inv-zone-card static"><div class="inv-zone-ic ${s.pct > 85 ? 'tone-danger' : 'tone-teal'}">${zoneSVG('beds')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Bed Occupancy</span><strong class="inv-zone-val">${s.pct}%</strong><span class="inv-zone-sub">${s.occupied} of ${s.total} occupied</span></div></div>
+        <div class="inv-zone-card static"><div class="inv-zone-ic tone-ok">${zoneSVG('store')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Available Now</span><strong class="inv-zone-val">${fmtNum(s.available)}</strong><span class="inv-zone-sub">${s.cleaning} clean · ${s.reserved} rsv · ${s.blocked} blk</span></div></div>
+        <a class="inv-zone-card" href="#/ip/admissions?tab=discharging"><div class="inv-zone-ic tone-purple">${zoneSVG('patients')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Admissions &amp; Discharges</span><strong class="inv-zone-val">${fmtNum(ip.admittedToday)} <small>in today</small></strong><span class="inv-zone-sub">${ip.discharging} discharging · ${ip.dischargedToday} out</span></div></a>
+        <a class="inv-zone-card" href="#/ip/admissions?tab=low"><div class="inv-zone-ic ${ip.low ? 'tone-danger' : 'tone-ok'}">${zoneSVG('alerts')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Low Deposit Alert</span><strong class="inv-zone-val">${fmtNum(ip.low)}</strong><span class="inv-zone-sub">Bill ahead of advance deposit</span></div></a>
+      </section>
+      <div class="inv-workbench card mb-2" style="padding:10px 16px"><div class="row-between" style="flex-wrap:wrap;gap:10px"><div class="inv-form-strip" style="background:transparent;border:0;padding:0">${['', ...wards.map((w) => w.id)].map((id) => `<button type="button" class="inv-form-pill ${st.ward === id ? 'active' : ''}" data-w="${id}">${id ? esc(ward(id).name) : 'All wards'}</button>`).join('')}</div>
+        <div class="bed-legend">${LEG.map(([k, c]) => `<span><i style="background:${c}"></i>${esc(label(k))}</span>`).join('')}</div></div></div>
       ${wards.filter((w) => !st.ward || w.id === st.ward).map((w) => {
         const beds = store.all('beds').filter((b) => b.wardId === w.id && b.active);
         const occ = beds.filter((b) => bedStatus(b) === 'OCCUPIED').length; const cat = bedCategories()[w.category];

@@ -15,7 +15,7 @@ import { bed as bedOf, ward as wardOf, doctorName } from '../clinical.js';
 import { businessDate } from '../pharmacy-calc.js';
 import { patientAge } from '../patients.js';
 import { attachmentURL } from '../attachment-store.js';
-import { badge, dataTable, openModal, confirmDialog, kpi, tabs, combo, exportTable } from '../components.js';
+import { badge, dataTable, openModal, confirmDialog, tabs, combo, exportTable } from '../components.js';
 import { toast } from '../notifications.js';
 import { barcodeSVG } from '../barcode.js';
 import { letterhead, docMeta, signBlock } from '../docs.js';
@@ -23,11 +23,16 @@ import { setMeta } from '../app.js';
 import { esc, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons, ymd } from '../utils.js';
 import { icon, emptyState } from './lab/bi.js';
 import { containerSVG, tubeInfo } from './lab/ui.js';
+import { pillHTML } from '../store-svg.js';
 
 const pat = (id) => store.get('patients', id);
 const srcTag = (v) => `<span class="tag tag-${SOURCE[v.source].tone}">${icon(SOURCE[v.source].icon, 'ic-inline')} ${SOURCE[v.source].short}</span>`;
 const prTag = (v) => (v.priority === 'ROUTINE' ? '' : `<span class="tag tag-${PRIORITY[v.priority].tone} strong">${PRIORITY[v.priority].label}</span>`);
-const vBadge = (v) => { const [l, t] = VSTATUS[visitStatus(v)]; return `<span class="badge badge-${t}"><span class="dot"></span>${l}</span>`; };
+const vBadge = (v) => {
+  const [l, t] = VSTATUS[visitStatus(v)];
+  const tone = t === 'success' ? 'ok' : t === 'warning' ? 'warn' : t === 'danger' ? 'danger' : t === 'info' ? 'info' : 'neutral';
+  return pillHTML(l, tone);
+};
 const tubeChip = (t) => `<span class="tube-chip">${containerSVG(t.container, 'xs')}${esc(tubeInfo(t.container).name)}</span>`;
 const mins = (a, b = new Date().toISOString()) => Math.round((new Date(b) - new Date(a)) / 60000);
 const ageTxt = (m) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} m` : `${Math.floor(m / 1440)} d`);
@@ -170,7 +175,9 @@ export function renderOrderReport(view, params) { const o = store.get('orders', 
 // =====================================================================================================
 export function renderReportDesk(view, params, query) {
   let tab = query.tab || 'ready';
-  view.innerHTML = `<section class="card"><div class="row-between card-pad"><div data-tabs></div><div class="row"><div class="input-icon" style="width:280px">${icon('search')}<input class="input" data-q placeholder="SID, patient, mobile, Patient ID"></div><button class="btn btn-secondary btn-sm" data-csv>${icon('download')}CSV</button></div></div><div data-t></div></section>`;
+  view.innerHTML = `<div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Search, deliver, reprint and track lab reports across collection, verification and counter handover.</p></div>
+    <div class="page-actions"><button type="button" class="btn btn-secondary" data-csv>${icon('download')}Export CSV</button></div></div>
+    <section class="inv-workbench card"><div class="inv-seg-header" style="padding:10px 16px"><div data-tabs style="flex:1"></div><div class="toolbar inv-toolbar" style="border:0;padding:0"><div class="search" style="min-width:260px">${icon('search')}<input class="input" data-q placeholder="SID, patient, mobile, Patient ID"></div></div></div><div data-t></div></section>`;
   const cols = [
     { key: 'sid', label: 'SID', render: (v) => `<span class="mono strong">${v.sid}</span><div class="cell-sub">${fmtDateTime(v.createdAt)}</div>` },
     { key: 'patient', label: 'Patient', value: (v) => pat(v.patientId).name, render: (v) => `${esc(pat(v.patientId).name)}<div class="cell-sub">${esc(pat(v.patientId).phone)}</div>` },

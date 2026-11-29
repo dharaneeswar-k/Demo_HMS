@@ -2,9 +2,10 @@
 import { store } from '../data-service.js';
 import { currentUser } from '../auth.js';
 import { audit } from '../services.js';
-import { badge, openModal, confirmDialog, kpi, card } from '../components.js';
+import { badge, openModal, confirmDialog, card } from '../components.js';
 import { toast } from '../notifications.js';
-import { esc, icon, initials, fmtDateTime, refreshIcons, avatarTone } from '../utils.js';
+import { esc, icon, initials, fmtNum, fmtDateTime, refreshIcons, avatarTone } from '../utils.js';
+import { zoneSVG } from '../store-svg.js';
 
 // What each permission unlocks, in plain words (used for the access matrix).
 const MODULES = [
@@ -89,18 +90,20 @@ export function render(view) {
     const users = [...store.all('users')].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
     const active = users.filter((u) => u.active).length;
     const roles = store.all('roles');
-    view.innerHTML = `<div class="page-head"><div><p class="muted">Every staff member signs in with their own account. Each role sees only its own screens, and every action is recorded under the person who did it.</p></div>
+    const signatories = users.filter((u) => u.active && u.signatory).length;
+    view.innerHTML = `<div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Every staff member signs in with their own account — permissions, lab signatories and audit accountability.</p></div>
         <div class="page-actions"><button class="btn btn-primary" data-add ${active >= maxUsers() ? 'disabled' : ''}>${icon('user-plus')}Add user</button></div></div>
-      <div class="kpis mb-2">
-        ${kpi({ label: 'Active accounts', value: `${active} / ${maxUsers()}`, iconName: 'users-round', tone: active >= maxUsers() ? 'warning' : 'teal', sub: 'Licence limit' })}
-        ${kpi({ label: 'Roles in use', value: new Set(users.filter((u) => u.active).map((u) => u.role)).size, iconName: 'shield-check', tone: 'navy' })}
-        ${kpi({ label: 'Deactivated', value: users.length - active, iconName: 'user-x', tone: 'danger' })}
-      </div>
-      ${card('User accounts', `<table class="table"><thead><tr><th>Person</th><th>Username</th><th>Role</th><th>Phone</th><th>Last activity</th><th>Status</th><th></th></tr></thead><tbody>
+      <section class="inv-zones" aria-label="User accounts overview">
+        <div class="inv-zone-card static"><div class="inv-zone-ic ${active >= maxUsers() ? 'tone-warn' : 'tone-teal'}">${zoneSVG('users')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Active Accounts</span><strong class="inv-zone-val">${active} <small>/ ${maxUsers()}</small></strong><span class="inv-zone-sub">Licence capacity</span></div></div>
+        <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('settings')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Roles Active</span><strong class="inv-zone-val">${fmtNum(new Set(users.filter((u) => u.active).map((u) => u.role)).size)}</strong><span class="inv-zone-sub">Role access profiles</span></div></div>
+        <div class="inv-zone-card static"><div class="inv-zone-ic tone-info">${zoneSVG('tpa')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Lab Signatories</span><strong class="inv-zone-val">${fmtNum(signatories)}</strong><span class="inv-zone-sub">Authorised doctors</span></div></div>
+        <div class="inv-zone-card static"><div class="inv-zone-ic ${users.length - active ? 'tone-danger' : 'tone-ok'}">${zoneSVG('closing')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Deactivated</span><strong class="inv-zone-val">${fmtNum(users.length - active)}</strong><span class="inv-zone-sub">Locked accounts</span></div></div>
+      </section>
+      ${card('User Accounts', `<div class="table-scroll"><table class="table"><thead><tr><th>Person</th><th>Username</th><th>Role</th><th>Phone</th><th>Last activity</th><th>Status</th><th></th></tr></thead><tbody>
         ${users.map((u) => { const last = lastActivity(u.id); return `<tr class="${u.active ? '' : 'row-muted'}"><td><div class="row"><span class="avatar ${avatarTone(u.name)}">${esc(initials(u.name))}</span><div><div class="cell-main">${esc(u.name)}${u.id === me.id ? ' <span class="tag tag-info">You</span>' : ''}</div><div class="cell-sub">${esc(u.designation || '')}${u.signatory ? ' · <b>Lab signatory</b>' : ''}${u.regNo ? ' · ' + esc(u.regNo) : ''}</div></div></div></td>
           <td class="mono">${esc(u.username)}</td><td>${esc(store.get('roles', u.role)?.name || u.role)}</td><td class="small">${esc(u.phone || '—')}</td><td class="small">${last ? fmtDateTime(last) : 'No activity yet'}</td>
           <td>${badge(u.active ? 'ACTIVE' : 'INACTIVE', u.active ? 'Active' : 'Deactivated')}</td>
-          <td><div class="row-actions"><button class="btn btn-ghost btn-sm" data-edit="${u.id}" title="Edit">${icon('pencil')}</button><button class="btn btn-ghost btn-sm" data-pw="${u.id}" title="Reset password">${icon('key-round')}</button>${u.id !== me.id ? `<button class="btn btn-ghost btn-sm" data-toggle="${u.id}" title="${u.active ? 'Deactivate' : 'Activate'}">${icon(u.active ? 'user-x' : 'user-check')}</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table>`, { cls: 'flush' })}
+          <td><div class="row-actions"><button class="btn btn-ghost btn-sm" data-edit="${u.id}" title="Edit">${icon('pencil')}</button><button class="btn btn-ghost btn-sm" data-pw="${u.id}" title="Reset password">${icon('key-round')}</button>${u.id !== me.id ? `<button class="btn btn-ghost btn-sm" data-toggle="${u.id}" title="${u.active ? 'Deactivate' : 'Activate'}">${icon(u.active ? 'user-x' : 'user-check')}</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>`, { cls: 'flush' })}
       ${card('What each role can open', `<div class="table-scroll"><table class="table dense access-matrix"><thead><tr><th>Screen</th>${roles.map((r) => `<th class="ta-center">${esc(r.name)}</th>`).join('')}</tr></thead><tbody>
         ${MODULES.map(([label, ic, perm]) => `<tr><td>${icon(ic, 'ic-inline')} ${esc(label)}</td>${roles.map((r) => `<td class="ta-center">${r.permissions.includes(perm) ? `<span class="am-yes">${icon('check')}</span>` : '<span class="am-no">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <p class="muted small" style="padding:12px 20px">Roles follow the hospital's role map: Super Admin, Reception, Doctor, Nurse, Billing, Pharmacy and Store. Lab, MRD and Service Counter roles are added with their modules.</p>`, { cls: 'flush mt-2' })}`;

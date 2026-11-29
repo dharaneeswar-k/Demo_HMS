@@ -3,10 +3,11 @@ import { store } from '../data-service.js';
 import { currentUser, can } from '../auth.js';
 import { userName } from '../calculations.js';
 import { openShiftFor, pendingHandoversFor, shiftSummary, startShift, closeShift, respondHandover, verifyShift, suggestedFloat, currentShiftName, denomTotal, outsideShift, COUNTER_LABEL, SHIFT_LABEL, SHIFT_TONE, MODES } from '../shifts.js';
-import { badge, openModal, confirmDialog, dataTable, emptyState, kpi, tabs, exportTable } from '../components.js';
+import { badge, openModal, confirmDialog, dataTable, emptyState, exportTable } from '../components.js';
 import { toast } from '../notifications.js';
 import { letterhead, docMeta, signBlock } from '../docs.js';
 import { esc, icon, fmtINR, fmtNum, fmtDateTime, relTime, refreshIcons, ymd } from '../utils.js';
+import { zoneSVG } from '../store-svg.js';
 
 const DEN = () => store.hs().denominations;
 const denomGrid = (vals = {}) => `<div class="denom-grid">${DEN().map((d) => `<label class="denom"><span>₹${d}</span><input class="input" type="number" min="0" step="1" data-den="${d}" value="${vals[d] || ''}" placeholder="0"><small data-sub="${d}">₹0</small></label>`).join('')}
@@ -62,17 +63,19 @@ export function renderMine(view) {
       body += `<section class="card shift-start"><div class="card-body"><div class="ss-icon">${icon('sunrise')}</div><div><h2>No shift in progress</h2><p class="muted">Start your shift before taking any payment. Every bill and refund you handle is added to it automatically.</p></div><button class="btn btn-primary btn-lg" data-start>${icon('play')}Start shift</button></div></section>`;
     } else {
       const sum = shiftSummary(sh);
-      body += `<div class="kpis mb-2">
-        ${kpi({ label: 'Cash expected in drawer', value: fmtINR(sum.expectedCash), iconName: 'banknote', tone: 'teal', sub: `Opening ${fmtINR(sh.openingFloat)} + cash ${fmtINR(sum.byMode.CASH.net)}` })}
-        ${kpi({ label: 'UPI / card / other', value: fmtINR(sum.online), iconName: 'smartphone', tone: 'navy', sub: 'Not in the drawer' })}
-        ${kpi({ label: 'Payments taken', value: fmtNum(sum.count), iconName: 'receipt', tone: 'info', sub: `${sum.refunds} refund(s)` })}
-        ${kpi({ label: 'Shift running for', value: relTime(sh.startAt).replace(' ago', ''), iconName: 'timer', tone: 'warning', sub: `${sh.shiftName} · since ${fmtDateTime(sh.startAt).split(', ')[1]}` })}</div>
-        <div class="grid grid-2"><section class="card"><header class="card-head"><h2>Collections by mode</h2></header><div class="card-body">${modeTable(sum)}</div></section>
-        <section class="card"><header class="card-head"><h2>Transactions in this shift</h2><span class="muted small">${sum.tx.length}</span></header><div class="card-body tx-scroll">${sum.tx.length ? `<table class="table dense"><tbody>${sum.tx.slice().reverse().map((p) => `<tr><td class="small">${fmtDateTime(p.at).split(', ')[1]}</td><td><span class="mono small">${esc(p.ref)}</span><div class="cell-sub">${p.source}</div></td><td>${p.mode}</td><td class="ta-right strong ${p.kind === 'REFUND' ? 'text-danger' : ''}">${p.kind === 'REFUND' ? '−' : ''}${fmtINR(p.amount)}</td></tr>`).join('')}</tbody></table>` : emptyState('receipt', 'No payments yet')}</div></section></div>
-        <div class="row mt-2" style="justify-content:flex-end"><button class="btn btn-primary btn-lg" data-close>${icon('lock')}Close shift & hand over</button></div>`;
+      body += `<section class="inv-zones mb-2" aria-label="Active shift totals">
+        <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('cashNote')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Expected Cash in Drawer</span><strong class="inv-zone-val">${fmtINR(sum.expectedCash)}</strong><span class="inv-zone-sub">Opening ${fmtINR(sh.openingFloat)} + cash ${fmtINR(sum.byMode.CASH.net)}</span></div></div>
+        <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('upiScan')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">UPI / Card / Other</span><strong class="inv-zone-val">${fmtINR(sum.online)}</strong><span class="inv-zone-sub">Digital settlements</span></div></div>
+        <div class="inv-zone-card static"><div class="inv-zone-ic tone-info">${zoneSVG('posCart')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Payments Taken</span><strong class="inv-zone-val">${fmtNum(sum.count)}</strong><span class="inv-zone-sub">${sum.refunds} refund(s)</span></div></div>
+        <div class="inv-zone-card static"><div class="inv-zone-ic tone-warn">${zoneSVG('closing')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Shift Running For</span><strong class="inv-zone-val">${relTime(sh.startAt).replace(' ago', '')}</strong><span class="inv-zone-sub">${sh.shiftName} · since ${fmtDateTime(sh.startAt).split(', ')[1]}</span></div></div>
+      </section>
+      <div class="grid grid-2"><section class="card"><header class="card-head"><h2>Collections by Mode</h2></header><div class="card-body">${modeTable(sum)}</div></section>
+      <section class="card"><header class="card-head"><h2>Transactions in This Shift</h2><span class="inv-cnt">${sum.tx.length}</span></header><div class="card-body tx-scroll">${sum.tx.length ? `<table class="table dense"><tbody>${sum.tx.slice().reverse().map((p) => `<tr><td class="small">${fmtDateTime(p.at).split(', ')[1]}</td><td><span class="mono small">${esc(p.ref)}</span><div class="cell-sub">${p.source}</div></td><td>${p.mode}</td><td class="ta-right strong mono ${p.kind === 'REFUND' ? 'text-danger' : ''}">${p.kind === 'REFUND' ? '−' : ''}${fmtINR(p.amount)}</td></tr>`).join('')}</tbody></table>` : emptyState('receipt', 'No payments yet')}</div></section></div>
+      <div class="row mt-2" style="justify-content:flex-end"><button class="btn btn-primary btn-lg" data-close>${icon('lock')}Close shift &amp; hand over</button></div>`;
     }
-    view.innerHTML = `<p class="page-intro">Your cash drawer for this shift. Open with the cash you have, close with a note-by-note count and hand it to the next person. Expected cash = opening + cash collected − cash refunded.</p>${body}
-      <section class="card mt-2"><header class="card-head"><h2>My recent shifts</h2></header><div data-hist></div></section>`;
+    view.innerHTML = `<div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Cash drawer for this shift — open with float, record live collections, and hand over with a note-by-note count.</p></div></div>
+      ${body}
+      <section class="inv-workbench card mt-2"><div class="inv-seg-header"><h2 style="margin:0;font-size:14.5px">My Recent Shifts</h2></div><div data-hist></div></section>`;
     const t = dataTable({ rows: mine, pageSize: 8, columns: histCols(), onRowClick: (s) => location.hash = `#/shifts/${s.id}` }); view.querySelector('[data-hist]').appendChild(t.el);
     view.querySelector('[data-start]')?.addEventListener('click', () => openStartShift(draw));
     view.querySelector('[data-hand]')?.addEventListener('click', (e) => openHandover(store.get('shifts', e.currentTarget.dataset.hand), draw));
@@ -132,21 +135,40 @@ export function renderDetail(view, params) {
 export function renderRegister(view) {
   const from = ymd(new Date(Date.now() - 6 * 86400000)); const to = ymd();
   const all = () => store.all('shifts').slice().sort((a, b) => b.startAt.localeCompare(a.startAt));
-  const closed = all().filter((s) => s.closedAt && s.startAt.slice(0, 10) >= from);
+  const listAll = all();
+  const closed = listAll.filter((s) => s.closedAt && s.startAt.slice(0, 10) >= from);
   const short = closed.filter((s) => s.difference < 0);
   const outside = outsideShift(from, to);
   let tab = 'all';
-  view.innerHTML = `<p class="page-intro">Every cash drawer opened and closed in the hospital — pharmacy and main counter — with the cash count, the difference and who received the handover.</p>
-    <div class="kpis mb-2">${kpi({ label: 'Shifts in progress', value: fmtNum(all().filter((s) => s.status === 'OPEN').length), iconName: 'timer', tone: 'info' })}
-      ${kpi({ label: 'Handovers not accepted', value: fmtNum(all().filter((s) => s.status === 'HANDOVER_PENDING').length), iconName: 'hand-coins', tone: 'warning' })}
-      ${kpi({ label: 'Cash short (7 days)', value: fmtINR(-short.reduce((t, s) => t + s.difference, 0)), iconName: 'trending-down', tone: short.length ? 'danger' : 'success', sub: `${short.length} shift(s)` })}
-      ${kpi({ label: 'Payments outside a shift', value: fmtNum(outside.length), iconName: 'alert-triangle', tone: outside.length ? 'danger' : 'success', sub: outside.length ? fmtINR(outside.reduce((t, p) => t + p.amount, 0)) : 'All inside shifts' })}</div>
-    <section class="card"><div class="row-between card-pad"><div data-tabs></div><button class="btn btn-secondary btn-sm" data-csv>${icon('download')}Export CSV</button></div><div data-t></div></section>`;
+  view.innerHTML = `
+    <div class="page-head inv-top-bar">
+      <div><p class="muted" style="margin:0">Every cash drawer opened and closed across Pharmacy and Main Counter — with cash counts, variance, and handover proof.</p></div>
+      <div class="page-actions"><button type="button" class="btn btn-secondary" data-csv>${icon('download')}Export CSV</button></div>
+    </div>
+    <section class="inv-zones" aria-label="Shift register overview">
+      <button type="button" class="inv-zone-card ${tab === 'open' ? 'active' : ''}" data-go-tab="open"><div class="inv-zone-ic tone-info">${zoneSVG('closing')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Shifts in Progress</span><strong class="inv-zone-val">${fmtNum(listAll.filter((s) => s.status === 'OPEN').length)}</strong><span class="inv-zone-sub">Active cashiers</span></div></button>
+      <button type="button" class="inv-zone-card ${tab === 'pending' ? 'active' : ''}" data-go-tab="pending"><div class="inv-zone-ic tone-warn">${zoneSVG('inTransit')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Handover Pending</span><strong class="inv-zone-val">${fmtNum(listAll.filter((s) => s.status === 'HANDOVER_PENDING').length)}</strong><span class="inv-zone-sub">Waiting acceptance</span></div></button>
+      <button type="button" class="inv-zone-card ${tab === 'var' ? 'active' : ''}" data-go-tab="var"><div class="inv-zone-ic ${short.length ? 'tone-danger' : 'tone-ok'}">${zoneSVG('cashNote')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Cash Short (7 days)</span><strong class="inv-zone-val">${fmtINR(-short.reduce((t, s) => t + s.difference, 0))}</strong><span class="inv-zone-sub">${short.length} shift(s) with variance</span></div></button>
+      <div class="inv-zone-card static"><div class="inv-zone-ic ${outside.length ? 'tone-danger' : 'tone-ok'}">${zoneSVG('alerts')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Outside Shift Payments</span><strong class="inv-zone-val">${fmtNum(outside.length)}</strong><span class="inv-zone-sub">${outside.length ? fmtINR(outside.reduce((t, p) => t + p.amount, 0)) : 'All inside open shifts'}</span></div></div>
+    </section>
+    <section class="inv-workbench card">
+      <div class="inv-seg-header">
+        <div class="inv-seg-tabs" role="tablist">
+          ${[['all', 'All shifts', listAll.length], ['open', 'In progress', listAll.filter((s) => s.status === 'OPEN').length], ['pending', 'Handover pending', listAll.filter((s) => s.status === 'HANDOVER_PENDING').length], ['var', 'With difference', listAll.filter((s) => s.difference).length]].map(([id, lbl, cnt]) =>
+            `<button type="button" class="inv-seg-tab ${tab === id ? 'active' : ''}" data-go-tab="${id}">${lbl} <span class="inv-cnt">${cnt}</span></button>`
+          ).join('')}
+        </div>
+      </div>
+      <div data-t></div>
+    </section>`;
   const cols = histCols(true);
-  const t = dataTable({ rows: all(), pageSize: 15, columns: cols, onRowClick: (s) => location.hash = `#/shifts/${s.id}` });
+  const t = dataTable({ rows: listAll, pageSize: 15, columns: cols, onRowClick: (s) => { location.hash = `#/shifts/${s.id}`; } });
   view.querySelector('[data-t]').appendChild(t.el);
-  const set = () => t.setRows(all().filter((s) => tab === 'all' || (tab === 'open' && s.status === 'OPEN') || (tab === 'pending' && s.status === 'HANDOVER_PENDING') || (tab === 'var' && s.difference)));
-  tabs(view.querySelector('[data-tabs]'), [{ id: 'all', label: 'All shifts' }, { id: 'open', label: 'In progress' }, { id: 'pending', label: 'Handover pending' }, { id: 'var', label: 'With difference' }], tab, (x) => { tab = x; set(); });
+  const set = () => {
+    view.querySelectorAll('[data-go-tab]').forEach((b) => b.classList.toggle('active', b.dataset.goTab === tab));
+    t.setRows(all().filter((s) => tab === 'all' || (tab === 'open' && s.status === 'OPEN') || (tab === 'pending' && s.status === 'HANDOVER_PENDING') || (tab === 'var' && s.difference)));
+  };
+  view.querySelectorAll('[data-go-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.goTab; set(); }; });
   view.querySelector('[data-csv]').onclick = () => exportTable(`shift-register-${ymd()}.csv`, cols.map((c) => ({ ...c, csv: (s) => (c.key === 'userId' ? userName(s.userId) : c.key === 'handoverTo' ? userName(s.handoverTo) : s[c.key]) })), t.getRows());
   refreshIcons(view);
 }
