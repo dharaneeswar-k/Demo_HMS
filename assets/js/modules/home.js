@@ -68,7 +68,7 @@ export function render(view) {
     lab: tile('#/lab', 'test-tube', 'Lab Worklist', 'Collect → receive → results → verify → send', 'teal'),
     labReports: tile('#/lab/reports', 'file-check-2', 'Lab Reports', 'Find and reprint reports', 'info'),
     kits: tile('#/lab/stock', 'boxes', 'Lab Stock', 'Reagents, cards, tubes, QC', labAttention().low.length ? 'danger' : 'navy', labAttention().arriving.length || null, labAttention().low.length ? { text: `${labAttention().low.length} item${labAttention().low.length === 1 ? '' : 's'} low`, tone: 'danger' } : null),
-    labSupplies: tile('#/store/lab', 'flask-conical', 'Lab Supplies', 'Lab requests and reagent stock', storeAttention().requests.length ? 'danger' : 'purple', null, storeAttention().requests.length ? { text: `${storeAttention().requests.length} lab request${storeAttention().requests.length > 1 ? 's' : ''}`, tone: 'danger' } : null),
+    labSupplies: tile('#/store/lab', 'flask-conical', 'Send to Lab', 'Store → Lab transfer and lab requests', storeAttention().requests.length ? 'danger' : 'purple', null, storeAttention().requests.length ? { text: `${storeAttention().requests.length} lab request${storeAttention().requests.length > 1 ? 's' : ''}`, tone: 'danger' } : null),
     labTests: tile('#/lab/tests', 'list-checks', 'Lab Test Master', 'Tests, prices, normal ranges, kits', 'purple'),
     addTest: tile('#/lab/tests/new', 'plus-circle', 'Add a Lab Test', 'New test — billable at reception at once', 'teal'),
     audit: tile('#/audit', 'history', 'Audit Log', 'Who changed what, and when', 'navy'),

@@ -736,6 +736,48 @@ T('ST-123', 'Store Log', 'Every line adds up: after = before − given (or + ret
   finally { A.logout(); A.login('owner', 'demo123', false); }
 });
 
+// ================= Store → Pharmacy and Store → Lab — one desk layout =================
+T('ST-124', 'Desks', 'Store → Pharmacy lists what the pharmacy asked for; the store sees Bulk transfer / Pharmacy requests / History, the pharmacy sees “Ask the store”', async () => {
+  await mods(); const TR = await import('../assets/js/modules/transfers.js');
+  const { request: r } = RQ.raiseRequest({ placeId: W.ph, lines: [{ medicineId: M('Pan 40').id, qty: 6 }], urgent: true }, ph());
+  ok(TR.pharmacyRequests().some((x) => x.id === r.id), 'request listed for the store');
+  A.logout(); A.login('store', 'demo123', false);
+  try {
+    const t1 = await screen('#/transfers?tab=requests', 1200);
+    ok(/Bulk transfer/.test(t1) && /Pharmacy requests/.test(t1) && /Transfer history/.test(t1), 'three tabs');
+    ok(t1.includes(r.id) && /Pharmacy asked/i.test(t1) && /Send to pharmacy/.test(t1), 'request card with give / reject');
+  } finally { A.logout(); A.login('owner', 'demo123', false); }
+  A.logout(); A.login('pharmacy', 'demo123', false);
+  try { const t2 = await screen('#/transfers', 1000); ok(/Ask the store/.test(t2), 'pharmacy: Ask the store ' + t2.slice(0, 160)); ok(!/Bulk transfer/.test(t2), 'pharmacy: no bulk transfer'); ok(!/Send to pharmacy/.test(t2), 'pharmacy: no send button'); }
+  finally { A.logout(); A.login('owner', 'demo123', false); }
+  RQ.rejectRequest(r.id, 'Test over', st());
+  ok(!TR.pharmacyRequests().some((x) => x.id === r.id), 'gone once answered');
+});
+T('ST-125', 'Desks', 'Store → Lab refill suggestions: lab items below the lab’s reorder level, never more packs than the store has', async () => {
+  const SS = await import('../assets/js/modules/lab/storeside.js');
+  const sug = SS.labRefillSuggestions();
+  sug.forEach((x) => {
+    ok(LS.labBalance(x.k.id) <= x.k.reorderLevel, x.k.name + ' is low in the lab');
+    ok(x.packs >= 1 && x.packs <= x.inStorePacks, x.k.name + ': packs within store stock');
+  });
+  const k = sug[0]?.k; if (!k) return;
+  const before = LS.storeBalance(k.id);
+  const s = LS.sendToLab({ lines: [{ kitId: k.id, packs: sug[0].packs }] }, st());
+  eq(before - LS.storeBalance(k.id), sug[0].packs * k.packSize, 'store goes down by the packs sent');
+  ok(!SS.labRefillSuggestions().some((x) => x.k.id === k.id), 'not suggested again while on the way');
+  ok(s.status === 'ISSUED', 'lab still confirms arrival');
+});
+T('ST-126', 'Desks', 'Store → Lab has the same tabs as Store → Pharmacy, and both sit together in the menu', async () => {
+  A.logout(); A.login('store', 'demo123', false);
+  try {
+    const t = await screen('#/store/lab?tab=bulk', 1200);
+    ok(/Bulk transfer/.test(t) && /Lab requests/.test(t) && /History/.test(t), 'tabs');
+    ok(/Refill suggestions/.test(t) && /Transfer sheet/.test(t) && /Send to Lab/.test(t), 'bulk transfer sheet');
+    const nav = [...document.querySelectorAll('aside a, nav a')].map((a) => a.textContent.trim().replace(/\s*\d+$/, ''));
+    const i = nav.indexOf('Store → Pharmacy'); ok(i >= 0 && nav[i + 1] === 'Store → Lab', 'menu: Store → Pharmacy then Store → Lab');
+  } finally { A.logout(); A.login('owner', 'demo123', false); }
+});
+
 // ---------------- runner ----------------
 export async function runStoreTests({ keepData = false, only } = {}) {
   const session = { s: sessionStorage.getItem('nallam_hms_session'), l: localStorage.getItem('nallam_hms_session') };
