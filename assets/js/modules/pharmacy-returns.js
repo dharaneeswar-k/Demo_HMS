@@ -22,7 +22,7 @@ export function render(view, params, query) {
       ${kpi({ label: 'Awaiting your decision', value: pendingForMe().length, iconName: 'inbox', tone: pendingForMe().length ? 'warning' : 'success' })}
       ${kpi({ label: 'Pending (all)', value: store.all('pReturns').filter((r) => r.status === 'PENDING_APPROVAL').length, iconName: 'hourglass', tone: 'purple' })}
       ${kpi({ label: 'Refunded (completed)', value: fmtINR(store.all('pReturns').filter((r) => r.status === 'COMPLETED').reduce((s, r) => s + r.refundAmount, 0), true), iconName: 'undo-2', tone: 'teal' })}
-      ${kpi({ label: 'Owner approval above', value: fmtINR(store.ph().refund.ownerApprovalAbove, true), iconName: 'shield-alert', tone: 'navy', sub: 'Configurable in Settings' })}
+      ${kpi({ label: 'High value above', value: fmtINR(store.ph().refund.ownerApprovalAbove, true), iconName: 'shield-alert', tone: 'navy', sub: 'Configurable in Settings' })}
     </div>
     <section class="card"><div data-tabs></div><div data-body></div></section>`;
   const body = view.querySelector('[data-body]');
@@ -72,7 +72,7 @@ function newReturn(host, user, billId, done) {
       f.querySelector('[data-total]').value = fmtINR(total);
       const owner = returnNeedsOwner(total);
       const immediate = approverNow && (!owner || can('pharmacy.refund.exceptional', user));
-      f.querySelector('[data-policy]').innerHTML = total ? `<div class="alert ${immediate ? 'alert-success' : owner ? 'alert-info' : 'alert-warning'}">${icon(immediate ? 'check-circle-2' : 'hourglass')}<div>${immediate ? 'You can approve this return — the refund and any restock movement are recorded immediately.' : owner ? `Refund above ${fmtINR(store.ph().refund.ownerApprovalAbove)} — needs the <strong>Hospital Owner's</strong> approval.` : 'Will be sent to the <strong>Pharmacy Manager</strong> for verification and refund approval.'}</div></div>` : '';
+      f.querySelector('[data-policy]').innerHTML = total ? `<div class="alert ${immediate ? 'alert-success' : owner ? 'alert-info' : 'alert-warning'}">${icon(immediate ? 'check-circle-2' : 'hourglass')}<div>${immediate ? 'You can approve this return — the refund and any restock movement are recorded immediately.' : owner ? `Refund above ${fmtINR(store.ph().refund.ownerApprovalAbove)} — needs the <strong>Admin / Owner's</strong> approval (high value).` : 'Will be sent to the <strong>Admin / Owner</strong> for verification and refund approval.'}</div></div>` : '';
       refreshIcons(f.querySelector('[data-policy]'));
     };
     rows.forEach((tr) => { fillDisp(tr); tr.querySelector('[data-q]').oninput = recalc; tr.querySelector('[data-c]').onchange = () => fillDisp(tr); });

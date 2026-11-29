@@ -39,7 +39,7 @@ function today(host, user, redraw) {
     <div class="table-scroll"><table class="table sc-table"><thead><tr><th>Medicine</th><th class="ta-right">Start of day</th><th class="ta-right">Received today</th><th class="ta-right">Billed today</th><th class="ta-right">Other changes</th><th class="ta-right">Should be on shelf</th><th style="width:150px">Counted on shelf</th><th>Result</th><th></th></tr></thead><tbody data-rows></tbody></table></div>
     <div class="sc-summary" data-sum></div>
     <div class="field mt-2"><label>Remarks <span class="muted small">(required if anything does not match)</span></label><textarea class="input" rows="2" data-remarks placeholder="e.g. Counted twice with the manager present"></textarea></div>
-    <div class="row mt-2" style="justify-content:flex-end"><button class="btn btn-primary btn-lg" data-submit>${icon('send')}Submit count to owner</button></div></div>`;
+    <div class="row mt-2" style="justify-content:flex-end"><button class="btn btn-primary btn-lg" data-submit>${icon('send')}Submit count for review</button></div></div>`;
   const rowsEl = host.querySelector('[data-rows]');
   const drawRows = () => {
     rowsEl.innerHTML = meds.map((id) => { const r = countRow(id, date); const m = store.get('medicines', id); const c = counted[id];
@@ -62,8 +62,8 @@ function today(host, user, redraw) {
     const missing = meds.filter((id) => counted[id] === undefined || counted[id] === '');
     if (missing.length) { toast(`Enter the count for ${missing.length} medicine(s) — e.g. ${medName(missing[0])}.`, 'error'); return; }
     const short = meds.filter((id) => Number(counted[id]) < countRow(id, date).expected).length;
-    if (!(await confirmDialog({ title: 'Submit today’s stock count?', iconName: 'clipboard-check', confirmLabel: 'Submit count', message: short ? `<strong>${short} medicine(s) are short</strong>. The owner will be alerted immediately.` : 'All counted medicines match the system. The owner will be informed.' }))) return;
-    try { submitStockCount({ items: meds.map((id) => ({ medicineId: id, counted: counted[id] })), remarks: host.querySelector('[data-remarks]').value }, user); toast(short ? 'Count submitted. Shortage reported to the owner.' : 'Count submitted. Everything matched.', short ? 'warning' : 'success'); redraw(); } catch (e) { toast(e.message, 'error'); }
+    if (!(await confirmDialog({ title: 'Submit today’s stock count?', iconName: 'clipboard-check', confirmLabel: 'Submit count', message: short ? `<strong>${short} medicine(s) are short</strong>. The Admin and the Owner will be alerted immediately.` : 'All counted medicines match the system. The Admin and the Owner will be informed.' }))) return;
+    try { submitStockCount({ items: meds.map((id) => ({ medicineId: id, counted: counted[id] })), remarks: host.querySelector('[data-remarks]').value }, user); toast(short ? 'Count submitted. Shortage reported to the Admin / Owner.' : 'Count submitted. Everything matched.', short ? 'warning' : 'success'); redraw(); } catch (e) { toast(e.message, 'error'); }
   };
   drawRows();
 }
@@ -71,12 +71,12 @@ function today(host, user, redraw) {
 function resultView(c, user) {
   const t = c.totals;
   return `<div class="sc-banner ${t.shortItems ? 'bad' : 'good'}">${icon(t.shortItems ? 'alert-octagon' : 'check-circle-2')}<div><strong>${t.shortItems ? `${t.shortUnits} unit(s) missing across ${t.shortItems} medicine(s)` : 'Shelf stock matches the system'}</strong>
-      <span>Counted by ${esc(userName(c.countedBy))} on ${fmtDateTime(c.countedAt)} · ${t.medicines} medicines · ${badge(c.status === 'REVIEWED' ? 'RESOLVED' : 'OPEN', c.status === 'REVIEWED' ? 'Reviewed' : 'Waiting for owner review')}</span></div></div>
+      <span>Counted by ${esc(userName(c.countedBy))} on ${fmtDateTime(c.countedAt)} · ${t.medicines} medicines · ${badge(c.status === 'REVIEWED' ? 'RESOLVED' : 'OPEN', c.status === 'REVIEWED' ? 'Reviewed' : 'Waiting for Admin / Admin / Owner review')}</span></div></div>
     <div class="table-scroll mt-2"><table class="table dense"><thead><tr><th>Medicine</th><th class="ta-right">Start of day</th><th class="ta-right">Received</th><th class="ta-right">Billed</th><th class="ta-right">Should be</th><th class="ta-right">Counted</th><th>Result</th><th class="ta-right">Value</th>${can('adjustment.request', user) ? '<th></th>' : ''}</tr></thead><tbody>
     ${c.items.map((x) => `<tr class="${x.difference < 0 ? 'row-danger' : ''}"><td class="cell-main">${esc(medName(x.medicineId))}</td><td class="ta-right">${fmtNum(x.opening)}</td><td class="ta-right">${x.received || '—'}</td><td class="ta-right">${x.billed || '—'}</td><td class="ta-right strong">${fmtNum(x.expected)}</td><td class="ta-right strong">${fmtNum(x.counted)}</td><td>${diffCell(x.difference)}</td><td class="ta-right ${x.valueDifference < 0 ? 'text-danger' : ''}">${x.valueDifference ? fmtINR(x.valueDifference) : '—'}</td>
       ${can('adjustment.request', user) ? `<td>${x.difference ? `<a class="btn btn-ghost btn-sm" href="#/adjustments?new=1&med=${x.medicineId}">Correct stock</a>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>
     ${c.remarks ? `<p class="mt-2"><strong>Remarks:</strong> ${esc(c.remarks)}</p>` : ''}
-    ${c.reviewNote ? `<div class="alert alert-teal mt-2">${icon('shield-check')}<div><strong>Owner review</strong> by ${esc(userName(c.reviewedBy))}, ${fmtDateTime(c.reviewedAt)}: ${esc(c.reviewNote)}</div></div>` : ''}
+    ${c.reviewNote ? `<div class="alert alert-teal mt-2">${icon('shield-check')}<div><strong>Admin / Owner review</strong> by ${esc(userName(c.reviewedBy))}, ${fmtDateTime(c.reviewedAt)}: ${esc(c.reviewNote)}</div></div>` : ''}
     ${c.status === 'SUBMITTED' && can('stockcount.review', user) ? `<div class="row mt-2" style="justify-content:flex-end"><button class="btn btn-primary" data-review>${icon('shield-check')}Mark as reviewed</button></div>` : ''}`;
 }
 function wireResult(host, c, user, done) {

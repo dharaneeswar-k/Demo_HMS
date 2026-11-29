@@ -454,7 +454,7 @@ export function renderWizard(view, params, query = {}) {
   // ---------------- Step 1: Supplier, Tax Invoice & Supporting Proofs ----------------
   function renderStep1() {
     const sups = store.all('suppliers');
-    const locs = store.all('locations').filter((l) => (l.active && ['STORE', 'PHARMACY'].includes(l.type)) || l.id === g.locationId);
+    const locs = store.all('locations').filter((l) => (l.active && l.type === 'STORE') || l.id === g.locationId); // the Central Store is the only door for supplier stock
     stepHost.innerHTML = `<div data-qr></div>
       <div class="grn-s1-grid">
         <div class="grn-s1-main">
@@ -1345,7 +1345,7 @@ export function renderWizard(view, params, query = {}) {
     drawStepper(); drawFoot();
     const t = grnTotals(g);
     const conf = {
-      submitted: ['Submitted for Verification', `${g.id} was sent to the Pharmacy / Store Manager. Central Store balances update once verified and posted.`, 'pending'],
+      submitted: ['Submitted for Verification', `${g.id} was sent to the Store in-charge. Central Store balances update once verified and posted.`, 'pending'],
       posted: ['Stock Added to Central Store', `${g.id} posted cleanly: ${t.lines} line(s) and ${fmtNum(t.totalQty)} units (${fmtINR(t.grand)}) are now in Central Store reserve.`, 'posted'],
       escalated: ['Escalated for Owner Approval', `${g.id} verified and routed to the Hospital Owner due to policy exception thresholds.`, 'pending']
     }[finished.kind];

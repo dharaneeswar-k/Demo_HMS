@@ -778,6 +778,7 @@ T('ST-126', 'Desks', 'Store → Lab has the same tabs as Store → Pharmacy, and
     const t = await screen('#/store/lab?tab=bulk', 1200);
     ok(/Bulk transfer/.test(t) && /Lab requests/.test(t) && /History/.test(t), 'tabs');
     ok(/Refill suggestions/.test(t) && /Transfer sheet/.test(t) && /Send to Lab/.test(t), 'bulk transfer sheet');
+    await sleep(400); // let the menu redraw after the login switch
     const nav = [...document.querySelectorAll('aside a, nav a')].map((a) => a.textContent.trim().replace(/\s*\d+$/, ''));
     const i = nav.indexOf('Store → Pharmacy'); ok(i >= 0 && nav[i + 1] === 'Store → Lab', 'menu: Store → Pharmacy then Store → Lab');
   } finally { A.logout(); A.login('owner', 'demo123', false); }

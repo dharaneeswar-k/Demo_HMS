@@ -72,3 +72,25 @@ await (await import('./tests/store.tests.js')).runStoreTests()
 | Desks | 3 | Store → Pharmacy and Store → Lab share one layout (Bulk transfer · Requests · History); pharmacy requests answered from the pharmacy desk; lab refill suggestions never exceed store stock; the two sit together in the menu |
 | Access | 1 | Reports hidden from the store and the pharmacy (menu and page); owner keeps them; admin approves corrections |
 | Screens | 1 | Store Stock shows the 4 sections; Receive Stock opens with a lab line; Requests inbox for the store; My Stock for reception |
+
+# Pharmacy tests
+
+**21 automated tests** for the Pharmacy (PT-001 … PT-070). Run in the browser console:
+
+```js
+await (await import('./tests/pharmacy.tests.js')).runPharmacyTests()
+```
+
+The run resets the demo data before and after (pass `{ keepData: true }` to keep it).
+
+| Group | Tests | What it proves |
+|---|---|---|
+| Roles | 2 | Pharmacy sells, takes returns, asks for cancellations, closes its counter — approves nothing, no Reports, no supplier bills; Admin and Owner hold every pharmacy approval, the store none |
+| Sale | 5 | Sale takes stock from the pharmacy shelf only; no selling more than the shelf or store-only stock; expired / quarantined blocked; all-or-nothing; walk-in pays in full, registered patient may leave a balance collected later |
+| Discount | 2 | Above 10% is blocked until the Admin / Owner approves (request or their own login at the counter); store and pharmacy cannot approve |
+| Return | 4 | Pharmacy raises, Admin approves (restock + refund); high value (> ₹1,000) still Admin / Owner; rejection needs a reason; no over-return, damaged units not restocked |
+| Cancel | 2 | Pharmacy asks, Admin approves (stock back, refund); a bill with a return cannot be cancelled; rejection leaves the bill |
+| Count | 1 | Shortage needs a remark, goes to Admin / Owner, only they review |
+| Approvals | 1 | Admin's Approvals list shows pharmacy returns, cancellations and discounts; pharmacy's is empty |
+| Screens | 3 | Pharmacy menu has no Received Stock / My Stock / Stock Requests / Reports; Admin opens Approvals, Returns, Discounts; supplier bills received at the Central Store only |
+| Closing | 1 | A difference needs a remark; after closing billing is locked for the day; Admin verifies |

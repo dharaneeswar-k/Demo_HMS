@@ -113,8 +113,8 @@ function openForm(host, date, cashier, user, redraw) {
     const { expected } = closingExpected(date, cashier, float);
     const cd = r2(Number(actual.CASH) - expected.CASH);
     if (!(await confirmDialog({ title: `Submit closing for ${fmtDate(date)}?`, iconName: 'lock', confirmLabel: 'Submit Daily Closing',
-      message: `Cashier <strong>${esc(userName(cashier))}</strong>. Cash expected ${fmtINR(expected.CASH)}, counted ${fmtINR(actual.CASH)} (${cd >= 0 ? '+' : ''}${fmtINR(cd)}).<br>The closing will be locked; corrections need a manager and are audited. The owner will be notified.${date === businessDate() ? '<br><strong>Billing for this counter will be locked for today.</strong>' : ''}` }))) return;
-    try { const c = submitClosing({ date, cashierId: cashier, openingFloat: float, actual, remarks: $('[data-remarks]').value }, user); toast(`Daily closing ${c.id} submitted. Owner notified.`); redraw(); } catch (e) { toast(e.message, 'error'); }
+      message: `Cashier <strong>${esc(userName(cashier))}</strong>. Cash expected ${fmtINR(expected.CASH)}, counted ${fmtINR(actual.CASH)} (${cd >= 0 ? '+' : ''}${fmtINR(cd)}).<br>The closing will be locked; corrections need a manager and are audited. The Admin and the Owner will be notified.${date === businessDate() ? '<br><strong>Billing for this counter will be locked for today.</strong>' : ''}` }))) return;
+    try { const c = submitClosing({ date, cashierId: cashier, openingFloat: float, actual, remarks: $('[data-remarks]').value }, user); toast(`Daily closing ${c.id} submitted. Admin / Owner notified.`); redraw(); } catch (e) { toast(e.message, 'error'); }
   };
   recalc();
 }
@@ -139,7 +139,7 @@ function closedView(host, c, user, redraw) {
     ${summaryKPIs(s)}
     <section class="card mt-2"><header class="card-head"><h2>Submitted Reconciliation</h2><div class="card-actions">${can('pharmacy.closing.correct') ? `<button class="btn btn-secondary btn-sm" data-correct>${icon('pencil')}Authorised correction</button>` : ''}${can('pharmacy.closing.verify') && c.status !== 'VERIFIED' ? `<button class="btn btn-primary btn-sm" data-verify>${icon('shield-check')}Verify</button>` : ''}<button class="btn btn-ghost btn-sm" onclick="window.print()">${icon('printer')}Print</button></div></header><div class="card-body">${closingDetail(c)}</div></section>`;
   host.querySelector('[data-correct]')?.addEventListener('click', () => correctionDialog(c, user, redraw));
-  host.querySelector('[data-verify]')?.addEventListener('click', async () => { if (await confirmDialog({ title: 'Verify closing?', message: 'Marks the reconciliation as reviewed by the owner.', confirmLabel: 'Verify', iconName: 'shield-check' })) { verifyClosing(c.id, user); toast('Closing verified.'); redraw(); } });
+  host.querySelector('[data-verify]')?.addEventListener('click', async () => { if (await confirmDialog({ title: 'Verify closing?', message: 'Marks the reconciliation as reviewed by the Admin / Owner.', confirmLabel: 'Verify', iconName: 'shield-check' })) { verifyClosing(c.id, user); toast('Closing verified.'); redraw(); } });
 }
 function correctionDialog(c, user, done) {
   const rows = closingRows(c);
@@ -147,7 +147,7 @@ function correctionDialog(c, user, done) {
     body: `<div class="form-grid">${rows.map((r) => `<div class="field col-6"><label>${esc(modeLabel(r.mode))} actual (expected ${fmtINR(r.expected)})</label><input class="input" type="number" step="0.01" min="0" data-m="${r.mode}" value="${r.actual}"></div>`).join('')}
       <div class="field col-12"><label>Reason <span class="req">*</span></label><textarea class="input" rows="2" data-reason placeholder="e.g. ₹100 note found in the UPI scanner tray during next-day audit"></textarea></div></div>`,
     footer: [{ label: 'Cancel', onClick: (x) => x() }, { label: 'Save correction', cls: 'btn-primary', onClick: (close, w) => {
-      try { correctClosing(c.id, { actual: Object.fromEntries([...w.querySelectorAll('[data-m]')].map((i) => [i.dataset.m, i.value])), reason: w.querySelector('[data-reason]').value }, user); toast('Correction saved and audited. Owner notified.'); close(); done(); } catch (e) { toast(e.message, 'error'); }
+      try { correctClosing(c.id, { actual: Object.fromEntries([...w.querySelectorAll('[data-m]')].map((i) => [i.dataset.m, i.value])), reason: w.querySelector('[data-reason]').value }, user); toast('Correction saved and audited. Admin / Owner notified.'); close(); done(); } catch (e) { toast(e.message, 'error'); }
     } }] });
 }
 

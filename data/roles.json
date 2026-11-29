@@ -113,7 +113,8 @@
       "hospital.closing.verify",
       "clinical.masters",
       "stock.request",
-      "stock.issue"
+      "stock.issue",
+      "approvals.view"
     ]
   },
   {
@@ -134,7 +135,20 @@
       "stock.request",
       "adjustment.view",
       "adjustment.approve",
-      "adjustment.approve.exceptional"
+      "adjustment.approve.exceptional",
+      "approvals.view",
+      "pharmacy.history",
+      "pharmacy.return.approve",
+      "pharmacy.refund.exceptional",
+      "pharmacy.cancel",
+      "discount.approve",
+      "pharmacy.discount.owner",
+      "pharmacy.closing.all",
+      "pharmacy.closing.report",
+      "pharmacy.closing.verify",
+      "pharmacy.closing.correct",
+      "stockcount.review",
+      "pharmacy.batch.override"
     ]
   },
   {
@@ -182,7 +196,6 @@
       "movement.view",
       "medicine.view",
       "supplier.view",
-      "grn.view",
       "alerts.view",
       "dashboard.view",
       "adjustment.view",
@@ -233,7 +246,8 @@
       "labels.print",
       "store.transfer",
       "stock.issue",
-      "stock.request"
+      "stock.request",
+      "approvals.view"
     ]
   },
   {

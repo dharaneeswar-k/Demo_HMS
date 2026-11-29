@@ -212,7 +212,7 @@ export function render(view, params, query) {
   }
   function showAlternatives(mid) {
     const all = store.all('batches').filter((b) => b.medicineId === mid && batchBalance(b.id, PHARMACY()) > 0).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
-    openModal({ title: `Batches — ${store.get('medicines', mid).brandName}`, subtitle: 'FEFO order. Only a Pharmacy Manager can override the suggested batch.', size: 'md',
+    openModal({ title: `Batches — ${store.get('medicines', mid).brandName}`, subtitle: 'FEFO order. Only the Admin or the Owner can override the suggested batch.', size: 'md',
       body: all.map((b, i) => `<div class="fefo-pick ${isIssuable(b) ? (i === 0 ? 'first' : '') : 'blocked'} mb-2"><div><span class="mono strong">${esc(b.batchNo)}</span> ${badge(batchStatus(b))}<div class="cell-sub">Exp ${fmtDate(b.expiryDate)} · MRP ${fmtINR(b.mrp)}${isIssuable(b) ? '' : ' · cannot be dispensed'}</div></div><span class="qty-pill">${batchBalance(b.id, PHARMACY())}<small>on hand</small></span></div>`).join(''),
       footer: [{ label: 'Close', cls: 'btn-primary', onClick: (c) => c() }] });
   }
@@ -226,11 +226,11 @@ export function render(view, params, query) {
     const req = d.discountRequestId && store.get('discountRequests', d.discountRequestId);
     const needAuth = eff > lim + 0.001 && !(auth && discountLimit(auth) >= eff);
     host.innerHTML = `<div class="bt-grid"><div>
-        <div class="row"><label class="small strong">Bill discount %</label><input class="input input-sm" style="width:80px" type="number" min="0" max="100" step="0.5" data-bdisc value="${d.billDiscountPct || 0}"><span class="muted small">${lim >= 100 ? 'Owner — no limit' : `Limit ${lim}% · above needs owner approval`}</span></div>
-        ${needAuth && req && req.status === 'PENDING' ? `<div class="alert alert-info mt-1"><span class="spinner spinner-dark" style="width:14px;height:14px"></span><div><strong>Waiting for owner approval</strong> — ${req.requestedPct}% requested ${relTime(req.requestedAt)} (${req.id}). This bill is on hold. <button class="link" data-withdraw>Withdraw request</button></div></div>`
+        <div class="row"><label class="small strong">Bill discount %</label><input class="input input-sm" style="width:80px" type="number" min="0" max="100" step="0.5" data-bdisc value="${d.billDiscountPct || 0}"><span class="muted small">${lim >= 100 ? 'Owner — no limit' : `Limit ${lim}% · above needs Admin / Owner approval`}</span></div>
+        ${needAuth && req && req.status === 'PENDING' ? `<div class="alert alert-info mt-1"><span class="spinner spinner-dark" style="width:14px;height:14px"></span><div><strong>Waiting for Admin / Owner approval</strong> — ${req.requestedPct}% requested ${relTime(req.requestedAt)} (${req.id}). This bill is on hold. <button class="link" data-withdraw>Withdraw request</button></div></div>`
           : needAuth && req && req.status === 'APPROVED' && req.requestedPct + 0.001 >= eff ? `<div class="alert alert-success mt-1">${icon('shield-check')}<div><strong>Approved by ${esc(store.get('users', req.decidedBy)?.name || 'owner')}</strong> — ${req.requestedPct}% discount. You can complete the bill.${req.decisionNote ? ` <span class="muted">“${esc(req.decisionNote)}”</span>` : ''}</div></div>`
-          : needAuth && req && req.status === 'REJECTED' ? `<div class="alert alert-danger mt-1">${icon('x-circle')}<div><strong>Owner rejected the ${req.requestedPct}% discount.</strong> ${esc(req.decisionNote || '')} Reduce the discount to ${lim}% or less. <button class="link" data-clearreq>OK</button></div></div>`
-          : needAuth ? `<div class="alert alert-warning mt-1">${icon('shield-alert')}<div>Discount ${eff}% is above the ${lim}% limit — the owner must approve it.<div class="row mt-1"><button class="btn btn-primary btn-sm" data-request>${icon('send')}Request owner approval</button><button class="link small" data-auth>Owner is at the counter?</button></div></div></div>` : auth && eff > lim ? `<div class="alert alert-teal mt-1">${icon('shield-check')}<div>Discount ${eff}% approved by <strong>${esc(auth.name)}</strong> (Owner) <button class="link small" data-unauth>remove</button></div></div>` : ''}
+          : needAuth && req && req.status === 'REJECTED' ? `<div class="alert alert-danger mt-1">${icon('x-circle')}<div><strong>Rejected — the ${req.requestedPct}% discount.</strong> ${esc(req.decisionNote || '')} Reduce the discount to ${lim}% or less. <button class="link" data-clearreq>OK</button></div></div>`
+          : needAuth ? `<div class="alert alert-warning mt-1">${icon('shield-alert')}<div>Discount ${eff}% is above the ${lim}% limit — the Admin or the Owner must approve it.<div class="row mt-1"><button class="btn btn-primary btn-sm" data-request>${icon('send')}Request approval</button><button class="link small" data-auth>Admin / Owner at the counter?</button></div></div></div>` : auth && eff > lim ? `<div class="alert alert-teal mt-1">${icon('shield-check')}<div>Discount ${eff}% approved by <strong>${esc(auth.name)}</strong> (Owner) <button class="link small" data-unauth>remove</button></div></div>` : ''}
       </div><div class="bt-sum">
         <div class="kv"><span>Subtotal (MRP)</span><span>${fmtINR(t.gross)}</span></div>
         ${t.itemDiscount ? `<div class="kv"><span>Item discounts</span><span>− ${fmtINR(t.itemDiscount)}</span></div>` : ''}
@@ -243,10 +243,10 @@ export function render(view, params, query) {
     host.querySelector('[data-bdisc]').onchange = (e) => { d.billDiscountPct = Math.max(0, Math.min(100, Number(e.target.value) || 0)); save(); drawLines(); };
     host.querySelector('[data-auth]')?.addEventListener('click', () => authorise(eff));
     host.querySelector('[data-request]')?.addEventListener('click', async () => {
-      const r = await confirmDialog({ title: `Request ${eff}% discount`, iconName: 'send', confirmLabel: 'Send to owner', reason: true, reasonLabel: 'Reason for discount', reasonPlaceholder: 'e.g. Senior citizen on long-term medicines',
-        message: `${fmtINR(t.discountTotal)} off ${fmtINR(t.gross)}. The owner will be notified and can approve or reject from anywhere. The bill stays on hold until then.` });
+      const r = await confirmDialog({ title: `Request ${eff}% discount`, iconName: 'send', confirmLabel: 'Send for approval', reason: true, reasonLabel: 'Reason for discount', reasonPlaceholder: 'e.g. Senior citizen on long-term medicines',
+        message: `${fmtINR(t.discountTotal)} off ${fmtINR(t.gross)}. The Admin and the Owner are notified and can approve or reject from anywhere. The bill stays on hold until then.` });
       if (!r) return;
-      try { const rq = requestDiscount(d, r.reason, user); d.discountRequestId = rq.id; save(); toast('Request sent to the owner.', 'info', 'Discount approval'); drawTotals(); } catch (e) { toast(e.message, 'error'); }
+      try { const rq = requestDiscount(d, r.reason, user); d.discountRequestId = rq.id; save(); toast('Request sent to the Admin / Owner.', 'info', 'Discount approval'); drawTotals(); } catch (e) { toast(e.message, 'error'); }
     });
     host.querySelector('[data-withdraw]')?.addEventListener('click', () => { cancelDiscountRequest(d.discountRequestId, user); d.discountRequestId = null; save(); drawTotals(); });
     host.querySelector('[data-clearreq]')?.addEventListener('click', () => { d.discountRequestId = null; save(); drawTotals(); });
@@ -254,9 +254,9 @@ export function render(view, params, query) {
     drawPay();
   }
   function authorise(eff) {
-    openModal({ title: 'Owner approval needed', subtitle: `A discount of ${eff}% is above the ${discountLimit(user)}% limit. Only the Hospital Owner can approve it.`, size: 'sm',
-      body: `<div class="form-grid"><div class="field col-12"><label>Owner username</label><input class="input" data-u autocomplete="off"></div><div class="field col-12"><label>Password</label><input class="input" type="password" data-p autocomplete="off"></div>
-        <div class="col-12 ai-note">${icon('info')}<span>The owner enters their own login on this counter. Every approved discount above the limit is recorded and shown to the owner.</span></div></div>`,
+    openModal({ title: 'Admin / Owner approval needed', subtitle: `A discount of ${eff}% is above the ${discountLimit(user)}% limit. Only the Admin or the Owner can approve it.`, size: 'sm',
+      body: `<div class="form-grid"><div class="field col-12"><label>Admin / Owner username</label><input class="input" data-u autocomplete="off"></div><div class="field col-12"><label>Password</label><input class="input" type="password" data-p autocomplete="off"></div>
+        <div class="col-12 ai-note">${icon('info')}<span>The Admin or the Owner enters their own login on this counter. Every approved discount above the limit is recorded and shown to the Admin and the Owner.</span></div></div>`,
       footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Approve discount', cls: 'btn-primary', onClick: (close, w) => {
         try { const a = verifyAuthorizer(w.querySelector('[data-u]').value, w.querySelector('[data-p]').value, eff); d.authorizerId = a.id; save(); close(); drawTotals(); toast(`Discount approved by ${a.name}.`); } catch (e) { toast(e.message, 'error'); }
       } }] });
@@ -351,7 +351,7 @@ export function render(view, params, query) {
   const onKey = (e) => { if (e.key === 'F9') { e.preventDefault(); complete(); } };
   // refresh when the owner decides a discount request (from another device/tab)
   let lastReqStatus = d.discountRequestId && store.get('discountRequests', d.discountRequestId)?.status;
-  const unsub = store.subscribe(() => { const st = d.discountRequestId && store.get('discountRequests', d.discountRequestId)?.status; if (st && st !== lastReqStatus) { lastReqStatus = st; drawLines(); if (st === 'APPROVED') toast('The owner approved the discount. You can complete the bill.', 'success', 'Discount approved'); if (st === 'REJECTED') toast('The owner rejected the discount request.', 'warning', 'Discount rejected'); } });
+  const unsub = store.subscribe(() => { const st = d.discountRequestId && store.get('discountRequests', d.discountRequestId)?.status; if (st && st !== lastReqStatus) { lastReqStatus = st; drawLines(); if (st === 'APPROVED') toast('The discount was approved. You can complete the bill.', 'success', 'Discount approved'); if (st === 'REJECTED') toast('The discount request was rejected.', 'warning', 'Discount rejected'); } });
   document.addEventListener('keydown', onKey);
   $('[data-clear]').onclick = async () => { if (!d.lines.length || await confirmDialog({ title: 'Clear current bill?', message: 'All medicines and payment details on this unsaved bill will be removed.', confirmLabel: 'Clear', tone: 'danger', iconName: 'eraser' })) { d = blank(); save(); pat.set(''); fillPatient(); drawLines(); drawResults(); } };
 

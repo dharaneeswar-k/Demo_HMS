@@ -114,7 +114,7 @@ export function renderDetails(view, params) {
       if (a === 'collect') collectDialog(b, user, rerender);
       if (a === 'cancel') {
         const r = await confirmDialog({ title: can('pharmacy.cancel') ? `Cancel ${b.id}?` : `Request cancellation of ${b.id}?`, tone: 'danger', iconName: 'circle-slash', reason: true, reasonLabel: 'Cancellation reason', confirmLabel: can('pharmacy.cancel') ? 'Cancel bill' : 'Send request',
-          message: can('pharmacy.cancel') ? `Stock of all ${b.lineCount} line(s) will be reversed into the original batches and ${fmtINR(billPaid(b))} refunded in the original payment mode(s). The bill stays in history as CANCELLED.` : 'A Pharmacy Manager must approve the cancellation. The owner will be notified.' });
+          message: can('pharmacy.cancel') ? `Stock of all ${b.lineCount} line(s) will be reversed into the original batches and ${fmtINR(billPaid(b))} refunded in the original payment mode(s). The bill stays in history as CANCELLED.` : 'A Pharmacy Manager must approve the cancellation. The Admin and the Owner will be notified.' });
         if (!r) return; requestCancellation(b.id, r.reason, user); toast(can('pharmacy.cancel') ? `${b.id} cancelled. Stock reversed and refund recorded.` : 'Cancellation request sent for approval.', can('pharmacy.cancel') ? 'success' : 'info'); rerender();
       }
       if (a === 'appcanc') { if (!(await confirmDialog({ title: 'Approve cancellation?', tone: 'danger', iconName: 'circle-slash', confirmLabel: 'Approve & cancel bill', message: `Reverse stock and refund ${fmtINR(billPaid(b))}. Reason given: ${esc(pendingCanc.reason)}` }))) return; approveCancellation(pendingCanc.id, user); toast(`${b.id} cancelled.`); rerender(); }

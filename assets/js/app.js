@@ -118,7 +118,7 @@ function renderLogin(redirect) {
 const STAFF = 'PHARMACY_STAFF', MANAGER = 'STORE_INCHARGE', OWNER = 'SUPER_ADMIN', RECEPTION = 'RECEPTION', LAB = 'LAB', MRD = 'MRD', SVC = 'SERVICE_COUNTER';
 const NAV = [
   { id: 'home', label: 'Home', icon: 'home', href: '#/home' },
-  { id: 'approvals', label: 'Approvals', icon: 'inbox', href: '#/approvals', perm: 'grn.verify', badge: 'approvals' },
+  { id: 'approvals', label: 'Approvals', icon: 'inbox', href: '#/approvals', perm: 'approvals.view', badge: 'approvals' },
   { id: 'discounts', label: 'Discount Approvals', icon: 'percent', href: '#/discounts', perm: 'discount.approve', more: [OWNER] },
   { id: 'alerts', label: 'Alerts', icon: 'bell-ring', href: '#/alerts', perm: 'alerts.view', badge: 'alerts' },
   { id: 'mgmt', label: 'Management Dashboard', icon: 'layout-dashboard', href: '#/management', perm: 'management.view' },
@@ -148,7 +148,7 @@ const NAV = [
   { section: 'Billing · Pharmacy' },
   { id: 'ph-bill', label: 'Pharmacy Sale', icon: 'shopping-cart', href: '#/pharmacy/bill', perm: 'pharmacy.bill', more: [OWNER] },
   { id: 'ph-bills', label: 'Pharmacy Bills', icon: 'receipt-text', href: '#/pharmacy/bills', perm: 'pharmacy.history' },
-  { id: 'ph-returns', label: 'Sales Returns', icon: 'undo-2', href: '#/pharmacy/returns', perm: 'pharmacy.return.request', more: [OWNER] },
+  { id: 'ph-returns', label: 'Sales Returns', icon: 'undo-2', href: '#/pharmacy/returns', perm: ['pharmacy.return.request', 'pharmacy.return.approve'], more: [OWNER] },
   { id: 'ph-closing', label: 'Counter Closing', icon: 'lock', href: '#/pharmacy/closing', perm: 'pharmacy.closing', more: [OWNER] },
   { id: 'ph-report', label: 'Closing Report', icon: 'clipboard-list', href: '#/pharmacy/closing-report', perm: 'pharmacy.closing.report' },
   { section: 'Laboratory' },
@@ -165,12 +165,12 @@ const NAV = [
   { section: 'Stock' },
   { id: 'store-stock', label: 'Store Stock', icon: 'warehouse', href: '#/store/stock', perm: 'store.transfer' },
   { id: 'store-log', label: 'Store Log', icon: 'history', href: '#/store-log', perm: 'store.transfer' },
-  { id: 'requests', label: 'Stock Requests', icon: 'inbox', href: '#/requests', perm: 'stock.request', badge: 'stockreq' },
-  { id: 'my-stock', label: 'My Stock', icon: 'boxes', href: '#/my-stock', perm: 'stock.request', hide: [MANAGER] },
+  { id: 'requests', label: 'Stock Requests', icon: 'inbox', href: '#/requests', perm: 'stock.request', badge: 'stockreq', hide: [STAFF] }, // pharmacy asks from Store → Pharmacy
+  { id: 'my-stock', label: 'My Stock', icon: 'boxes', href: '#/my-stock', perm: 'stock.request', hide: [MANAGER, STAFF] }, // pharmacy has Stock List
   { id: 'grn-new', label: 'Receive Stock', icon: 'package-plus', href: '#/grn/new', perm: 'grn.create', more: [OWNER] },
   { id: 'grn', label: 'Received Stock', icon: 'package-check', href: '#/grn', perm: 'grn.view' },
   { id: 'medicines', label: 'Item List', icon: 'list', href: '#/medicines', perm: 'medicine.view', more: [STAFF, OWNER] },
-  { id: 'stock-count', label: 'Daily Stock Count', icon: 'clipboard-check', href: '#/stock-count', perm: 'stockcount.do', more: [OWNER] },
+  { id: 'stock-count', label: 'Daily Stock Count', icon: 'clipboard-check', href: '#/stock-count', perm: ['stockcount.do', 'stockcount.review'], more: [OWNER] },
   { id: 'transfers', label: 'Store → Pharmacy', icon: 'arrow-right-left', href: '#/transfers', perm: 'inventory.view', badge: 'phreq' },
   { id: 'store-lab', label: 'Store → Lab', icon: 'flask-conical', href: '#/store/lab', perm: 'labstock.issue', badge: 'labreq', more: [OWNER] },
   { id: 'inventory', label: 'Stock List', icon: 'boxes', href: '#/inventory', perm: 'inventory.view', hide: [MANAGER] }, // store uses Store Stock; page still opens from alerts / links

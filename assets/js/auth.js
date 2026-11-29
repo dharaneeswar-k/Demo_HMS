@@ -29,5 +29,5 @@ export function currentUser() {
   try { const { userId } = JSON.parse(raw); return store.get('users', userId); } catch { return null; }
 }
 export function role(user = currentUser()) { return user ? store.get('roles', user.role) : null; }
-export function can(perm, user = currentUser()) { return !!role(user)?.permissions.includes(perm); }
+export function can(perm, user = currentUser()) { const p = role(user)?.permissions || []; return Array.isArray(perm) ? perm.some((x) => p.includes(x)) : p.includes(perm); }
 export const roleLabel = (user = currentUser()) => role(user)?.name || '';

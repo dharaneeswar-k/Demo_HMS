@@ -51,15 +51,15 @@ export function submitStockCount({ items, remarks }, user) {
     audit(user, 'STOCK_COUNT_SUBMITTED', 'STOCKCOUNT', c.id, `${rows.length} medicines · ${totals.shortUnits} short · ${totals.excessUnits} extra`);
     if (short.length) notify({ type: 'STOCK_SHORTAGE', category: 'Stock Shortage', severity: 'critical', title: `Stock shortage in daily count — ${date}`,
       message: `${short.length} medicine(s), ${totals.shortUnits} unit(s) less than the system stock (₹${Math.abs(totals.valueDifference).toLocaleString('en-IN')}). ${short.map((x) => `${medName(x.medicineId)} ${x.difference}`).join(', ')}.`,
-      refType: 'STOCKCOUNT', refId: c.id, targetRoles: ['SUPER_ADMIN'], assignedTo: 'USR-0003' });
+      refType: 'STOCKCOUNT', refId: c.id, targetRoles: ['SUPER_ADMIN', 'ADMIN'], assignedTo: null });
     else notify({ type: 'STOCK_COUNT_OK', category: 'Daily Stock Count', severity: totals.excessUnits ? 'warning' : 'success', title: `Daily stock count ${totals.excessUnits ? 'has extra units' : 'matched'} — ${date}`,
-      message: `${rows.length} medicines counted by ${user.name}. ${totals.excessUnits ? totals.excessUnits + ' extra unit(s) found.' : 'Shelf stock matches the system.'}`, refType: 'STOCKCOUNT', refId: c.id, targetRoles: ['SUPER_ADMIN'], assignedTo: 'USR-0003' });
+      message: `${rows.length} medicines counted by ${user.name}. ${totals.excessUnits ? totals.excessUnits + ' extra unit(s) found.' : 'Shelf stock matches the system.'}`, refType: 'STOCKCOUNT', refId: c.id, targetRoles: ['SUPER_ADMIN', 'ADMIN'], assignedTo: null });
     return c;
   });
 }
 
 export function reviewStockCount(id, note, user) {
-  if (!can('stockcount.review', user)) throw new Error('Only the Hospital Owner can review stock counts.');
+  if (!can('stockcount.review', user)) throw new Error('Only the Admin or the Owner can review stock counts.');
   if (!note?.trim()) throw new Error('Add a review note.');
   return store.transaction(() => {
     const c = store.get('stockCounts', id);
