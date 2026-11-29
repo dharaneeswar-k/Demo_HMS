@@ -165,7 +165,7 @@ const NAV = [
   { id: 'stock-count', label: 'Daily Stock Count', icon: 'clipboard-check', href: '#/stock-count', perm: 'stockcount.do', more: [OWNER] },
   { id: 'store-lab', label: 'Lab Supplies', icon: 'flask-conical', href: '#/store/lab', perm: 'labstock.issue', badge: 'labreq', more: [OWNER] },
   { id: 'transfers', label: 'Store → Pharmacy', icon: 'arrow-right-left', href: '#/transfers', perm: 'inventory.view' },
-  { id: 'inventory', label: 'Stock List', icon: 'boxes', href: '#/inventory', perm: 'inventory.view' },
+  { id: 'inventory', label: 'Stock List', icon: 'boxes', href: '#/inventory', perm: 'inventory.view', hide: [MANAGER] }, // store uses Store Stock; page still opens from alerts / links
   { id: 'batches', label: 'Expiry & Batches', icon: 'calendar-clock', href: '#/batches', perm: 'batch.view' },
   { id: 'labels', label: 'Barcode Labels', icon: 'barcode', href: '#/labels', perm: 'labels.print', more: [OWNER] },
   { id: 'adjustments', label: 'Stock Corrections', icon: 'scale', href: '#/adjustments', perm: 'adjustment.view', more: [STAFF] },
