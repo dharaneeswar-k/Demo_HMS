@@ -8,10 +8,12 @@ import { destroyCharts, confirmDialog, openModal, emptyState, skeleton } from '.
 import { derivedAlerts, medName, supplierName } from './calculations.js';
 import { approvalItems } from './approvals.js';
 import { vitalsQueue } from './op.js';
+import { mountModuleBanner } from './module-banners.js';
 
 const app = document.getElementById('app');
 let cleanup = null;
 let currentMeta = null;
+let bannerObs = null;
 
 // ---------------- branding ----------------
 export function brandMark(size = 'md') {
@@ -19,10 +21,22 @@ export function brandMark(size = 'md') {
   if (s.logo) return `<img class="brand-logo brand-${size}" src="${esc(s.logo)}" alt="${esc(s.hospitalName)} logo">`;
   return `<div class="brand-text brand-${size}"><span class="brand-badge">${esc(initials(s.hospitalName).slice(0, 1))}</span><span class="brand-name">${esc(s.hospitalName)}</span></div>`;
 }
+// Light / dark: <html data-theme>, remembered per browser (index.html applies it before the first paint).
+const THEME_KEY = 'nallam_hms_theme';
+function toggleTheme() {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch { /* storage blocked */ }
+  if (document.querySelector('canvas')) route(); // charts pick their colours when drawn
+}
+document.addEventListener('keydown', (e) => { if (e.altKey && (e.key === 't' || e.key === 'T') && currentUser()) { e.preventDefault(); toggleTheme(); } });
 function applyTheme() {
   const t = store.settings().theme || {};
-  document.documentElement.style.setProperty('--navy', t.primary || '#023459');
-  document.documentElement.style.setProperty('--teal', t.accent || '#049794');
+  // The official palette lives in theme.css; a hospital that picks its own colours in Settings overrides it here.
+  const root = document.documentElement.style; const custom = (v, off) => v && v.toLowerCase() !== off;
+  if (custom(t.primary, '#023459')) root.setProperty('--h-navy', t.primary); else root.removeProperty('--h-navy');
+  if (custom(t.accent, '#049794')) root.setProperty('--h-brand', t.accent); else root.removeProperty('--h-brand');
+  root.removeProperty('--navy'); root.removeProperty('--teal');
   document.title = `${store.settings().hospitalName} · ${store.settings().tagline || 'Hospital Management System'}`;
 }
 
@@ -195,10 +209,11 @@ function renderShell() {
         <button class="icon-btn mobile-only" data-sb-open aria-label="Open menu">${icon('menu')}</button>
         <div class="tb-title"><nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav><div class="tb-h" data-title></div></div>
         <div class="tb-search">
-          ${icon('search')}<input class="input" type="search" placeholder="Search medicine, bill, patient, supplier…" data-gsearch aria-label="Global search">
+          ${icon('search')}<input class="input" type="search" placeholder="Search medicine, bill, patient, supplier…" data-gsearch aria-label="Global search"><kbd class="tb-kbd" aria-hidden="true">/</kbd>
           <div class="gs-results hidden" data-gresults></div>
         </div>
         <div class="tb-right">
+          <button class="icon-btn theme-btn" data-theme-toggle aria-label="Switch light / dark theme" title="Light / dark (Alt+T)"><span class="t-moon">${icon('moon')}</span><span class="t-sun">${icon('sun')}</span></button>
           <div class="pop-wrap"><button class="icon-btn" data-bell aria-label="Notifications">${icon('bell')}<span class="bell-count hidden" data-bell-count></span></button><div class="popover notif-pop hidden" data-notif-pop></div></div>
           <div class="pop-wrap"><button class="profile-btn" data-profile><span class="avatar">${esc(initials(u.name))}</span><span class="pb-txt"><strong>${esc(u.name)}</strong><small>${esc(roleLabel(u))}</small></span>${icon('chevron-down')}</button>
             <div class="popover profile-pop hidden" data-profile-pop>
@@ -228,6 +243,7 @@ function wireShell() {
   });
   qs('[data-collapse]', root).onclick = () => { const c = document.body.classList.toggle('sb-collapsed'); localStorage.setItem('nallam_hms_sb', c ? '1' : '0'); };
   qs('[data-sb-open]', root).onclick = () => document.body.classList.add('sb-mobile-open');
+  qs('[data-theme-toggle]', root).onclick = toggleTheme;
   qs('[data-sb-close]', root).onclick = () => document.body.classList.remove('sb-mobile-open');
 
   // popovers
@@ -356,11 +372,19 @@ async function route() {
   currentMeta = r;
   setMeta({ title: r.route.title, crumbs: r.route.crumbs });
   view.innerHTML = skeleton(8);
+  if (bannerObs) { bannerObs.disconnect(); bannerObs = null; }
   try {
     const mod = await import(`./modules/${r.route.mod}.js`);
     if (currentMeta !== r) return; // navigated away while loading
     view.innerHTML = '';
     cleanup = (await mod[r.route.fn](view, r.params, r.query)) || null;
+    mountModuleBanner(view, r.route);
+    bannerObs = new MutationObserver(() => {
+      if (currentMeta === r && !view.querySelector('.mod-banner, .home-banner')) {
+        mountModuleBanner(view, r.route);
+      }
+    });
+    bannerObs.observe(view, { childList: true });
     refreshIcons(view);
     view.focus({ preventScroll: true });
     window.scrollTo(0, 0);

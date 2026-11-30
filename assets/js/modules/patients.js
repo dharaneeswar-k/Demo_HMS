@@ -3,12 +3,13 @@ import { store } from '../data-service.js';
 import { currentUser, can } from '../auth.js';
 import { userName } from '../calculations.js';
 import { registerPatient, updatePatient, findDuplicates, validatePatient, patientHistory, patientStats, patientAge, nextUhid } from '../patients.js';
-import { badge, dataTable, emptyState, openModal, kpi, card, dl, exportTable } from '../components.js';
+import { badge, dataTable, emptyState, openModal, card, dl, exportTable } from '../components.js';
 import { barcodeSVG } from '../barcode.js';
 import { toast } from '../notifications.js';
-import { esc, icon, fmtINR, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons, debounce, ymd } from '../utils.js';
+import { esc, icon, fmtINR, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons, debounce, ymd, avatarTone, personAv } from '../utils.js';
 import { setMeta } from '../app.js';
 import { navigate } from '../router.js';
+import { zoneSVG } from '../store-svg.js';
 import { registrationFee, registrationStatus, canCollectCash, payRegistrationFee } from '../clinical.js';
 import { payPanel } from './clinical-ui.js';
 
@@ -86,20 +87,23 @@ export function renderList(view, params, query) {
   const all = () => [...store.all('patients')];
   const today = ymd();
   const regToday = all().filter((p) => ymd(p.registeredAt) === today).length;
+  const allRows = all();
+  const visitedMonth = new Set(store.all('bills').filter((b) => b.patientId && b.at.slice(0, 7) === today.slice(0, 7)).map((b) => b.patientId)).size;
+  const allergyCount = allRows.filter((p) => p.allergies).length;
   view.innerHTML = `
-    <div class="page-head"><div><p class="muted">Every patient gets one Patient ID. All their bills and visits are kept under that ID.</p></div>
+    <div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Every patient gets one Patient ID. All their bills and visits are kept under that ID.</p></div>
       <div class="page-actions"><button class="btn btn-secondary" data-export>${icon('download')}Export CSV</button>${can('patient.register') ? `<a class="btn btn-primary" href="#/patients/new">${icon('user-plus')}Register patient</a>` : ''}</div></div>
-    <div class="kpis mb-2">
-      ${kpi({ label: 'Registered patients', value: fmtNum(all().length), iconName: 'users-round', tone: 'navy' })}
-      ${kpi({ label: 'Registered today', value: fmtNum(regToday), iconName: 'user-plus', tone: 'teal' })}
-      ${kpi({ label: 'Visited this month', value: fmtNum(new Set(store.all('bills').filter((b) => b.patientId && b.at.slice(0, 7) === today.slice(0, 7)).map((b) => b.patientId)).size), iconName: 'calendar-check', tone: 'info' })}
-      ${kpi({ label: 'With allergies noted', value: fmtNum(all().filter((p) => p.allergies).length), iconName: 'alert-triangle', tone: 'warning' })}
-    </div>
-    <section class="card"><div class="toolbar"><div class="search" style="max-width:420px">${icon('search')}<input class="input" type="search" placeholder="Search by name, Patient ID or mobile number…" data-q autofocus></div>
+    <section class="inv-zones" aria-label="Patient registry summary">
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('patients')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Registered Patients</span><strong class="inv-zone-val">${fmtNum(allRows.length)}</strong><span class="inv-zone-sub">One Patient ID each</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('users')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Registered Today</span><strong class="inv-zone-val">${fmtNum(regToday)}</strong><span class="inv-zone-sub">New Patient IDs</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-info">${zoneSVG('opQueue')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Visited This Month</span><strong class="inv-zone-val">${fmtNum(visitedMonth)}</strong><span class="inv-zone-sub">Unique billed patients</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic ${allergyCount ? 'tone-warn' : 'tone-ok'}">${zoneSVG('alerts')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">With Allergies Noted</span><strong class="inv-zone-val">${fmtNum(allergyCount)}</strong><span class="inv-zone-sub">Safety flags recorded</span></div></div>
+    </section>
+    <section class="inv-workbench card"><div class="toolbar inv-toolbar"><div class="search" style="max-width:440px">${icon('search')}<input class="input" type="search" placeholder="Search by name, Patient ID or mobile number…" data-q autofocus></div>
       <select class="input" data-gender><option value="">All genders</option><option value="M">Male</option><option value="F">Female</option><option value="O">Other</option></select></div><div data-table></div></section>`;
   const columns = [
     { key: 'uhid', label: 'Patient ID', render: (p) => `<a class="mono strong" href="#/patients/${p.id}">${esc(p.uhid)}</a>` },
-    { key: 'name', label: 'Name', render: (p) => `<div class="cell-main">${esc(p.name)}</div>${p.allergies ? `<span class="tag tag-danger">Allergy: ${esc(p.allergies)}</span>` : ''}` },
+    { key: 'name', label: 'Name', render: (p) => `<div class="who">${personAv(p.name)}<div><div class="cell-main">${esc(p.name)}</div>${p.allergies ? `<span class="tag tag-danger">Allergy: ${esc(p.allergies)}</span>` : ''}</div></div>` },
     { key: 'age', label: 'Age / Gender', value: (p) => patientAge(p), render: (p) => `${patientAge(p) ?? '—'} y · ${esc(p.gender)}`, csv: (p) => `${patientAge(p)} ${p.gender}` },
     { key: 'phone', label: 'Mobile', render: (p) => `<span class="mono small">${esc(p.phone)}</span>` },
     { key: 'city', label: 'Area', render: (p) => `<span class="cell-sub">${esc(p.address)}, ${esc(p.city)}</span>`, csv: (p) => `${p.address}, ${p.city}` },
@@ -152,16 +156,16 @@ export function renderProfile(view, params, query) {
   const age = patientAge(p);
   view.innerHTML = `
     ${query.new ? `<div class="alert alert-success mb-2">${icon('check-circle-2')}<div><strong>Patient registered.</strong> Patient ID <span class="mono">${esc(p.uhid)}</span> is ready. Print the patient card for the next visit.</div></div>` : ''}
-    <section class="pt-hero card"><div class="pt-avatar">${esc(p.name.split(' ').map((x) => x[0]).slice(0, 2).join(''))}</div>
+    <section class="pt-hero card"><div class="pt-avatar ${avatarTone(p.name)}">${esc(p.name.split(' ').map((x) => x[0]).slice(0, 2).join(''))}</div>
       <div class="grow"><div class="row"><h1>${esc(p.name)}</h1>${p.allergies ? `<span class="tag tag-danger">${icon('alert-triangle', 'ic-inline')} Allergy: ${esc(p.allergies)}</span>` : ''}</div>
         <div class="pt-meta"><span class="mono strong">${esc(p.uhid)}</span><span>${age ?? '—'} years · ${p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : 'Other'}</span><span>${icon('phone', 'ic-inline')}${esc(p.phone)}</span>${p.bloodGroup ? `<span>${icon('droplet', 'ic-inline')}${esc(p.bloodGroup)}</span>` : ''}</div></div>
       <div class="page-actions">${can('patient.edit') || can('patient.register') ? `<button class="btn btn-secondary" data-edit>${icon('pencil')}Edit</button>` : ''}<button class="btn btn-secondary" data-card>${icon('id-card')}Patient card</button>${can('op.register') ? `<a class="btn btn-secondary" href="#/op/new?patient=${p.id}">${icon('stethoscope')}New OP visit</a>` : ''}${can('ip.admit') ? `<a class="btn btn-secondary" href="#/ip/admit?patient=${p.id}">${icon('hospital')}Admit</a>` : ''}${can('pharmacy.bill') ? `<a class="btn btn-primary" href="#/pharmacy/bill?patient=${p.id}">${icon('receipt')}New bill</a>` : ''}</div></section>
-    <div class="kpis mt-2">
-      ${kpi({ label: 'Pharmacy bills', value: fmtNum(s.bills), iconName: 'receipt', tone: 'navy' })}
-      ${kpi({ label: 'Total billed', value: fmtINR(s.spent, true), iconName: 'indian-rupee', tone: 'teal' })}
-      ${kpi({ label: 'Balance due', value: fmtINR(s.due, true), iconName: 'hourglass', tone: s.due ? 'warning' : 'success' })}
-      ${kpi({ label: 'Last visit', value: s.lastVisit ? fmtDate(s.lastVisit) : '—', iconName: 'calendar', tone: 'info', sub: s.lastVisit ? relTime(s.lastVisit) : 'No visits yet' })}
-    </div>
+    <section class="inv-zones inv-detail-zones mt-2" aria-label="Patient statistics">
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('posCart')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Pharmacy Bills</span><strong class="inv-zone-val">${fmtNum(s.bills)}</strong><span class="inv-zone-sub">Under this Patient ID</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('analytics')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Total Billed</span><strong class="inv-zone-val">${fmtINR(s.spent, true)}</strong><span class="inv-zone-sub">Cumulative charges</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic ${s.due ? 'tone-warn' : 'tone-ok'}">${zoneSVG('closing')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Balance Due</span><strong class="inv-zone-val">${fmtINR(s.due, true)}</strong><span class="inv-zone-sub">${s.due ? 'Outstanding receivable' : 'All bills cleared'}</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-info">${zoneSVG('opQueue')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Last Visit</span><strong class="inv-zone-val">${s.lastVisit ? fmtDate(s.lastVisit) : '—'}</strong><span class="inv-zone-sub">${s.lastVisit ? relTime(s.lastVisit) : 'No visits yet'}</span></div></div>
+    </section>
     <div class="grid grid-1-2">
       ${card('Patient details', dl([['Patient ID', `<span class="mono">${esc(p.uhid)}</span>`], ['Date of birth', p.dob ? fmtDate(p.dob) : '—'], ['Age', age != null ? age + ' years' : '—'], ['Gender', p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : 'Other'],
         ['Mobile', esc(p.phone)], ['Alternate number', esc(p.altPhone || '—')], ['Address', `${esc(p.address)}, ${esc(p.city)} ${esc(p.pincode || '')}`], ['Guardian / attender', esc(p.guardianName || '—')],

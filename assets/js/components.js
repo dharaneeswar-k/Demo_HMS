@@ -20,7 +20,19 @@ const LABELS = {
   POSTED: 'Stock added', NEAR_EXPIRY: 'Expiring soon', DEPLETED: 'Empty', PARTIALLY_RETURNED: 'Part returned', PARTIALLY_PAID: 'Part paid', PENDING: 'Unpaid',
   IN_STOCK: 'In stock', LOW_STOCK: 'Low stock', OUT_OF_STOCK: 'Out of stock', UNPAID: 'Unpaid', PAID: 'Paid', NOT_SUBMITTED: 'Not closed'
 };
-export const badge = (status, label) => `<span class="badge badge-${TONES[status] || 'neutral'}"><span class="dot"></span>${esc(label || LABELS[status] || titleCase(status))}</span>`;
+const BADGE_SVG = {
+  success: '<svg class="bd-ic" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.2 8.2 7 10l3.8-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  warning: '<svg class="bd-ic" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 2.2 14.2 13H1.8L8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M8 6.3v3.3M8 11.4v.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  danger: '<svg class="bd-ic" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  info: '<svg class="bd-ic" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.3v3.8M8 5.1v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  purple: '<svg class="bd-ic" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6v3.7l2.3 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  muted: '<svg class="bd-ic" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.3 8h5.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  neutral: '<svg class="bd-ic" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
+};
+export const badge = (status, label) => {
+  const tone = TONES[status] || 'neutral';
+  return `<span class="badge badge-${tone}">${BADGE_SVG[tone] || BADGE_SVG.neutral}<span>${esc(label || LABELS[status] || titleCase(status))}</span></span>`;
+};
 export const movementBadge = (type) => {
   const inn = ['OPENING_STOCK', 'PURCHASE_RECEIPT', 'STOCK_TRANSFER_IN', 'PATIENT_RETURN', 'STOCK_ADJUSTMENT_IN', 'SALE_CANCELLATION', 'IP_RETURN'].includes(type);
   const tone = type === 'EXPIRED_WRITE_OFF' ? 'danger' : type.startsWith('STOCK_ADJ') ? 'purple' : inn ? 'success' : 'info';
@@ -205,13 +217,14 @@ export function dropzone({ accept = 'image/*,application/pdf', multiple = false,
 
 // ---------------- charts ----------------
 const charts = new Set();
-export const PALETTE = ['#049794', '#023459', '#3685C5', '#E8A23A', '#16A36A', '#D9534F', '#7A5AF8', '#5BB8B4', '#8FA3B3', '#B86E00', '#2F6F9F', '#9BC53D'];
+export const PALETTE = ['#0A7C86', '#0F2C44', '#1D5FB4', '#C27C0E', '#1E7B45', '#C4281C', '#7A5AF8', '#5BB8B4', '#8FA3B3', '#B86E00', '#2F6F9F', '#9BC53D'];
 export function chart(canvas, config) {
   if (!window.Chart) { canvas.replaceWith(Object.assign(document.createElement('div'), { className: 'muted small', textContent: 'Charts unavailable offline (Chart.js not loaded).' })); return null; }
   const Chart = window.Chart;
   Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
-  Chart.defaults.color = '#687987';
-  Chart.defaults.borderColor = '#E5EBEF';
+  const cs = getComputedStyle(document.documentElement);
+  Chart.defaults.color = cs.getPropertyValue('--h-ink-2').trim() || '#4A5866';
+  Chart.defaults.borderColor = cs.getPropertyValue('--h-line-2').trim() || '#E7EBEF';
   const c = new Chart(canvas, { ...config, options: { responsive: true, maintainAspectRatio: false, ...config.options, plugins: { legend: { labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true } }, ...config.options?.plugins } } });
   charts.add(c);
   return c;

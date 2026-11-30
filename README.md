@@ -69,7 +69,7 @@ The login screen no longer lists these accounts, so type them in. To restore the
 
 ```
 index.html
-assets/css/        styles.css (tokens, layout) · components.css · responsive.css (+ print)
+assets/css/        styles.css (tokens, layout) · components.css · responsive.css (+ print) · theme.css (design system v2, light / dark) · ui-components.css (summary cards, workbench, tabs)
 assets/js/
   app.js           bootstrap, login, shell (sidebar/header/search/notifications), routing
   router.js        hash routes + permission guards
@@ -154,11 +154,13 @@ Step-by-step learning guide with swimlanes, status diagrams, ER diagrams and wor
 | `modules/op-desk.js` · `op-visit.js` · `op-queue.js` · `op-vitals.js` | OP Desk, register, token display · new visit, consultation, prints, vitals pop-up · doctor queue · nurse Vitals Queue |
 | `modules/ip-beds.js` · `ip-admit.js` · `ip-folio.js` · `ip-indents.js` · `ip-tpa.js` · `ip-discharge.js` | Bed board · admission · IP list & folio · ward indents · insurance desk · discharge & prints |
 | `modules/hospital-cash.js` · `clinical-masters.js` · `home-clinical.js` · `clinical-ui.js` | Cash closing & billing approvals · masters · Home for Doctor / Nurse / Billing · shared UI |
-| `assets/css/clinical.css` | OP / IP styles and print layouts |
+| `assets/css/clinical.css` | OP / IP styles and print layouts (screen colours use the design-system tokens, so dark mode works) |
 | `tools/generate-clinical.mjs` | Fictional OP / IP seed data (called from `generate-data.mjs`) |
 | `data/doctors.json`, `departments.json`, `service-tariff.json`, `wards.json`, `beds.json`, `clinical-settings.json`, `op-visits.json`, `op-bills.json`, `ip-admissions.json`, `ip-bed-stays.json`, `ip-charges.json`, `ip-indents.json`, `ip-bills.json`, `hospital-receipts.json`, `hospital-requests.json`, `hospital-closings.json` | Seed data |
 
 **Integration scope.** Insurance / TPA is recorded workflow only — no live connection to insurers or TPAs. Investigations are billed; results come with the Lab module.
+
+**Look and feel.** OP and IP screens use the design system v2 from `feature_d` (see `docs/DESIGN_SYSTEM.md` on `main`): flat cards, summary cards at the top of each page, initials avatars, status pills, module banners and a light / dark switch in the top bar (**Alt+T**). Only the design was brought over; `feature_d`'s Lab, Store, tariff and billing behaviour was not.
 
 ## Backend integration notes
 

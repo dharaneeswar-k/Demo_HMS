@@ -10,8 +10,8 @@ import { badge, emptyState } from '../components.js';
 import { clinicalHome, CLINICAL_ROLES } from './home-clinical.js';
 import { esc, icon, fmtINR, fmtNum, relTime } from '../utils.js';
 
-const tile = (href, ic, title, desc, tone = 'teal', count) => `<a class="task-tile tone-${tone}" href="${href}">
-  <span class="tt-icon">${icon(ic)}</span><span class="tt-text"><strong>${esc(title)}</strong><small>${esc(desc)}</small></span>
+const tile = (href, ic, title, desc, tone = 'teal', count, pill) => `<a class="task-tile tone-${tone}" href="${href}">
+  <span class="tt-icon">${icon(ic)}</span><span class="tt-text"><strong>${esc(title)}</strong>${pill ? `<span class="tt-pill tt-pill-${pill.tone || tone}">${esc(pill.text)}</span>` : `<small>${esc(desc)}</small>`}</span>
   ${count ? `<span class="tt-count">${count}</span>` : icon('chevron-right', 'tt-arrow')}</a>`;
 const stat = (label, value, sub = '', href) => `<${href ? `a href="${href}"` : 'div'} class="stat">
   <span class="stat-label">${esc(label)}</span><span class="stat-value">${value}</span>${sub ? `<span class="stat-sub">${sub}</span>` : ''}</${href ? 'a' : 'div'}>`;
