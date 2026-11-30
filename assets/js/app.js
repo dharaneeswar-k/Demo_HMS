@@ -13,6 +13,9 @@ import { storeInbox, onTheWay, canIssue } from './stock-requests.js';
 import { myPlaces } from './stock-items.js';
 /** Store: requests waiting + short arrivals. A place: deliveries on the way to it. */
 const stockReqBadge = (u) => (canIssue(u) ? storeInbox().filter((x) => x.kind !== 'LAB').length : myPlaces(u).reduce((t, p) => t + onTheWay(p.id).length, 0));
+import { vitalsQueue } from './op.js';
+import { billingSummary } from './hospital-billing.js';
+
 
 const app = document.getElementById('app');
 let cleanup = null;
@@ -134,6 +137,7 @@ const NAV = [
   { section: 'Outpatient (OP)' },
   { id: 'op-desk', label: 'OP Desk', icon: 'stethoscope', href: '#/op', perm: 'op.view' },
   { id: 'op-new', label: 'New OP Visit', icon: 'user-round-plus', href: '#/op/new', perm: 'op.register', more: [OWNER] },
+  { id: 'op-vitals', label: 'Vitals Queue', icon: 'heart-pulse', href: '#/op/vitals', perm: 'op.vitals', badge: 'vitals', more: [OWNER] },
   { id: 'op-queue', label: 'Doctor Queue', icon: 'list-ordered', href: '#/op/queue', perm: 'op.view', more: [OWNER, 'RECEPTION', 'BILLING'] },
   { id: 'op-visits', label: 'OP Register', icon: 'clipboard-list', href: '#/op/visits', perm: 'op.view', more: ['DOCTOR', 'NURSE'] },
   { section: 'Inpatient (IP)' },
@@ -143,6 +147,10 @@ const NAV = [
   { id: 'ip-indents', label: 'Ward Indents', icon: 'pill-bottle', href: '#/ip/indents', perm: 'ip.indents', badge: 'indents' },
   { id: 'ip-tpa', label: 'Insurance / TPA', icon: 'shield-plus', href: '#/ip/tpa', perm: 'ip.tpa' },
   { section: 'Billing · Hospital' },
+  { id: 'bill-dash', label: 'Billing Dashboard', icon: 'layout-dashboard', href: '#/billing', perm: 'billing.view', more: [OWNER] },
+  { id: 'bill-desk', label: 'Billing Desk', icon: 'clipboard-list', href: '#/billing/desk', perm: 'billing.view', badge: 'billdesk' },
+  { id: 'bill-walkin', label: 'Walk-in Bill', icon: 'receipt', href: '#/billing/walkin', perm: 'billing.walkin', more: [OWNER] },
+  { id: 'bill-register', label: 'Bill Register', icon: 'files', href: '#/billing/bills', perm: 'billing.view' },
   { id: 'hosp-closing', label: 'Hospital Cash Closing', icon: 'wallet', href: '#/hospital/closing', perm: 'hospital.closing' },
   { id: 'hosp-approvals', label: 'Billing Approvals', icon: 'badge-check', href: '#/hospital/approvals', perm: 'hospital.approve', more: [OWNER] },
   { section: 'Billing · Pharmacy' },
@@ -271,6 +279,7 @@ function wireShell() {
   });
   qs('[data-collapse]', root).onclick = () => { const c = document.body.classList.toggle('sb-collapsed'); localStorage.setItem('nallam_hms_sb', c ? '1' : '0'); };
   qs('[data-sb-open]', root).onclick = () => document.body.classList.add('sb-mobile-open');
+  qs('[data-theme-toggle]', root).onclick = toggleTheme;
   qs('[data-sb-close]', root).onclick = () => document.body.classList.remove('sb-mobile-open');
 
   // popovers
@@ -364,6 +373,10 @@ function updateBadges() {
   if (sr) { const n = stockReqBadge(u); sr.textContent = n; sr.classList.toggle('hidden', !n); }
   const ind = qs('[data-badge="indents"]');
   if (ind) { const n = store.all('ipIndents').filter((i) => i.status === 'RAISED').length; ind.textContent = n; ind.classList.toggle('hidden', !n); }
+  const bd = qs('[data-badge="billdesk"]');
+  if (bd) { const s = billingSummary(); const n = s.op.count + s.deposits.count + s.interim.count + s.finals.ready + s.finals.toSettle + s.refunds.toPay; bd.textContent = n; bd.classList.toggle('hidden', !n); }
+  const vq = qs('[data-badge="vitals"]');
+  if (vq) { const n = vitalsQueue().pending.length; vq.textContent = n; vq.classList.toggle('hidden', !n); }
 }
 function tickClock() {
   const el = qs('[data-clock]'); if (!el) return;

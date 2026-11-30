@@ -2,49 +2,53 @@
 // No store access here: callers pass in the records and settings they need.
 import { r2 } from './pricing.js';
 
-// ---------------- dates (calendar-day keys, timezone supplied by the caller) ----------------
-const addDayKey = (k, n) => { const d = new Date(k + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-export const dayDiff = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
-
 /**
- * Bed-day plan for an admission.
- * Rule (configurable): every calendar day of the stay is charged once, at the rate of the bed the patient was in
- * at the END of that day (so a mid-day ICU → ward transfer bills the day as ward). The day of discharge is not
- * charged when the patient leaves before the check-out hour — unless it is also the admission day (minimum 1 day).
+ * IP bed billing in 24-hour blocks, counted from the admission time (client rule).
+ *   - Every completed 24 hours = 1 day.
+ *   - Time left over after the completed blocks (or a stay shorter than 24 hours):
+ *       up to and including `halfDayMaxHours` (8 h)  → half a day
+ *       more than `halfDayMaxHours`                  → one full day
+ *   - Bed transfers: each block's charge is shared between bed categories in proportion to the hours spent
+ *     in each, so a block is charged exactly once (no double charging).
  *
- * @param stays   [{ bedId, category, from, to|null }] sorted or unsorted
- * @param endTs   ISO time the bill is calculated up to (now for a running bill, discharge/finalisation time for a final bill)
- * @param opts    { checkoutHour, final, dayKey(ts) → 'YYYY-MM-DD', hourOf(ts) → 0..23 }
- * @returns [{ date, bedId, category }]
+ * @param stays  [{ bedId, category, from, to|null }]  an open stay runs until `endTs`
+ * @param endTs  ISO time the bill is calculated up to (now for a running bill, finalisation time for a final bill)
+ * @returns [{ from, to, minutes, units, shares: { CATEGORY: minutes } }]  one entry per billing period
  */
-export function bedDayPlan(stays, endTs, { checkoutHour = 12, final = false, dayKey, hourOf }) {
+export function bedDayPlan(stays, endTs, { halfDayMaxHours = 8 } = {}) {
   const list = [...stays].sort((a, b) => a.from.localeCompare(b.from));
   if (!list.length) return [];
-  const first = dayKey(list[0].from); const last = dayKey(endTs);
-  const days = [];
-  for (let d = first; d <= last; d = addDayKey(d, 1)) {
-    let cur = null;
-    for (const s of list) if (dayKey(s.from) <= d) cur = s;
-    if (!cur) continue;
-    days.push({ date: d, bedId: cur.bedId, category: cur.category });
-  }
-  if (final && days.length > 1 && hourOf(endTs) < checkoutHour) days.pop();
-  return days;
+  const MIN = 60000; const BLOCK = 24 * 60;
+  const start = Math.floor(new Date(list[0].from).getTime() / MIN);
+  const end = Math.max(start + 1, Math.floor(new Date(endTs).getTime() / MIN));
+  const total = end - start; const full = Math.floor(total / BLOCK); const rest = total - full * BLOCK;
+  const periods = [];
+  for (let i = 0; i < full; i++) periods.push({ s: start + i * BLOCK, e: start + (i + 1) * BLOCK, units: 1 });
+  if (rest > 0) periods.push({ s: start + full * BLOCK, e: end, units: rest <= halfDayMaxHours * 60 ? 0.5 : 1 });
+  const segs = list.map((st) => ({ category: st.category, s: Math.floor(new Date(st.from).getTime() / MIN), e: st.to ? Math.floor(new Date(st.to).getTime() / MIN) : end }));
+  return periods.map((p) => {
+    const shares = {};
+    for (const g of segs) { const m = Math.min(p.e, g.e) - Math.max(p.s, g.s); if (m > 0) shares[g.category] = (shares[g.category] || 0) + m; }
+    return { from: new Date(p.s * MIN).toISOString(), to: new Date(p.e * MIN).toISOString(), minutes: p.e - p.s, units: p.units, shares };
+  });
 }
 
-/** Group a bed-day plan into bill lines: one ROOM line and one NURSING line per bed category. */
+/** Group a bed-day plan into bill lines: one ROOM line and one NURSING line per bed category (quantity in days). */
 export function bedChargeLines(plan, categories) {
   const by = {};
-  for (const d of plan) {
-    const c = categories[d.category] || { label: d.category, rate: 0, nursing: 0 };
-    const k = d.category;
-    by[k] ||= { category: d.category, label: c.label, days: 0, rate: c.rate, nursingRate: c.nursing, from: d.date, to: d.date };
-    by[k].days++; by[k].to = d.date;
+  for (const p of plan) {
+    const covered = Object.values(p.shares).reduce((t, m) => t + m, 0) || 1;
+    for (const [cat, m] of Object.entries(p.shares)) {
+      const c = categories[cat] || { label: cat, rate: 0, nursing: 0 };
+      by[cat] ||= { label: c.label, days: 0, rate: c.rate, nursingRate: c.nursing, from: p.from, to: p.to };
+      by[cat].days += p.units * m / covered; by[cat].to = p.to;
+    }
   }
   const lines = [];
   for (const g of Object.values(by)) {
-    lines.push({ group: 'ROOM', description: `${g.label} — bed charges`, qty: g.days, rate: g.rate, amount: r2(g.days * g.rate), from: g.from, to: g.to, auto: true });
-    if (g.nursingRate) lines.push({ group: 'NURSING', description: `${g.label} — nursing care`, qty: g.days, rate: g.nursingRate, amount: r2(g.days * g.nursingRate), from: g.from, to: g.to, auto: true });
+    const qty = Math.round(g.days * 100) / 100;
+    lines.push({ group: 'ROOM', description: `${g.label} — bed charges`, qty, rate: g.rate, amount: r2(g.days * g.rate), from: g.from, to: g.to, auto: true });
+    if (g.nursingRate) lines.push({ group: 'NURSING', description: `${g.label} — nursing care`, qty, rate: g.nursingRate, amount: r2(g.days * g.nursingRate), from: g.from, to: g.to, auto: true });
   }
   return lines;
 }
@@ -77,21 +81,25 @@ export function priceServices(lines, discountPct = 0) {
 }
 
 /**
- * OP visit type and fee. A visit to the same doctor within `followUpDays` of the last PAID consultation is a free
- * follow-up (one free follow-up per paid visit); otherwise a patient seen before by that doctor is a revisit.
- * @param history [{ doctorId, date, visitType, status }] earlier visits of this patient (not cancelled)
+ * OP visit type and consultation fee (client rule).
+ * A return to the SAME DEPARTMENT within `freeReturnHours` (48 h) of the patient's last PAID consultation in that
+ * department is free. A free return does not restart the window. After the window the consultation fee applies:
+ * the doctor's revisit fee if the patient has seen this doctor before, otherwise the new-visit fee.
+ * @param history [{ doctorId, departmentId, at, visitType }] earlier visits of this patient (not cancelled)
+ * @param now     ISO time of the new visit
  */
-export function opVisitPolicy({ history, doctor, today, emergency = false, emergencyFee = 0 }) {
-  const mine = history.filter((v) => v.doctorId === doctor.id).sort((a, b) => b.date.localeCompare(a.date));
-  const lastPaid = mine.find((v) => v.visitType !== 'FOLLOW_UP');
-  const freeUsed = lastPaid ? mine.some((v) => v.visitType === 'FOLLOW_UP' && v.date >= lastPaid.date) : false;
-  const days = lastPaid ? dayDiff(lastPaid.date, today) : null;
-  const followUpValid = !!lastPaid && days <= (doctor.followUpDays || 0) && !freeUsed;
-  const validTill = lastPaid ? addDayKey(lastPaid.date, doctor.followUpDays || 0) : null;
-  if (emergency) return { visitType: 'EMERGENCY', fee: Math.max(emergencyFee, doctor.fees.new), followUpValid, validTill, lastPaid };
-  if (followUpValid) return { visitType: 'FOLLOW_UP', fee: 0, followUpValid, validTill, lastPaid };
-  if (mine.length) return { visitType: 'REVISIT', fee: doctor.fees.revisit, followUpValid, validTill, lastPaid };
-  return { visitType: 'NEW', fee: doctor.fees.new, followUpValid, validTill, lastPaid };
+export function opVisitPolicy({ history, doctor, now, emergency = false, emergencyFee = 0, freeReturnHours = 48 }) {
+  const dept = history.filter((v) => v.departmentId === doctor.departmentId).sort((a, b) => b.at.localeCompare(a.at));
+  const lastPaid = dept.find((v) => v.visitType !== 'FOLLOW_UP') || null;
+  const hours = lastPaid ? (new Date(now) - new Date(lastPaid.at)) / 3600000 : null;
+  const freeReturn = !!lastPaid && hours >= 0 && hours <= freeReturnHours;
+  const validTill = lastPaid ? new Date(new Date(lastPaid.at).getTime() + freeReturnHours * 3600000).toISOString() : null;
+  const seenDoctor = history.some((v) => v.doctorId === doctor.id);
+  const base = { freeReturn, validTill, lastPaid, freeReturnHours };
+  if (emergency) return { ...base, visitType: 'EMERGENCY', fee: Math.max(emergencyFee, doctor.fees.new) };
+  if (freeReturn) return { ...base, visitType: 'FOLLOW_UP', fee: 0 };
+  if (seenDoctor) return { ...base, visitType: 'REVISIT', fee: doctor.fees.revisit };
+  return { ...base, visitType: 'NEW', fee: doctor.fees.new };
 }
 
 export const bmi = (wKg, hCm) => { const w = Number(wKg); const h = Number(hCm) / 100; return w > 0 && h > 0 ? Math.round(w / (h * h) * 10) / 10 : null; };

@@ -10,9 +10,10 @@ import { emptyState, confirmDialog, dataTable } from '../components.js';
 import { toast } from '../notifications.js';
 import { esc, icon, fmtINR, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons, debounce } from '../utils.js';
 import { zoneSVG, pillHTML } from '../store-svg.js';
+import { receiptLink, receiptLabel } from '../hospital-billing.js';
 
 const MODES = ['CASH', 'UPI', 'CARD', 'OTHER'];
-const refLink = (r) => r.refType === 'OP_BILL' ? `#/op/visits/${store.get('opBills', r.refId)?.visitId}` : r.refType === 'IP_BILL' ? `#/ip/admissions/${store.get('ipBills', r.refId)?.admissionId}/discharge` : `#/ip/admissions/${r.refId}`;
+const refLink = receiptLink; // visit, walk-in bill, admission or patient
 
 export function renderClosing(view, params, query) {
   const u = currentUser();
@@ -57,20 +58,21 @@ export function renderClosing(view, params, query) {
         ${closed ? cbadge(closed.status === 'VERIFIED' ? 'VERIFIED' : 'SUBMITTED_CLOSING', closed.status === 'VERIFIED' ? 'Verified' : 'Closed — waiting for verification') : ''}
       </div>
       <div style="padding:16px">
-        <section class="inv-zones mb-2" aria-label="Hospital day totals">
+        <section class="inv-zones zones-5 mb-2" aria-label="Hospital day totals">
           <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('cashNote')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Collected</span><strong class="inv-zone-val">${fmtINR(d.totals.collected, true)}</strong><span class="inv-zone-sub">${d.totals.receipts} receipt(s)</span></div></div>
           <div class="inv-zone-card static"><div class="inv-zone-ic tone-info">${zoneSVG('opQueue')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">OP Fees &amp; Services</span><strong class="inv-zone-val">${fmtINR(d.totals.op, true)}</strong><span class="inv-zone-sub">Outpatient counter</span></div></div>
-          <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('beds')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">IP Deposits &amp; Settle</span><strong class="inv-zone-val">${fmtINR(d.totals.deposits + d.totals.settlements, true)}</strong><span class="inv-zone-sub">Deposits ${fmtINR(d.totals.deposits, true)}</span></div></div>
+          <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('users')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Registration Fees</span><strong class="inv-zone-val">${fmtINR(d.totals.registration || 0, true)}</strong><span class="inv-zone-sub">One-time, first registration</span></div></div>
+          <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('beds')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">IP Deposits, Interim &amp; Settle</span><strong class="inv-zone-val">${fmtINR(d.totals.deposits + d.totals.settlements + (d.totals.interim || 0), true)}</strong><span class="inv-zone-sub">Deposits ${fmtINR(d.totals.deposits, true)}${d.totals.interim ? ` · interim ${fmtINR(d.totals.interim, true)}` : ''}</span></div></div>
           <div class="inv-zone-card static"><div class="inv-zone-ic ${d.totals.refunds ? 'tone-warn' : 'tone-ok'}">${zoneSVG('refund')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Refunds Paid</span><strong class="inv-zone-val">${fmtINR(d.totals.refunds, true)}</strong><span class="inv-zone-sub">${d.totals.refunds ? 'Deducted from drawer' : 'No refunds'}</span></div></div>
         </section>
 
         <div class="grid grid-3-1">
           <section class="card"><header class="card-head"><h2>Receipts on ${fmtDate(date)}</h2></header><div class="table-scroll"><table class="table dense"><thead><tr><th>Receipt</th><th>Time</th><th>For</th><th>Patient</th><th>Mode</th><th class="ta-right">Amount</th></tr></thead><tbody>
-            ${d.tx.slice().sort((a, b) => b.at.localeCompare(a.at)).map((r) => `<tr><td class="mono">${esc(r.id)}</td><td class="small">${fmtDateTime(r.at).split(', ')[1]}</td><td><a href="${refLink(r)}">${r.source} ${r.kind === 'DEPOSIT' ? 'deposit' : r.kind === 'REFUND' ? 'refund' : 'payment'}</a><div class="cell-sub mono">${esc(r.refId)}</div></td>
+            ${d.tx.slice().sort((a, b) => b.at.localeCompare(a.at)).map((r) => `<tr><td class="mono">${esc(r.id)}</td><td class="small">${fmtDateTime(r.at).split(', ')[1]}</td><td><a href="${refLink(r)}">${esc(receiptLabel(r))}</a><div class="cell-sub mono">${esc(r.refId)}</div></td>
               <td>${esc(patient(r.patientId)?.name || '')}</td><td>${esc(modeLabel(r.mode))}</td><td class="ta-right mono ${r.kind === 'REFUND' ? 'text-warning' : ''}">${r.kind === 'REFUND' ? '− ' : ''}${fmtINR(r.amount)}</td></tr>`).join('') || `<tr><td colspan="6">${emptyState('receipt', 'No receipts on this day')}</td></tr>`}</tbody></table></div></section>
           <section class="card"><header class="card-head"><h2>${closed ? 'Closing Summary' : 'Count &amp; Close'}</h2></header><div class="card-body">
             ${closed ? closingView(closed) : d.tx.length ? `<form data-close><table class="table dense"><thead><tr><th>Mode</th><th class="ta-right">Expected</th><th style="width:120px">Counted</th></tr></thead><tbody>
-              ${d.rows.map((r) => `<tr><td>${esc(modeLabel(r.mode).split(' (')[0])}${r.mode === 'CASH' ? `<div class="cell-sub">incl. float ${fmtINR(d.float, true)}</div>` : ''}</td><td class="ta-right mono">${fmtINR(r.expected)}</td><td><input class="input input-sm" type="number" step="0.01" min="0" name="${r.mode}" value="${r.expected}"></td></tr>`).join('')}</tbody></table>
+              ${d.rows.map((r) => `<tr><td>${esc(modeLabel(r.mode).split(' (')[0])}${r.mode === 'CASH' ? `<div class="cell-sub">incl. float ${fmtINR(d.float, true)}</div>` : ''}</td><td class="ta-right mono">${fmtINR(r.expected)}</td><td><input class="input input-sm" type="number" step="0.01" ${r.mode === 'CASH' ? 'min="0"' : ''} name="${r.mode}" value="${r.expected}"></td></tr>`).join('')}</tbody></table>
               <div class="kv strong mt-1"><span>Difference</span><span class="mono" data-diff>₹0.00</span></div><div class="field mt-1"><label>Remarks</label><textarea class="input" rows="2" name="remarks" placeholder="Required if there is a difference"></textarea></div>
               <button class="btn btn-primary btn-block mt-1" type="submit">${icon('lock')}Submit closing</button><p class="muted small mt-1">After closing, receipts for this date lock until verified.</p></form>` : '<p class="muted">Nothing to close.</p>'}</div></section>
         </div>

@@ -10,6 +10,8 @@ import { esc, icon, fmtINR, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons,
 import { setMeta } from '../app.js';
 import { navigate } from '../router.js';
 import { zoneSVG } from '../store-svg.js';
+import { registrationFee, registrationStatus, canCollectCash, payRegistrationFee } from '../clinical.js';
+import { payPanel } from './clinical-ui.js';
 
 const BLOOD = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -71,7 +73,7 @@ function showErrors(form, errs) {
 /** Modal registration (used from billing and the patient list). Calls onSaved(patient). */
 export function openPatientForm({ patient = null, onSaved, prefill = {} } = {}) {
   const user = currentUser();
-  const m = openModal({ title: patient ? `Edit patient — ${patient.uhid}` : 'Register new patient', subtitle: patient ? '' : `A Patient ID (${nextUhid()}) will be generated automatically.`, size: 'lg', body: formHTML({ ...prefill, ...(patient || {}) }),
+  const m = openModal({ title: patient ? `Edit patient — ${patient.uhid}` : 'Register new patient', subtitle: patient ? '' : `A Patient ID (${nextUhid()}) will be generated automatically.${registrationFee() ? ` One-time registration fee ${fmtINR(registrationFee(), true)} is collected with the first visit or admission.` : ''}`, size: 'lg', body: formHTML({ ...prefill, ...(patient || {}) }),
     footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: patient ? 'Save changes' : 'Register patient', cls: 'btn-primary', icon: patient ? 'save' : 'user-plus', onClick: (close, w) => {
       const form = w.querySelector('form'); const d = readForm(form); const errs = validatePatient(d);
       if (Object.keys(errs).length) { showErrors(form, errs); return; }
@@ -90,11 +92,11 @@ export function renderList(view, params, query) {
   const visitedMonth = new Set(store.all('bills').filter((b) => b.patientId && b.at.slice(0, 7) === today.slice(0, 7)).map((b) => b.patientId)).size;
   const allergyCount = allRows.filter((p) => p.allergies).length;
   view.innerHTML = `
-    <div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Every patient gets one unified Patient ID across OP, IP, Pharmacy and Lab records.</p></div>
+    <div class="page-head inv-top-bar"><div><p class="muted" style="margin:0">Every patient gets one Patient ID. All their bills and visits are kept under that ID.</p></div>
       <div class="page-actions"><button class="btn btn-secondary" data-export>${icon('download')}Export CSV</button>${can('patient.register') ? `<a class="btn btn-primary" href="#/patients/new">${icon('user-plus')}Register patient</a>` : ''}</div></div>
     <section class="inv-zones" aria-label="Patient registry summary">
-      <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('patients')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Registered Patients</span><strong class="inv-zone-val">${fmtNum(allRows.length)}</strong><span class="inv-zone-sub">Active UHID directory</span></div></div>
-      <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('users')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Registered Today</span><strong class="inv-zone-val">${fmtNum(regToday)}</strong><span class="inv-zone-sub">New admissions &amp; visits</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('patients')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Registered Patients</span><strong class="inv-zone-val">${fmtNum(allRows.length)}</strong><span class="inv-zone-sub">One Patient ID each</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('users')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Registered Today</span><strong class="inv-zone-val">${fmtNum(regToday)}</strong><span class="inv-zone-sub">New Patient IDs</span></div></div>
       <div class="inv-zone-card static"><div class="inv-zone-ic tone-info">${zoneSVG('opQueue')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Visited This Month</span><strong class="inv-zone-val">${fmtNum(visitedMonth)}</strong><span class="inv-zone-sub">Unique billed patients</span></div></div>
       <div class="inv-zone-card static"><div class="inv-zone-ic ${allergyCount ? 'tone-warn' : 'tone-ok'}">${zoneSVG('alerts')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">With Allergies Noted</span><strong class="inv-zone-val">${fmtNum(allergyCount)}</strong><span class="inv-zone-sub">Safety flags recorded</span></div></div>
     </section>
@@ -125,15 +127,22 @@ export function renderList(view, params, query) {
 export function renderNew(view) {
   const user = currentUser();
   view.innerHTML = `<div class="pt-new"><section class="card"><header class="card-head"><div><h2>Register new patient</h2><p class="muted small">Patient ID <strong class="mono">${nextUhid()}</strong> will be generated when you save.</p></div></header>
-    <div class="card-body">${formHTML({ city: 'Hosur' })}</div>
+    <div class="card-body">${formHTML({ city: 'Hosur' })}<div data-regfee class="mt-2"></div></div>
     <div class="pt-foot"><a class="btn btn-ghost" href="#/patients">Cancel</a><button class="btn btn-secondary" data-save-bill>${icon('receipt')}Register & create bill</button><button class="btn btn-primary" data-save>${icon('user-plus')}Register patient</button></div></section>
     <aside class="pt-aside card"><div class="card-body"><h3 class="section-title">How it works</h3><ol class="pt-steps"><li><strong>Enter details</strong><span>Name, gender, age and mobile are required.</span></li><li><strong>Check duplicates</strong><span>The system warns if the mobile or name already exists.</span></li><li><strong>Patient ID generated</strong><span>One ID for every bill and visit.</span></li><li><strong>Print patient card</strong><span>Barcode card for quick lookup next visit.</span></li></ol></div></aside></div>`;
   const form = view.querySelector('form');
   wireForm(form, { onUseExisting: (p) => navigate('#/patients/' + p.id) });
+  // One-time registration fee (first registration only), kept separate from any consultation fee.
+  const fee = registrationFee(); const regHost = view.querySelector('[data-regfee]'); let regPay = null;
+  if (fee && canCollectCash(user)) {
+    regHost.innerHTML = `<div class="pt-section"><div class="pt-sec-h">${icon('indian-rupee')}Registration fee (one time) · ${fmtINR(fee)}</div><div data-regpay></div></div>`;
+    regPay = payPanel(regHost.querySelector('[data-regpay]'), { amount: fee, editable: false, label: 'Registration fee' });
+  } else if (fee) regHost.innerHTML = `<div class="alert alert-info">${icon('info')}<div>One-time registration fee ${fmtINR(fee)} is due. It is collected at reception with the patient's first OP visit or admission.</div></div>`;
+  else if (canCollectCash(user)) regHost.innerHTML = `<div class="alert alert-warning">${icon('info')}<div>The registration fee amount is not set yet, so no fee is collected. The Super Admin sets it in <strong>Doctors, Beds &amp; Tariff → Rules &amp; payers</strong>.</div></div>`;
   const save = (thenBill) => {
     const d = readForm(form); const errs = validatePatient(d);
     if (Object.keys(errs).length) { showErrors(form, errs); return; }
-    try { const p = registerPatient(d, user); toast(`${p.name} registered — Patient ID ${p.uhid}.`, 'success', 'Patient registered'); navigate(thenBill && can('pharmacy.bill') ? `#/pharmacy/bill?patient=${p.id}` : `#/patients/${p.id}?new=1`); } catch (e) { toast(e.message, 'error'); }
+    try { const p = registerPatient(d, user, { registrationPay: regPay ? regPay.get() : null }); toast(`${p.name} registered — Patient ID ${p.uhid}.`, 'success', 'Patient registered'); navigate(thenBill && can('pharmacy.bill') ? `#/pharmacy/bill?patient=${p.id}` : `#/patients/${p.id}?new=1`); } catch (e) { toast(e.message, 'error'); }
   };
   view.querySelector('[data-save]').onclick = () => save(false);
   const sb = view.querySelector('[data-save-bill]'); if (can('pharmacy.bill')) sb.onclick = () => save(true); else sb.remove();
@@ -153,7 +162,7 @@ export function renderProfile(view, params, query) {
         <div class="pt-meta"><span class="mono strong">${esc(p.uhid)}</span><span>${age ?? '—'} years · ${p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : 'Other'}</span><span>${icon('phone', 'ic-inline')}${esc(p.phone)}</span>${p.bloodGroup ? `<span>${icon('droplet', 'ic-inline')}${esc(p.bloodGroup)}</span>` : ''}</div></div>
       <div class="page-actions">${can('patient.edit') || can('patient.register') ? `<button class="btn btn-secondary" data-edit>${icon('pencil')}Edit</button>` : ''}<button class="btn btn-secondary" data-card>${icon('id-card')}Patient card</button>${can('hbill.create') ? `<a class="btn btn-primary" href="#/hbill?patient=${p.id}">${icon('receipt')}Hospital bill</a>` : ''}${can('service.request') ? `<button class="btn btn-secondary" data-req>${icon('clipboard-plus')}Doctor request</button>` : ''}${can('op.register') ? `<a class="btn btn-secondary" href="#/op/new?patient=${p.id}">${icon('stethoscope')}New OP visit</a>` : ''}${can('ip.admit') ? `<a class="btn btn-secondary" href="#/ip/admit?patient=${p.id}">${icon('hospital')}Admit</a>` : ''}${can('pharmacy.bill') ? `<a class="btn btn-primary" href="#/pharmacy/bill?patient=${p.id}">${icon('receipt')}New bill</a>` : ''}</div></section>
     <section class="inv-zones inv-detail-zones mt-2" aria-label="Patient statistics">
-      <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('posCart')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Bills (All Counters)</span><strong class="inv-zone-val">${fmtNum(s.bills)}</strong><span class="inv-zone-sub">Pharmacy &amp; hospital bills</span></div></div>
+      <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('posCart')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Pharmacy Bills</span><strong class="inv-zone-val">${fmtNum(s.bills)}</strong><span class="inv-zone-sub">Under this Patient ID</span></div></div>
       <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('analytics')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Total Billed</span><strong class="inv-zone-val">${fmtINR(s.spent, true)}</strong><span class="inv-zone-sub">Cumulative charges</span></div></div>
       <div class="inv-zone-card static"><div class="inv-zone-ic ${s.due ? 'tone-warn' : 'tone-ok'}">${zoneSVG('closing')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Balance Due</span><strong class="inv-zone-val">${fmtINR(s.due, true)}</strong><span class="inv-zone-sub">${s.due ? 'Outstanding receivable' : 'All bills cleared'}</span></div></div>
       <div class="inv-zone-card static"><div class="inv-zone-ic tone-info">${zoneSVG('opQueue')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Last Visit</span><strong class="inv-zone-val">${s.lastVisit ? fmtDate(s.lastVisit) : '—'}</strong><span class="inv-zone-sub">${s.lastVisit ? relTime(s.lastVisit) : 'No visits yet'}</span></div></div>
@@ -161,7 +170,8 @@ export function renderProfile(view, params, query) {
     <div class="grid grid-1-2">
       ${card('Patient details', dl([['Patient ID', `<span class="mono">${esc(p.uhid)}</span>`], ['Date of birth', p.dob ? fmtDate(p.dob) : '—'], ['Age', age != null ? age + ' years' : '—'], ['Gender', p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : 'Other'],
         ['Mobile', esc(p.phone)], ['Email', esc(p.email || '—')], ['Alternate number', esc(p.altPhone || '—')], ['Address', `${esc(p.address)}, ${esc(p.city)} ${esc(p.pincode || '')}`], ['Guardian / attender', esc(p.guardianName || '—')],
-        ['Blood group', esc(p.bloodGroup || 'Not known')], ['Allergies', p.allergies ? `<span class="text-danger strong">${esc(p.allergies)}</span>` : 'None noted'], ['Registered', `${fmtDateTime(p.registeredAt)}<div class="cell-sub">by ${esc(userName(p.registeredBy))}</div>`]]))}
+        ['Blood group', esc(p.bloodGroup || 'Not known')], ['Allergies', p.allergies ? `<span class="text-danger strong">${esc(p.allergies)}</span>` : 'None noted'], ['Registered', `${fmtDateTime(p.registeredAt)}<div class="cell-sub">by ${esc(userName(p.registeredBy))}</div>`],
+        ['Registration fee', registrationStatus(p) === 'PAID' ? `${badge('PAID')} ${fmtINR(p.registration.fee)} <a class="small" href="#/patients/${p.id}/registration-receipt">receipt ${esc(p.registration.receiptId)}</a>` : registrationStatus(p) === 'DUE' ? `${badge('UNPAID', 'Due')} ${fmtINR(p.registration.fee)}${canCollectCash() ? ' <button class="btn btn-secondary btn-sm" data-regcollect>Collect</button>' : ''}` : '<span class="muted">Not applicable (registered before the fee was set)</span>']]))}
       ${card('Visit history', hist.length ? `<ul class="timeline">${hist.map((h) => `<li><span class="tl-dot ${({ BILL: 'info', HBILL: 'info', RETURN: 'warning', LAB: 'purple', SERVICE: 'success', PACKAGE: 'purple', ADMISSION: 'warning', OP_VISIT: 'info' })[h.kind] || 'success'}">${icon(h.icon || ({ BILL: 'pill', HBILL: 'receipt', RETURN: 'undo-2', LAB: 'flask-conical', SERVICE: 'syringe', PACKAGE: 'package', ADMISSION: 'bed-double' })[h.kind] || 'user-plus')}</span>
         <div class="row-between"><strong>${h.ref ? `<a href="${h.href || ({ BILL: '#/pharmacy/bills/', HBILL: '#/hbills/', RETURN: '#/pharmacy/returns?focus=', LAB: '#/lab/report/', SERVICE: '#/services?tab=done&x=', PACKAGE: '#/packages/enrolments/', ADMISSION: '#/mrd/' })[h.kind] + h.ref}">${esc(h.title)}</a>` : esc(h.title)}</strong>${h.amount != null ? `<span class="strong ${h.amount < 0 ? 'text-danger' : ''}">${fmtINR(h.amount)}</span>` : ''}</div>
         <p>${esc(h.detail)}${h.status ? ' · ' + badge(h.status) : ''}</p><p class="tiny">${fmtDateTime(h.at)}${h.by ? ' · ' + esc(userName(h.by)) : ''}</p></li>`).join('')}</ul>` : emptyState('history', 'No history yet'), { sub: 'All visits and bills under this Patient ID' })}
@@ -169,6 +179,11 @@ export function renderProfile(view, params, query) {
   view.querySelector('[data-edit]')?.addEventListener('click', () => openPatientForm({ patient: p, onSaved: () => renderProfile(view, params, {}) }));
   view.querySelector('[data-card]').onclick = () => printCard(p);
   view.querySelector('[data-req]')?.addEventListener('click', async () => { (await import('./service-counter.js')).openRequest(() => renderProfile(view, params, {}), p.id); });
+  view.querySelector('[data-regcollect]')?.addEventListener('click', () => {
+    const m = openModal({ title: 'Collect registration fee', subtitle: `${esc(p.name)} · one-time fee ${fmtINR(p.registration.fee)}`, body: '<div data-pp></div>',
+      footer: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Save payment', cls: 'btn-primary', icon: 'check', onClick: (c) => { try { payRegistrationFee(p.id, pp.get(), currentUser()); toast('Registration fee received.', 'success'); c(); renderProfile(view, params, {}); } catch (e) { toast(e.message, 'error'); } } }] });
+    const pp = payPanel(m.el.querySelector('[data-pp]'), { amount: p.registration.fee, editable: false, label: 'Registration fee' });
+  });
 }
 
 function printCard(p) {

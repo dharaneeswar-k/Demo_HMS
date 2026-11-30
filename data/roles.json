@@ -114,7 +114,10 @@
       "clinical.masters",
       "stock.request",
       "stock.issue",
-      "approvals.view"
+      "approvals.view",
+      "billing.view",
+      "billing.walkin",
+      "ip.bill.interim"
     ]
   },
   {
@@ -154,7 +157,7 @@
   {
     "id": "RECEPTION",
     "name": "Reception",
-    "description": "Front office: patient registration, OP visits and tokens, admissions, deposits and the hospital cash counter.",
+    "description": "Front office: patient registration and registration fee, OP visits, tokens and consultation fee, IP admission with the initial deposit, own cash counter.",
     "permissions": [
       "patient.view",
       "patient.register",
@@ -175,11 +178,9 @@
       "referral.manage",
       "op.view",
       "op.register",
-      "op.bill",
       "op.cancel",
       "ip.view",
       "ip.admit",
-      "ip.deposit",
       "ip.transfer",
       "bed.manage",
       "hospital.closing",
@@ -338,24 +339,22 @@
   {
     "id": "BILLING",
     "name": "Billing",
-    "description": "OP and IP billing: fees, deposits, charges, interim and final bills, insurance/TPA desk and cash closing.",
+    "description": "Billing desk: OP test and service payments, walk-in service bills, additional deposits, IP interim and final bills, refunds, insurance/TPA and cash closing.",
     "permissions": [
       "patient.view",
-      "patient.register",
       "alerts.view",
       "op.view",
-      "op.register",
       "op.bill",
-      "op.cancel",
       "ip.view",
-      "ip.admit",
       "ip.deposit",
       "ip.charge",
-      "ip.transfer",
       "ip.bill.final",
       "ip.tpa",
       "hospital.closing",
-      "stock.request"
+      "stock.request",
+      "billing.view",
+      "billing.walkin",
+      "ip.bill.interim"
     ]
   }
 ]

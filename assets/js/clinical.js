@@ -44,7 +44,7 @@ export const doctorWorksOn = (d, date = businessDate()) => d.days.includes(new D
 // ---------------- status labels ----------------
 export const LABEL = {
   WAITING: 'Waiting', VITALS_DONE: 'Vitals done', IN_CONSULTATION: 'In consultation', COMPLETED: 'Completed', REFERRED_IP: 'Referred to IP', NO_SHOW: 'No-show', CANCELLED: 'Cancelled',
-  NEW: 'New', REVISIT: 'Revisit', FOLLOW_UP: 'Free follow-up', EMERGENCY: 'Emergency',
+  NEW: 'New', REVISIT: 'Revisit', FOLLOW_UP: 'Free return (48 h)', EMERGENCY: 'Emergency',
   PAID: 'Paid', UNPAID: 'Unpaid', PARTIALLY_PAID: 'Part paid', DISCOUNT_PENDING: 'Discount awaiting approval', REFUND_PENDING: 'Refund awaiting approval', REFUND_APPROVED: 'Refund to pay', REFUNDED: 'Refunded',
   ADMITTED: 'Admitted', DISCHARGE_INITIATED: 'Discharge initiated', BILL_FINALISED: 'Final bill ready', DISCHARGED: 'Discharged',
   AWAITING_TPA: 'Awaiting TPA final approval', PENDING_SETTLEMENT: 'Awaiting settlement', SETTLED: 'Settled',
@@ -54,7 +54,10 @@ export const LABEL = {
   NOT_SUBMITTED: 'Claim not submitted', SUBMITTED: 'Claim submitted', PENDING: 'Pending', VERIFIED: 'Verified', STAT: 'STAT', ROUTINE: 'Routine',
   SELF: 'Self-pay', INSURANCE: 'Insurance / TPA', CORPORATE: 'Corporate',
   NORMAL: 'Normal discharge', LAMA: 'LAMA / DAMA', REFERRED: 'Referred to higher centre', DEATH: 'Death',
-  PLANNED: 'Planned', FROM_OP: 'From OP'
+  PLANNED: 'Direct IP', FROM_OP: 'From OP (OP → IP)',
+  // Billing desk
+  WALKIN: 'Walk-in services', SERVICES: 'Tests & services', CONSULTATION: 'Consultation', INTERIM: 'IP interim bill', FINAL: 'IP final bill',
+  DUE: 'Due', SUPERSEDED: 'Replaced by a newer interim bill', CLOSED: 'Closed by final bill', OUTSIDE: 'Outside prescription'
 };
 export const label = (s) => LABEL[s] || s;
 export const cbadge = (status, text) => badge(status, text || label(status));
@@ -77,7 +80,7 @@ export { modeLabel };
 export function hospitalClosingFor(date, cashierId) { return store.all('hospitalClosings').find((c) => c.businessDate === date && c.cashierId === cashierId) || null; }
 
 /** Insert one receipt (must be called inside a store transaction). */
-export function addReceipt({ kind = 'PAYMENT', source, refType, refId, patientId, mode, amount, tendered = null, reference = '', note = '' }, user) {
+export function addReceipt({ kind = 'PAYMENT', source, refType, refId, patientId, mode, amount, tendered = null, reference = '', note = '', interimBillId = null }, user) {
   amount = r2(amount);
   if (!(amount > 0)) throw new Error('Enter an amount greater than zero.');
   if (!mode) throw new Error('Choose how the money was paid.');
@@ -87,9 +90,39 @@ export function addReceipt({ kind = 'PAYMENT', source, refType, refId, patientId
   const id = store.nextId('hospitalReceipts', `HR-${yearOf(date)}-`, 6);
   const rec = { id, kind, source, refType, refId, patientId, mode, amount, tendered: mode === 'CASH' && kind !== 'REFUND' ? (tendered === '' || tendered == null ? amount : r2(tendered)) : null,
     change: mode === 'CASH' && kind !== 'REFUND' ? r2((tendered === '' || tendered == null ? amount : Number(tendered)) - amount) : null, reference, note, at: now(), businessDate: date, userId: user.id };
+  if (interimBillId) rec.interimBillId = interimBillId;
   store.insert('hospitalReceipts', rec);
   store.touch();
   return rec;
+}
+
+// ---------------- registration fee (one time, first registration only) ----------------
+/** The amount set by the Super Admin, or null when it has not been set yet (then no fee is charged). */
+export const registrationFee = () => { const f = cs().op.registrationFee; return f === null || f === undefined || f === '' || !(Number(f) > 0) ? null : Number(f); };
+/** 'PAID' | 'DUE' | null. null = no registration fee applies (registered before the fee was set). */
+export const registrationStatus = (p) => p?.registration?.status || null;
+export const registrationDue = (p) => (registrationStatus(p) === 'DUE' ? Number(p.registration.fee) : 0);
+export const canCollectCash = (user) => can('op.bill', user) || can('ip.deposit', user) || can('hospital.closing', user);
+/** Called inside the registration transaction for a NEW patient. Never applied to an already registered patient. */
+export function applyRegistrationFee(p, pay, user) {
+  const fee = registrationFee(); if (!fee) return null;
+  p.registration = { fee, status: 'DUE', receiptId: null, paidAt: null, paidBy: null };
+  if (pay && Number(pay.amount) > 0) collectRegistrationFee(p, pay, user);
+  return p.registration;
+}
+/** Collect the due registration fee as its own receipt (separate from consultation). Must run inside a transaction. */
+export function collectRegistrationFee(p, pay, user) {
+  if (registrationStatus(p) !== 'DUE') throw new Error('No registration fee is due for this patient.');
+  if (!canCollectCash(user)) throw new Error('Registration fee is collected at the reception / billing counter.');
+  const fee = Number(p.registration.fee);
+  if (Number(pay.amount) < fee) throw new Error(`Collect the registration fee of ₹${fee}.`);
+  const rec = addReceipt({ kind: 'PAYMENT', source: 'REG', refType: 'PATIENT_REG', refId: p.id, patientId: p.id, mode: pay.mode, amount: fee, tendered: pay.tendered, reference: pay.reference || '', note: 'Registration fee (first registration)' }, user);
+  Object.assign(p.registration, { status: 'PAID', receiptId: rec.id, paidAt: rec.at, paidBy: user.id });
+  audit(user, 'REGISTRATION_FEE_PAID', 'PATIENT', p.id, `₹${fee} ${rec.mode} ${rec.id}`);
+  return rec;
+}
+export function payRegistrationFee(patientId, pay, user) {
+  return store.transaction(() => collectRegistrationFee(store.get('patients', patientId), pay, user));
 }
 
 // ---------------- approval requests ----------------
@@ -118,8 +151,9 @@ export function counterDay(date, cashierId) {
     date, cashierId, tx, float, rows,
     expected: Object.fromEntries(rows.map((r) => [r.mode, r.expected])),
     totals: { receipts: tx.filter((r) => r.kind !== 'REFUND').length, collected: r2(tx.filter((r) => r.kind !== 'REFUND').reduce((t, r) => t + r.amount, 0)), refunds: r2(tx.filter((r) => r.kind === 'REFUND').reduce((t, r) => t + r.amount, 0)),
-      op: r2(tx.filter((r) => r.source === 'OP' && r.kind !== 'REFUND').reduce((t, r) => t + r.amount, 0)), deposits: r2(tx.filter((r) => r.kind === 'DEPOSIT').reduce((t, r) => t + r.amount, 0)),
-      settlements: r2(tx.filter((r) => r.source === 'IP' && r.kind === 'PAYMENT').reduce((t, r) => t + r.amount, 0)) }
+      op: r2(tx.filter((r) => r.source === 'OP' && r.kind !== 'REFUND').reduce((t, r) => t + r.amount, 0)), registration: r2(tx.filter((r) => r.source === 'REG' && r.kind !== 'REFUND').reduce((t, r) => t + r.amount, 0)), deposits: r2(tx.filter((r) => r.kind === 'DEPOSIT').reduce((t, r) => t + r.amount, 0)),
+      settlements: r2(tx.filter((r) => r.source === 'IP' && r.kind === 'PAYMENT' && !r.interimBillId).reduce((t, r) => t + r.amount, 0)),
+      interim: r2(tx.filter((r) => r.interimBillId && r.kind === 'PAYMENT').reduce((t, r) => t + r.amount, 0)) }
   };
 }
 /** Cashier-days with receipts before today that were never closed. */
@@ -134,7 +168,7 @@ export function submitHospitalClosing({ date, actual, remarks }, user) {
   const d = counterDay(date, user.id);
   if (!d.tx.length) throw new Error('There are no receipts to close for this day.');
   const act = Object.fromEntries(Object.keys(d.expected).map((m) => [m, r2(actual[m] ?? 0)]));
-  if (Object.values(act).some((v) => v < 0)) throw new Error('Amounts cannot be negative.');
+  if (act.CASH < 0) throw new Error('Cash in the drawer cannot be negative.'); // UPI / card / other can be net negative when refunds exceed receipts
   const diff = r2(Object.values(act).reduce((t, v) => t + v, 0) - Object.values(d.expected).reduce((t, v) => t + v, 0));
   const cashDiff = r2(act.CASH - d.expected.CASH);
   const tol = Number(cs().cashier.varianceTolerance) || 0;

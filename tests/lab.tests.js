@@ -320,7 +320,8 @@ T('LT-100', 'Report', 'Printed report shows AMENDED, Reg. Nos., signer and the r
 const TF = (code) => store.all('tariff').find((s) => s.code === code);
 const cashier = () => owner();
 const opDoctor = () => store.all('doctors').find((d) => d.active);
-const opPatient = (n) => store.all('patients').filter((p) => !store.all('opVisits').some((v) => v.patientId === p.id && OP.ACTIVE_STATES.includes(v.status)))[n];
+const opPatient = (n) => store.all('patients').filter((p) => !store.all('opVisits').some((v) => v.patientId === p.id && OP.ACTIVE_STATES.includes(v.status))
+  && !store.all('ipAdmissions').some((a) => a.patientId === p.id && !['DISCHARGED', 'CANCELLED'].includes(a.status)))[n]; // a plain OP patient: not admitted right now
 /** New OP visit (consultation fee paid), then an OP services bill with the given tariff codes. */
 function opBill(codes, { pay = true, n = 0 } = {}) {
   const { visit: ov } = OP.createVisit({ patientId: opPatient(n).id, doctorId: opDoctor().id, pay: null }, cashier());
@@ -365,6 +366,7 @@ T('LT-107', 'OP / IP link', 'Paying the OP bill at the billing desk releases the
 });
 T('LT-108', 'OP / IP link', 'Doctor orders tests in the consultation → unpaid OP bill → lab visit on hold until paid', () => {
   const { visit: ov } = OP.createVisit({ patientId: opPatient(4).id, doctorId: opDoctor().id, pay: null }, cashier());
+  const cb = OP.visitBills(OP.visit(ov.id)).find((x) => x.kind === 'CONSULTATION'); if (cb && cb.total > (cb.paid || 0)) OP.collectOpBill(cb.id, { mode: 'CASH', amount: cb.total - (cb.paid || 0) }, cashier()); // the consultation fee is paid before the doctor sees the patient
   OP.callVisit(ov.id, owner());
   OP.completeVisit(ov.id, { diagnosis: ['Fever, cause to be found'], investigations: [{ serviceId: TF('CBC').id }, { serviceId: TF('NS1').id }] }, owner());
   const b = OP.visitBills(OP.visit(ov.id)).find((x) => x.kind === 'SERVICES'); const v = F.visit(b.labVisitId);
@@ -413,7 +415,8 @@ T('LT-116', 'OP / IP link', 'Screens: Ward Lab Order lists IP admissions, the fo
   const a = admitted(); const r = IP.orderLabTests(a.id, { serviceIds: [SV('FBS').id] }, owner());
   const w = await view('#/lab/ward-order'); ok(w.includes('Patients admitted in IP are listed'), 'ward order hint');
   const f = await view(`#/ip/admissions/${a.id}`); ok(f.includes(`SID ${r.visit.sid}`), 'SID on the folio');
-  const { b, v } = opBill(['CBC'], { n: 7 }); const s = await view(`#/lab/visit/${v.id}`, 1500); ok(s.includes(b.id), 'OP bill on the lab visit'); ok(s.includes('Paid (OP bill)'), 'payment label');
+  const { b, v } = opBill(['CBC'], { n: 7 }); let s = await view(`#/lab/visit/${v.id}`, 1500); for (let i = 0; i < 25 && !(s.includes(b.id) && s.includes('Paid (OP bill)')); i++) { await sleep(200); s = document.querySelector('main')?.innerText || ''; } // the side panel draws a moment later
+  ok(s.includes(b.id), 'OP bill on the lab visit'); ok(s.includes('Paid (OP bill)'), 'payment label');
 });
 
 export async function runLabTests({ keepData = false } = {}) {

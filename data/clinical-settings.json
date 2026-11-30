@@ -1,6 +1,7 @@
 {
   "op": {
-    "defaultFollowUpDays": 7,
+    "registrationFee": null,
+    "freeReturnHours": 48,
     "emergencyFee": 600,
     "skipPlaces": 3,
     "maxSkips": 2,
@@ -8,7 +9,7 @@
     "avgConsultMin": 8
   },
   "ip": {
-    "checkoutHour": 12,
+    "halfDayMaxHours": 8,
     "lowDepositMargin": 3000,
     "bedCategories": {
       "GENERAL": {

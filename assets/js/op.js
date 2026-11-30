@@ -8,7 +8,7 @@ import { businessDate } from './pharmacy-calc.js';
 import { r2 } from './pricing.js';
 import { opVisitPolicy, priceServices, bmi, vitalFlags } from './clinical-rules.js';
 import { createVisitForOpBill, syncOpBillLab } from './labflow.js';
-import { cs, doctor, department, service, patient, addReceipt, netReceived, createRequest, discountNeedsApproval, discountLimit, pendingRequestFor, yearOf, label } from './clinical.js';
+import { cs, doctor, department, service, patient, addReceipt, netReceived, createRequest, discountNeedsApproval, discountLimit, pendingRequestFor, yearOf, label, doctorWorksOn, registrationDue, collectRegistrationFee } from './clinical.js';
 
 const now = () => new Date().toISOString();
 const pad = (n, l = 3) => String(n).padStart(l, '0');
@@ -23,13 +23,15 @@ export const opBillPaid = (b) => netReceived(b.id);
 export const opBillDue = (b) => (['CANCELLED', 'REFUNDED', 'REFUND_PENDING', 'REFUND_APPROVED', 'DISCOUNT_PENDING'].includes(b.status) ? 0 : r2(Math.max(0, b.total - opBillPaid(b))));
 export const visitDue = (v) => r2(visitBills(v).reduce((t, b) => t + opBillDue(b), 0));
 export const visitBilled = (v) => r2(visitBills(v).filter((b) => !['CANCELLED', 'REFUNDED'].includes(b.status)).reduce((t, b) => t + b.total, 0));
+/** The OP sheet is generated and the token joins the doctor's queue only after the consultation fee is paid (or is free). */
+export const consultPaid = (v) => { const b = visitBills(v).find((x) => x.kind === 'CONSULTATION'); return !b || b.status === 'PAID'; };
 export const patientVisits = (patientId) => store.all('opVisits').filter((v) => v.patientId === patientId).sort((a, b) => b.at.localeCompare(a.at));
 
-/** Visit type and fee for a patient + doctor today (free follow-up window, revisit, new, emergency). */
+/** Visit type and consultation fee now (free return to the same department within 48 h of a paid consultation, revisit, new, emergency). */
 export function visitPolicy(patientId, doctorId, emergency = false) {
   const d = doctor(doctorId); if (!d) return null;
-  const history = store.all('opVisits').filter((v) => v.patientId === patientId && v.status !== 'CANCELLED').map((v) => ({ doctorId: v.doctorId, date: v.businessDate, visitType: v.visitType }));
-  return opVisitPolicy({ history, doctor: d, today: businessDate(), emergency, emergencyFee: cs().op.emergencyFee });
+  const history = store.all('opVisits').filter((v) => v.patientId === patientId && v.status !== 'CANCELLED').map((v) => ({ doctorId: v.doctorId, departmentId: v.departmentId, at: v.at, visitType: v.visitType }));
+  return opVisitPolicy({ history, doctor: d, now: now(), emergency, emergencyFee: cs().op.emergencyFee, freeReturnHours: Number(cs().op.freeReturnHours ?? 48) });
 }
 
 /** Queue for one doctor and day: emergencies first, then token order (a skipped token drops N places). */
@@ -37,11 +39,22 @@ export function doctorQueue(doctorId, date = businessDate()) {
   const all = visitsOn(date).filter((v) => v.doctorId === doctorId);
   const step = Number(cs().op.skipPlaces) || 3;
   const order = (v) => (v.priority === 'EMERGENCY' ? -1000 : 0) + v.tokenNo + (v.skips || 0) * step + (v.status === 'VITALS_DONE' ? -0.5 : 0);
-  const waiting = all.filter((v) => v.status === 'WAITING' || v.status === 'VITALS_DONE').sort((a, b) => order(a) - order(b));
+  const waiting = all.filter((v) => (v.status === 'WAITING' || v.status === 'VITALS_DONE') && consultPaid(v)).sort((a, b) => order(a) - order(b));
+  const unpaid = all.filter((v) => (v.status === 'WAITING' || v.status === 'VITALS_DONE') && !consultPaid(v));
   const current = all.filter((v) => v.status === 'IN_CONSULTATION').sort((a, b) => (b.calledAt || '').localeCompare(a.calledAt || ''));
   const done = all.filter((v) => ['COMPLETED', 'REFERRED_IP'].includes(v.status)).sort((a, b) => (b.consultation?.completedAt || b.at).localeCompare(a.consultation?.completedAt || a.at));
   const other = all.filter((v) => ['NO_SHOW', 'CANCELLED'].includes(v.status));
-  return { all, waiting, current, done, other, total: all.length };
+  return { all, waiting, unpaid, current, done, other, total: all.length };
+}
+/** Nurse vitals queue for a day, across all doctors. Only fee-paid visits (the patient has an OP sheet); emergencies first, then arrival.
+ *  Vitals stay optional: the doctor can call a patient before vitals are recorded. */
+export function vitalsQueue(date = businessDate()) {
+  const vs = visitsOn(date);
+  const byArrival = (a, b) => (a.priority === 'EMERGENCY' ? 0 : 1) - (b.priority === 'EMERGENCY' ? 0 : 1) || a.at.localeCompare(b.at);
+  const pending = vs.filter((v) => v.status === 'WAITING' && consultPaid(v)).sort(byArrival);
+  const recorded = vs.filter((v) => v.vitals && v.status !== 'CANCELLED').sort((a, b) => (b.vitals.at || '').localeCompare(a.vitals.at || ''));
+  const unpaid = vs.filter((v) => ['WAITING', 'VITALS_DONE'].includes(v.status) && !consultPaid(v));
+  return { pending, recorded, unpaid };
 }
 export function avgConsultMinutes(doctorId) {
   const xs = store.all('opVisits').filter((v) => v.doctorId === doctorId && v.consultation?.completedAt && v.consultation?.startedAt).slice(-40)
@@ -102,11 +115,14 @@ export function createVisit({ patientId, doctorId, emergency = false, mlc = fals
   const p = patient(patientId); if (!p) throw new Error('Select a registered patient.');
   const d = doctor(doctorId); if (!d || !d.active) throw new Error('Select a doctor.');
   const date = businessDate();
+  if (!doctorWorksOn(d, date)) throw new Error(`${d.name} is not available today. Choose an available doctor.`);
   const dup = visitsOn(date).find((v) => v.patientId === patientId && v.doctorId === doctorId && ['WAITING', 'VITALS_DONE', 'IN_CONSULTATION'].includes(v.status));
   if (dup) throw new Error(`${p.name} already has token ${dup.token} with ${d.name} today.`);
   const pol = visitPolicy(patientId, doctorId, emergency);
-  const pct = Number(discountPct) || 0;
+  const pct = pol.fee > 0 ? Number(discountPct) || 0 : 0; // nothing to discount on a free visit
   if (pct < 0 || pct > 100) throw new Error('Discount must be between 0 and 100%.');
+  const regDue = registrationDue(p); // one-time registration fee, kept separate from the consultation fee
+  if (regDue > 0 && !(Number(pay?.amount) >= regDue)) throw new Error(`Collect the one-time registration fee of ₹${regDue} first.`);
   return store.transaction(() => {
     const tokenNo = nextToken(doctorId, date);
     const id = store.nextId('opVisits', `OPV-${yearOf(date)}-`, 5);
@@ -116,15 +132,22 @@ export function createVisit({ patientId, doctorId, emergency = false, mlc = fals
     const b = newBill(v, 'CONSULTATION', [{ serviceId: null, code: 'CONSULT', name: `Consultation — ${d.name} (${label(pol.visitType)})`, category: 'CONSULTATION', qty: 1, rate: pol.fee }], pct, user);
     applyDiscountRule(b, v, pct, discountReason, user);
     refreshBill(b);
-    if (b.status !== 'DISCOUNT_PENDING') collect(b, pay, user);
+    let consultPay = pay;
+    if (regDue > 0) {
+      collectRegistrationFee(p, { ...pay, amount: regDue, tendered: null }, user);
+      consultPay = { ...pay, amount: r2(Number(pay.amount) - regDue), tendered: pay.tendered == null || pay.tendered === '' ? null : r2(Number(pay.tendered) - regDue) };
+    }
+    if (b.status !== 'DISCOUNT_PENDING') collect(b, consultPay, user);
     if (emergency) notify({ type: 'OP_EMERGENCY', category: 'Emergency', severity: 'critical', title: `Emergency patient — ${v.token}`, message: `${p.name} (${p.age ?? ''}${p.gender}) waiting for ${d.name}. ${v.chiefComplaint}`, refType: 'OP_VISIT', refId: id, targetRoles: ['DOCTOR', 'NURSE'] });
     audit(user, 'OP_VISIT_CREATED', 'OP_VISIT', id, `${v.token} · ${p.uhid} · ${pol.visitType} · ₹${b.total}`);
     return { visit: v, bill: b };
   });
 }
 
+/** Reception collects consultation fees (op.register); Billing collects tests, services and walk-in bills (op.bill). */
+export const canCollectOpBill = (b, user) => !!b && (can('op.bill', user) || (b.kind === 'CONSULTATION' && can('op.register', user)));
 export function collectOpBill(billId, pay, user) {
-  if (!can('op.bill', user)) throw new Error('You are not allowed to collect OP payments.');
+  if (!canCollectOpBill(store.get('opBills', billId), user)) throw new Error('You are not allowed to collect this payment. Tests and services are paid at the Billing counter.');
   return store.transaction(() => { const b = store.get('opBills', billId); const r = collect(b, pay, user); if (!r) throw new Error('Enter the amount received.'); audit(user, 'OP_PAYMENT', 'OP_BILL', billId, `₹${r.amount} ${r.mode}`); return r; });
 }
 
@@ -146,6 +169,7 @@ export function callVisit(visitId, user) {
   if (!can('op.consult', user)) throw new Error('Only the doctor can call a patient in.');
   const v = visit(visitId);
   if (!['WAITING', 'VITALS_DONE'].includes(v.status)) throw new Error('This patient is not waiting.');
+  if (!consultPaid(v)) throw new Error('The consultation fee is not paid yet. The patient pays at reception first.');
   return store.transaction(() => {
     Object.assign(v, { status: 'IN_CONSULTATION', calledAt: now() });
     v.consultation ||= { startedAt: now(), completedAt: null, complaints: v.chiefComplaint || '', history: '', examination: '', diagnosis: [], prescription: [], investigations: [], advice: '', followUpDate: '', doctorId: v.doctorId, addenda: [] };
@@ -231,6 +255,49 @@ export function addServicesBill(visitId, { items, discountPct = 0, discountReaso
 }
 
 /** Cancel a visit. A paid fee is refunded: directly by an approver, otherwise through a Super Admin refund request. */
+/** Walk-in service bill: a registered patient who comes only for a service (ECG, injection, dressing, a test on an outside prescription). No doctor visit, no token. */
+export function createWalkinBill({ patientId, items, referral = {}, discountPct = 0, discountReason = '', pay }, user) {
+  if (!can('billing.walkin', user)) throw new Error('You are not allowed to make walk-in bills.');
+  const p = patient(patientId); if (!p) throw new Error('Select a registered patient. A new patient is registered at Reception first.');
+  const lines = (items || []).filter((i) => i.serviceId && Number(i.qty) > 0).map((i) => { const s = service(i.serviceId);
+    if (!s || !s.active || !s.applicableIn.includes('OP')) throw new Error('Choose services from the OP tariff.');
+    return { serviceId: s.id, code: s.code, name: s.name, category: s.category, qty: Number(i.qty), rate: s.rate }; });
+  if (!lines.length) throw new Error('Add at least one service.');
+  const src = referral.source === 'OUTSIDE' ? 'OUTSIDE' : 'SELF';
+  if (src === 'OUTSIDE' && !String(referral.doctor || '').trim()) throw new Error('Enter the outside doctor’s name from the prescription.');
+  const pct = Number(discountPct) || 0; if (pct < 0 || pct > 100) throw new Error('Discount must be 0–100%.');
+  return store.transaction(() => {
+    const pr = priceServices(lines, pct);
+    const id = store.nextId('opBills', `OB-${yearOf()}-`, 5);
+    const b = store.insert('opBills', { id, visitId: null, patientId, kind: 'WALKIN', at: now(), businessDate: businessDate(), lines: pr.lines, gross: pr.gross, discountPct: pr.discountPct, discount: pr.discount,
+      roundOff: pr.roundOff, total: pr.total, paid: 0, status: 'UNPAID', createdBy: user.id, requestId: null, cancelled: null,
+      referral: { source: src, doctor: String(referral.doctor || '').trim(), note: String(referral.note || '').trim() } });
+    applyDiscountRule(b, { patientId }, pct, discountReason, user); refreshBill(b);
+    if (b.status !== 'DISCOUNT_PENDING') collect(b, pay, user);
+    audit(user, 'OP_WALKIN_BILLED', 'OP_BILL', b.id, `${p.uhid} · ${lines.length} service(s) · ₹${b.total}`);
+    return b;
+  });
+}
+/** Cancel a test / service / walk-in bill (Billing). Unpaid → cancelled; paid → refund, approved by the Super Admin unless the user can approve. Consultation fees are refunded by cancelling the visit at Reception. */
+export function cancelOpBill(billId, reason, user) {
+  if (!can('op.bill', user)) throw new Error('You are not allowed to cancel bills.');
+  if (!String(reason || '').trim()) throw new Error('Give a reason for cancelling.');
+  const b = store.get('opBills', billId); if (!b) throw new Error('Bill not found.');
+  if (b.kind === 'CONSULTATION') throw new Error('A consultation fee is refunded by cancelling the visit at Reception.');
+  if (['CANCELLED', 'REFUNDED', 'REFUND_PENDING', 'REFUND_APPROVED'].includes(b.status)) throw new Error('This bill is already cancelled or being refunded.');
+  return store.transaction(() => {
+    const paid = netReceived(b.id); const c = { at: now(), by: user.id, reason: reason.trim() };
+    if (b.status === 'DISCOUNT_PENDING') { const rq = pendingRequestFor(b.id); if (rq) Object.assign(rq, { status: 'REJECTED', decidedBy: user.id, decidedAt: now(), decisionNote: 'Bill cancelled' }); }
+    b.cancelled = c;
+    if (paid > 0) {
+      if (can('hospital.approve', user)) b.status = 'REFUND_APPROVED';
+      else { const rq = createRequest({ type: 'REFUND', source: 'OP', refType: 'OP_BILL', refId: b.id, patientId: b.patientId, base: paid, amount: paid, reason: `${b.id} cancelled — ${reason.trim()}` }, user); b.status = 'REFUND_PENDING'; b.requestId = rq.id; }
+    } else b.status = 'CANCELLED';
+    audit(user, 'OP_BILL_CANCELLED', 'OP_BILL', b.id, reason.trim());
+    return b;
+  });
+}
+
 export function cancelVisit(visitId, reason, user) {
   if (!can('op.cancel', user)) throw new Error('You are not allowed to cancel visits.');
   if (!String(reason || '').trim()) throw new Error('Give a reason for cancelling.');
@@ -260,7 +327,7 @@ export function payOpRefund(billId, mode, user) {
   return store.transaction(() => {
     const amt = netReceived(b.id);
     const orig = store.all('hospitalReceipts').find((r) => r.refId === b.id && r.kind === 'PAYMENT');
-    addReceipt({ kind: 'REFUND', source: 'OP', refType: 'OP_BILL', refId: b.id, patientId: b.patientId, mode: mode || orig?.mode || 'CASH', amount: amt, note: 'Visit cancelled — fee refunded' }, user);
+    addReceipt({ kind: 'REFUND', source: 'OP', refType: 'OP_BILL', refId: b.id, patientId: b.patientId, mode: mode || orig?.mode || 'CASH', amount: amt, note: b.kind === 'CONSULTATION' ? 'Visit cancelled — fee refunded' : `${b.id} cancelled — refunded` }, user);
     b.status = 'REFUNDED'; b.paid = 0; syncOpBillLab(b);
     audit(user, 'OP_REFUND_PAID', 'OP_BILL', b.id, `₹${amt}`);
     return b;

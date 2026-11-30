@@ -2,18 +2,18 @@
   {
     "id": "HCL-2026-0001",
     "businessDate": "2026-11-03",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-03T16:06:00.000Z",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-03T13:04:00.000Z",
     "openingFloat": 2000,
     "expected": {
       "CASH": 2000,
-      "UPI": 15000,
+      "UPI": 25000,
       "CARD": 0,
       "OTHER": 0
     },
     "actual": {
       "CASH": 2000,
-      "UPI": 15000,
+      "UPI": 25000,
       "CARD": 0,
       "OTHER": 0
     },
@@ -21,55 +21,23 @@
     "cashDifference": 0,
     "totals": {
       "receipts": 1,
-      "collected": 15000,
+      "collected": 25000,
       "refunds": 0,
       "op": 0,
-      "deposits": 15000,
-      "settlements": 0
+      "deposits": 25000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-04T04:06:00.000Z"
+    "verifiedAt": "2026-11-04T01:04:00.000Z"
   },
   {
     "id": "HCL-2026-0002",
     "businessDate": "2026-11-04",
     "cashierId": "USR-0005",
-    "submittedAt": "2026-11-04T12:42:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 2000,
-      "UPI": 10000,
-      "CARD": 0,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 2000,
-      "UPI": 10000,
-      "CARD": 0,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 1,
-      "collected": 10000,
-      "refunds": 0,
-      "op": 0,
-      "deposits": 10000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-05T00:42:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0003",
-    "businessDate": "2026-11-05",
-    "cashierId": "USR-0005",
-    "submittedAt": "2026-11-05T13:10:00.000Z",
+    "submittedAt": "2026-11-04T12:58:00.000Z",
     "openingFloat": 2000,
     "expected": {
       "CASH": 2000,
@@ -91,28 +59,63 @@
       "refunds": 0,
       "op": 0,
       "deposits": 5000,
-      "settlements": 0
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-06T01:10:00.000Z"
+    "verifiedAt": "2026-11-05T00:58:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0003",
+    "businessDate": "2026-11-05",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-05T12:37:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 2000,
+      "UPI": 0,
+      "CARD": 10000,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 2000,
+      "UPI": 0,
+      "CARD": 10000,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 1,
+      "collected": 10000,
+      "refunds": 0,
+      "op": 0,
+      "deposits": 10000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-06T00:37:00.000Z"
   },
   {
     "id": "HCL-2026-0004",
     "businessDate": "2026-11-05",
     "cashierId": "USR-0008",
-    "submittedAt": "2026-11-05T16:06:00.000Z",
+    "submittedAt": "2026-11-05T16:13:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 2000,
-      "UPI": 10000,
+      "CASH": 27000,
+      "UPI": 0,
       "CARD": 0,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 2000,
-      "UPI": 10000,
+      "CASH": 27000,
+      "UPI": 0,
       "CARD": 0,
       "OTHER": 0
     },
@@ -120,31 +123,66 @@
     "cashDifference": 0,
     "totals": {
       "receipts": 1,
-      "collected": 10000,
+      "collected": 25000,
       "refunds": 0,
       "op": 0,
-      "deposits": 10000,
-      "settlements": 0
+      "deposits": 25000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-06T04:06:00.000Z"
+    "verifiedAt": "2026-11-06T04:13:00.000Z"
   },
   {
     "id": "HCL-2026-0005",
     "businessDate": "2026-11-06",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-06T16:06:00.000Z",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-06T13:00:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 12000,
+      "CASH": 2000,
+      "UPI": 5000,
+      "CARD": 0,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 2000,
+      "UPI": 5000,
+      "CARD": 0,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 1,
+      "collected": 5000,
+      "refunds": 0,
+      "op": 0,
+      "deposits": 5000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-07T01:00:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0006",
+    "businessDate": "2026-11-06",
+    "cashierId": "USR-0008",
+    "submittedAt": "2026-11-06T15:45:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 7000,
       "UPI": 0,
       "CARD": 0,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 12000,
+      "CASH": 7000,
       "UPI": 0,
       "CARD": 0,
       "OTHER": 0
@@ -153,32 +191,33 @@
     "cashDifference": 0,
     "totals": {
       "receipts": 1,
-      "collected": 10000,
+      "collected": 5000,
       "refunds": 0,
       "op": 0,
-      "deposits": 10000,
-      "settlements": 0
+      "deposits": 5000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-07T04:06:00.000Z"
+    "verifiedAt": "2026-11-07T03:45:00.000Z"
   },
   {
-    "id": "HCL-2026-0006",
+    "id": "HCL-2026-0007",
     "businessDate": "2026-11-07",
     "cashierId": "USR-0005",
     "submittedAt": "2026-11-07T12:43:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 2000,
-      "UPI": 15000,
+      "CASH": 7000,
+      "UPI": 0,
       "CARD": 0,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 2000,
-      "UPI": 15000,
+      "CASH": 7000,
+      "UPI": 0,
       "CARD": 0,
       "OTHER": 0
     },
@@ -186,11 +225,12 @@
     "cashDifference": 0,
     "totals": {
       "receipts": 1,
-      "collected": 15000,
+      "collected": 5000,
       "refunds": 0,
       "op": 0,
-      "deposits": 15000,
-      "settlements": 0
+      "deposits": 5000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
@@ -198,43 +238,78 @@
     "verifiedAt": "2026-11-08T00:43:00.000Z"
   },
   {
-    "id": "HCL-2026-0007",
+    "id": "HCL-2026-0008",
     "businessDate": "2026-11-07",
     "cashierId": "USR-0008",
-    "submittedAt": "2026-11-07T16:14:00.000Z",
+    "submittedAt": "2026-11-07T15:53:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 2000,
-      "UPI": 17154,
+      "CASH": 7000,
+      "UPI": 0,
       "CARD": 0,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 2000,
-      "UPI": 17154,
+      "CASH": 7000,
+      "UPI": 0,
       "CARD": 0,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
-      "receipts": 2,
-      "collected": 17154,
+      "receipts": 1,
+      "collected": 5000,
       "refunds": 0,
       "op": 0,
-      "deposits": 10000,
-      "settlements": 7154
+      "deposits": 5000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-08T04:14:00.000Z"
+    "verifiedAt": "2026-11-08T03:53:00.000Z"
   },
   {
-    "id": "HCL-2026-0008",
+    "id": "HCL-2026-0009",
     "businessDate": "2026-11-08",
     "cashierId": "USR-0005",
-    "submittedAt": "2026-11-08T13:10:00.000Z",
+    "submittedAt": "2026-11-08T13:07:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 2000,
+      "UPI": 15000,
+      "CARD": 0,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 2000,
+      "UPI": 15000,
+      "CARD": 0,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 1,
+      "collected": 15000,
+      "refunds": 0,
+      "op": 0,
+      "deposits": 15000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-09T01:07:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0010",
+    "businessDate": "2026-11-09",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-09T13:14:00.000Z",
     "openingFloat": 2000,
     "expected": {
       "CASH": 2000,
@@ -256,61 +331,97 @@
       "refunds": 0,
       "op": 0,
       "deposits": 5000,
-      "settlements": 0
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-09T01:10:00.000Z"
+    "verifiedAt": "2026-11-10T01:14:00.000Z"
   },
   {
-    "id": "HCL-2026-0009",
+    "id": "HCL-2026-0011",
     "businessDate": "2026-11-09",
     "cashierId": "USR-0008",
-    "submittedAt": "2026-11-09T16:09:00.000Z",
+    "submittedAt": "2026-11-09T16:17:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 2000,
-      "UPI": 15000,
+      "CASH": 12000,
+      "UPI": 0,
       "CARD": 0,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 2000,
-      "UPI": 15000,
+      "CASH": 12000,
+      "UPI": 0,
       "CARD": 0,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
-      "receipts": 2,
-      "collected": 15000,
+      "receipts": 1,
+      "collected": 10000,
       "refunds": 0,
       "op": 0,
-      "deposits": 15000,
-      "settlements": 0
+      "deposits": 10000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-10T04:09:00.000Z"
+    "verifiedAt": "2026-11-10T04:17:00.000Z"
   },
   {
-    "id": "HCL-2026-0010",
+    "id": "HCL-2026-0012",
     "businessDate": "2026-11-10",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-10T16:12:00.000Z",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-10T12:53:00.000Z",
     "openingFloat": 2000,
     "expected": {
       "CASH": 2000,
-      "UPI": 41061,
+      "UPI": 10000,
       "CARD": 0,
       "OTHER": 0
     },
     "actual": {
       "CASH": 2000,
-      "UPI": 41061,
+      "UPI": 10000,
+      "CARD": 0,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 1,
+      "collected": 10000,
+      "refunds": 0,
+      "op": 0,
+      "deposits": 10000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-11T00:53:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0013",
+    "businessDate": "2026-11-10",
+    "cashierId": "USR-0008",
+    "submittedAt": "2026-11-10T15:37:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 12556,
+      "UPI": 3754,
+      "CARD": 0,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 12556,
+      "UPI": 3754,
       "CARD": 0,
       "OTHER": 0
     },
@@ -318,65 +429,101 @@
     "cashDifference": 0,
     "totals": {
       "receipts": 3,
-      "collected": 41061,
+      "collected": 14310,
       "refunds": 0,
       "op": 0,
-      "deposits": 5000,
-      "settlements": 36061
+      "deposits": 10000,
+      "settlements": 4310,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-11T04:12:00.000Z"
+    "verifiedAt": "2026-11-11T03:37:00.000Z"
   },
   {
-    "id": "HCL-2026-0011",
+    "id": "HCL-2026-0014",
     "businessDate": "2026-11-11",
     "cashierId": "USR-0005",
-    "submittedAt": "2026-11-11T12:47:00.000Z",
+    "submittedAt": "2026-11-11T13:18:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 7680,
-      "UPI": 3900,
+      "CASH": 8300,
+      "UPI": 48100,
       "CARD": 500,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 7680,
-      "UPI": 3900,
+      "CASH": 8300,
+      "UPI": 48100,
       "CARD": 500,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
-      "receipts": 17,
-      "collected": 10080,
+      "receipts": 25,
+      "collected": 54900,
       "refunds": 0,
-      "op": 10080,
-      "deposits": 0,
-      "settlements": 0
+      "op": 9900,
+      "deposits": 45000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-12T00:47:00.000Z"
+    "verifiedAt": "2026-11-12T01:18:00.000Z"
   },
   {
-    "id": "HCL-2026-0012",
+    "id": "HCL-2026-0015",
     "businessDate": "2026-11-11",
     "cashierId": "USR-0008",
-    "submittedAt": "2026-11-11T16:14:00.000Z",
+    "submittedAt": "2026-11-11T16:06:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 16350,
-      "UPI": 23950,
+      "CASH": 7637,
+      "UPI": -19512,
       "CARD": 0,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 16350,
-      "UPI": 23950,
+      "CASH": 7637,
+      "UPI": -19512,
+      "CARD": 0,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 12,
+      "collected": 13480,
+      "refunds": 27355,
+      "op": 8480,
+      "deposits": 5000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-12T04:06:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0016",
+    "businessDate": "2026-11-12",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-12T13:12:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 11000,
+      "UPI": 13700,
+      "CARD": 0,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 11000,
+      "UPI": 13700,
       "CARD": 0,
       "OTHER": 0
     },
@@ -384,230 +531,237 @@
     "cashDifference": 0,
     "totals": {
       "receipts": 20,
-      "collected": 38300,
+      "collected": 22700,
       "refunds": 0,
-      "op": 8300,
-      "deposits": 30000,
-      "settlements": 0
+      "op": 7700,
+      "deposits": 15000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-12T04:14:00.000Z"
+    "verifiedAt": "2026-11-13T01:12:00.000Z"
   },
   {
-    "id": "HCL-2026-0013",
+    "id": "HCL-2026-0017",
     "businessDate": "2026-11-12",
-    "cashierId": "USR-0005",
-    "submittedAt": "2026-11-12T13:05:00.000Z",
+    "cashierId": "USR-0008",
+    "submittedAt": "2026-11-12T16:18:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 10000,
-      "UPI": 3900,
+      "CASH": 16900,
+      "UPI": 36287,
       "CARD": 1150,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 10000,
-      "UPI": 3900,
+      "CASH": 16900,
+      "UPI": 36287,
       "CARD": 1150,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 22,
-      "collected": 13050,
-      "refunds": 0,
-      "op": 13050,
-      "deposits": 0,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-13T01:05:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0014",
-    "businessDate": "2026-11-12",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-12T16:07:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 4952,
-      "UPI": 8200,
-      "CARD": 0,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 4952,
-      "UPI": 8200,
-      "CARD": 0,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 9,
-      "collected": 11152,
-      "refunds": 0,
-      "op": 4100,
-      "deposits": 5000,
-      "settlements": 2052
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-13T04:07:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0015",
-    "businessDate": "2026-11-13",
-    "cashierId": "USR-0005",
-    "submittedAt": "2026-11-13T12:35:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 7380,
-      "UPI": 10050,
-      "CARD": 900,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 7380,
-      "UPI": 10050,
-      "CARD": 900,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 19,
-      "collected": 16330,
-      "refunds": 0,
-      "op": 11330,
-      "deposits": 5000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-14T00:35:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0016",
-    "businessDate": "2026-11-13",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-13T15:36:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 33500,
-      "UPI": 28900,
-      "CARD": 0,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 33500,
-      "UPI": 28900,
-      "CARD": 0,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
       "receipts": 15,
-      "collected": 60400,
+      "collected": 52337,
       "refunds": 0,
-      "op": 5400,
-      "deposits": 55000,
-      "settlements": 0
+      "op": 9450,
+      "deposits": 10000,
+      "settlements": 32887,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-14T03:36:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0017",
-    "businessDate": "2026-11-14",
-    "cashierId": "USR-0005",
-    "submittedAt": "2026-11-14T13:13:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 7000,
-      "UPI": 9800,
-      "CARD": 2880,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 7000,
-      "UPI": 9800,
-      "CARD": 2880,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 18,
-      "collected": 17680,
-      "refunds": 0,
-      "op": 12680,
-      "deposits": 5000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-15T01:13:00.000Z"
+    "verifiedAt": "2026-11-13T04:18:00.000Z"
   },
   {
     "id": "HCL-2026-0018",
-    "businessDate": "2026-11-14",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-14T16:04:00.000Z",
+    "businessDate": "2026-11-13",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-13T12:46:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 11557,
-      "UPI": 11650,
-      "CARD": 300,
+      "CASH": 5100,
+      "UPI": 7200,
+      "CARD": 500,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 11557,
-      "UPI": 11650,
-      "CARD": 300,
+      "CASH": 5100,
+      "UPI": 7200,
+      "CARD": 500,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
-      "receipts": 11,
-      "collected": 25521,
-      "refunds": 4014,
-      "op": 4300,
-      "deposits": 20000,
-      "settlements": 1221
+      "receipts": 14,
+      "collected": 10800,
+      "refunds": 0,
+      "op": 5800,
+      "deposits": 5000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-15T04:04:00.000Z"
+    "verifiedAt": "2026-11-14T00:46:00.000Z"
   },
   {
     "id": "HCL-2026-0019",
+    "businessDate": "2026-11-13",
+    "cashierId": "USR-0008",
+    "submittedAt": "2026-11-13T15:49:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 5480,
+      "UPI": 41750,
+      "CARD": 150,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 5480,
+      "UPI": 41750,
+      "CARD": 150,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 16,
+      "collected": 45380,
+      "refunds": 0,
+      "op": 10380,
+      "deposits": 35000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-14T03:49:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0020",
+    "businessDate": "2026-11-14",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-14T12:48:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 25250,
+      "UPI": 550,
+      "CARD": 750,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 25250,
+      "UPI": 550,
+      "CARD": 750,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 14,
+      "collected": 24550,
+      "refunds": 0,
+      "op": 4550,
+      "deposits": 20000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-15T00:48:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0021",
+    "businessDate": "2026-11-14",
+    "cashierId": "USR-0008",
+    "submittedAt": "2026-11-14T16:17:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 10050,
+      "UPI": 2950,
+      "CARD": 150,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 10050,
+      "UPI": 2950,
+      "CARD": 150,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 13,
+      "collected": 11150,
+      "refunds": 0,
+      "op": 11150,
+      "deposits": 0,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-15T04:17:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0022",
     "businessDate": "2026-11-15",
     "cashierId": "USR-0005",
-    "submittedAt": "2026-11-15T13:13:00.000Z",
+    "submittedAt": "2026-11-15T13:03:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 7000,
+      "UPI": 30000,
+      "CARD": 0,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 7000,
+      "UPI": 30000,
+      "CARD": 0,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 3,
+      "collected": 35000,
+      "refunds": 0,
+      "op": 0,
+      "deposits": 35000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-16T01:03:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0023",
+    "businessDate": "2026-11-15",
+    "cashierId": "USR-0008",
+    "submittedAt": "2026-11-15T15:58:00.000Z",
     "openingFloat": 2000,
     "expected": {
       "CASH": 2000,
-      "UPI": 5000,
+      "UPI": 8843,
       "CARD": 0,
       "OTHER": 0
     },
     "actual": {
       "CASH": 2000,
-      "UPI": 5000,
+      "UPI": 8843,
       "CARD": 0,
       "OTHER": 0
     },
@@ -615,374 +769,352 @@
     "cashDifference": 0,
     "totals": {
       "receipts": 1,
-      "collected": 5000,
+      "collected": 8843,
       "refunds": 0,
       "op": 0,
-      "deposits": 5000,
-      "settlements": 0
+      "deposits": 0,
+      "settlements": 8843,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-16T01:13:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0020",
-    "businessDate": "2026-11-15",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-15T15:50:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 89844,
-      "UPI": 23214,
-      "CARD": 0,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 89844,
-      "UPI": 23214,
-      "CARD": 0,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 6,
-      "collected": 116858,
-      "refunds": 5800,
-      "op": 0,
-      "deposits": 90000,
-      "settlements": 26858
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-16T03:50:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0021",
-    "businessDate": "2026-11-16",
-    "cashierId": "USR-0005",
-    "submittedAt": "2026-11-16T12:53:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 11800,
-      "UPI": 14400,
-      "CARD": 500,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 11800,
-      "UPI": 14400,
-      "CARD": 500,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 17,
-      "collected": 24700,
-      "refunds": 0,
-      "op": 9700,
-      "deposits": 15000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-17T00:53:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0022",
-    "businessDate": "2026-11-16",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-16T16:09:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 2786.4,
-      "UPI": 730,
-      "CARD": 11600,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 2786.4,
-      "UPI": 730,
-      "CARD": 11600,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 12,
-      "collected": 15080,
-      "refunds": 1963.6,
-      "op": 5080,
-      "deposits": 10000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-17T04:09:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0023",
-    "businessDate": "2026-11-17",
-    "cashierId": "USR-0005",
-    "submittedAt": "2026-11-17T12:58:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 10250,
-      "UPI": 2380,
-      "CARD": 1650,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 10250,
-      "UPI": 2380,
-      "CARD": 1650,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 14,
-      "collected": 12280,
-      "refunds": 0,
-      "op": 7280,
-      "deposits": 5000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-18T00:58:00.000Z"
+    "verifiedAt": "2026-11-16T03:58:00.000Z"
   },
   {
     "id": "HCL-2026-0024",
-    "businessDate": "2026-11-17",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-17T15:47:00.000Z",
+    "businessDate": "2026-11-16",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-16T13:17:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 45189,
-      "UPI": 39503,
-      "CARD": 450,
+      "CASH": 31700,
+      "UPI": 17050,
+      "CARD": 650,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 45189,
-      "UPI": 39503,
-      "CARD": 450,
+      "CASH": 31700,
+      "UPI": 17050,
+      "CARD": 650,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
-      "receipts": 16,
-      "collected": 87490,
-      "refunds": 4348,
-      "op": 6050,
-      "deposits": 55000,
-      "settlements": 26440
+      "receipts": 22,
+      "collected": 47400,
+      "refunds": 0,
+      "op": 7400,
+      "deposits": 40000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
     "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-18T03:47:00.000Z"
+    "verifiedAt": "2026-11-17T01:17:00.000Z"
   },
   {
     "id": "HCL-2026-0025",
-    "businessDate": "2026-11-18",
-    "cashierId": "USR-0005",
-    "submittedAt": "2026-11-18T12:43:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 10750,
-      "UPI": 8250,
-      "CARD": 800,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 10750,
-      "UPI": 8250,
-      "CARD": 800,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 19,
-      "collected": 18050,
-      "refunds": 250,
-      "op": 13050,
-      "deposits": 5000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-19T00:43:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0026",
-    "businessDate": "2026-11-18",
+    "businessDate": "2026-11-16",
     "cashierId": "USR-0008",
-    "submittedAt": "2026-11-18T16:12:00.000Z",
+    "submittedAt": "2026-11-16T15:45:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 39980,
-      "UPI": 35500,
-      "CARD": 0,
+      "CASH": 12104,
+      "UPI": 15500,
+      "CARD": 1950,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 39980,
-      "UPI": 35500,
-      "CARD": 0,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 11,
-      "collected": 73480,
-      "refunds": 0,
-      "op": 3480,
-      "deposits": 70000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-19T04:12:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0027",
-    "businessDate": "2026-11-19",
-    "cashierId": "USR-0005",
-    "submittedAt": "2026-11-19T13:07:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 25850,
-      "UPI": 1680,
-      "CARD": 1400,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 25850,
-      "UPI": 1680,
-      "CARD": 1400,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 16,
-      "collected": 27330,
-      "refunds": 400,
-      "op": 7330,
-      "deposits": 20000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-20T01:07:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0028",
-    "businessDate": "2026-11-19",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-19T15:55:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": -323,
-      "UPI": -38758,
-      "CARD": 0,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": -323,
-      "UPI": -38758,
-      "CARD": 0,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 9,
-      "collected": 12600,
-      "refunds": 53681,
-      "op": 2600,
-      "deposits": 10000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-20T03:55:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0029",
-    "businessDate": "2026-11-20",
-    "cashierId": "USR-0005",
-    "submittedAt": "2026-11-20T12:36:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 6450,
-      "UPI": 17300,
-      "CARD": 250,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 6450,
-      "UPI": 17300,
-      "CARD": 250,
-      "OTHER": 0
-    },
-    "difference": 0,
-    "cashDifference": 0,
-    "totals": {
-      "receipts": 19,
-      "collected": 22000,
-      "refunds": 0,
-      "op": 12000,
-      "deposits": 10000,
-      "settlements": 0
-    },
-    "remarks": "Counter balanced.",
-    "status": "VERIFIED",
-    "verifiedBy": "USR-0003",
-    "verifiedAt": "2026-11-21T00:36:00.000Z"
-  },
-  {
-    "id": "HCL-2026-0030",
-    "businessDate": "2026-11-20",
-    "cashierId": "USR-0008",
-    "submittedAt": "2026-11-20T16:03:00.000Z",
-    "openingFloat": 2000,
-    "expected": {
-      "CASH": 36100,
-      "UPI": 40900,
-      "CARD": 10300,
-      "OTHER": 0
-    },
-    "actual": {
-      "CASH": 36100,
-      "UPI": 40900,
-      "CARD": 10300,
+      "CASH": 12104,
+      "UPI": 15500,
+      "CARD": 1950,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
       "receipts": 15,
-      "collected": 85300,
+      "collected": 27554,
       "refunds": 0,
-      "op": 5300,
-      "deposits": 80000,
-      "settlements": 0
+      "op": 12450,
+      "deposits": 15000,
+      "settlements": 104,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-17T03:45:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0026",
+    "businessDate": "2026-11-17",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-17T13:19:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 5650,
+      "UPI": 11900,
+      "CARD": 500,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 5650,
+      "UPI": 11900,
+      "CARD": 500,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 18,
+      "collected": 16050,
+      "refunds": 0,
+      "op": 6050,
+      "deposits": 10000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-18T01:19:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0027",
+    "businessDate": "2026-11-17",
+    "cashierId": "USR-0008",
+    "submittedAt": "2026-11-17T15:36:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 61708,
+      "UPI": 13100,
+      "CARD": 480,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 61708,
+      "UPI": 13100,
+      "CARD": 480,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 16,
+      "collected": 85415,
+      "refunds": 12127,
+      "op": 9480,
+      "deposits": 35000,
+      "settlements": 40935,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-18T03:36:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0028",
+    "businessDate": "2026-11-18",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-18T12:44:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 33450,
+      "UPI": 15250,
+      "CARD": 3100,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 33450,
+      "UPI": 15250,
+      "CARD": 3100,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 17,
+      "collected": 49800,
+      "refunds": 0,
+      "op": 4800,
+      "deposits": 45000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-19T00:44:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0029",
+    "businessDate": "2026-11-18",
+    "cashierId": "USR-0008",
+    "submittedAt": "2026-11-18T15:46:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": -8788,
+      "UPI": 30028,
+      "CARD": 3050,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": -8788,
+      "UPI": 30028,
+      "CARD": 3050,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 16,
+      "collected": 50678,
+      "refunds": 28388,
+      "op": 9730,
+      "deposits": 40000,
+      "settlements": 948,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-19T03:46:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0030",
+    "businessDate": "2026-11-19",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-19T13:09:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 9200,
+      "UPI": 36900,
+      "CARD": 5000,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 9200,
+      "UPI": 36900,
+      "CARD": 5000,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 17,
+      "collected": 49100,
+      "refunds": 0,
+      "op": 4100,
+      "deposits": 45000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-20T01:09:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0031",
+    "businessDate": "2026-11-19",
+    "cashierId": "USR-0008",
+    "submittedAt": "2026-11-19T16:08:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 13195,
+      "UPI": 2500,
+      "CARD": 1200,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 13195,
+      "UPI": 2500,
+      "CARD": 1200,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 15,
+      "collected": 19930,
+      "refunds": 5035,
+      "op": 9930,
+      "deposits": 10000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-20T04:08:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0032",
+    "businessDate": "2026-11-20",
+    "cashierId": "USR-0005",
+    "submittedAt": "2026-11-20T12:46:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 11000,
+      "UPI": 42400,
+      "CARD": 5500,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 11000,
+      "UPI": 42400,
+      "CARD": 5500,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 23,
+      "collected": 56900,
+      "refunds": 0,
+      "op": 6900,
+      "deposits": 50000,
+      "settlements": 0,
+      "interim": 0
+    },
+    "remarks": "Counter balanced.",
+    "status": "VERIFIED",
+    "verifiedBy": "USR-0003",
+    "verifiedAt": "2026-11-21T00:46:00.000Z"
+  },
+  {
+    "id": "HCL-2026-0033",
+    "businessDate": "2026-11-20",
+    "cashierId": "USR-0008",
+    "submittedAt": "2026-11-20T16:03:00.000Z",
+    "openingFloat": 2000,
+    "expected": {
+      "CASH": 54303,
+      "UPI": -5229,
+      "CARD": 1650,
+      "OTHER": 0
+    },
+    "actual": {
+      "CASH": 54303,
+      "UPI": -5229,
+      "CARD": 1650,
+      "OTHER": 0
+    },
+    "difference": 0,
+    "cashDifference": 0,
+    "totals": {
+      "receipts": 16,
+      "collected": 84948,
+      "refunds": 36224,
+      "op": 8200,
+      "deposits": 35000,
+      "settlements": 41748,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "VERIFIED",
@@ -990,32 +1122,33 @@
     "verifiedAt": "2026-11-21T04:03:00.000Z"
   },
   {
-    "id": "HCL-2026-0031",
+    "id": "HCL-2026-0034",
     "businessDate": "2026-11-21",
     "cashierId": "USR-0005",
-    "submittedAt": "2026-11-21T12:52:00.000Z",
+    "submittedAt": "2026-11-21T13:00:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": 6550,
-      "UPI": 70700,
-      "CARD": 480,
+      "CASH": 34300,
+      "UPI": 3900,
+      "CARD": 400,
       "OTHER": 0
     },
     "actual": {
-      "CASH": 6550,
-      "UPI": 70700,
-      "CARD": 480,
+      "CASH": 34300,
+      "UPI": 3900,
+      "CARD": 400,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
-      "receipts": 25,
-      "collected": 75980,
-      "refunds": 250,
-      "op": 10980,
-      "deposits": 65000,
-      "settlements": 0
+      "receipts": 16,
+      "collected": 37100,
+      "refunds": 500,
+      "op": 5100,
+      "deposits": 32000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "SUBMITTED",
@@ -1023,32 +1156,33 @@
     "verifiedAt": null
   },
   {
-    "id": "HCL-2026-0032",
+    "id": "HCL-2026-0035",
     "businessDate": "2026-11-21",
     "cashierId": "USR-0008",
-    "submittedAt": "2026-11-21T15:38:00.000Z",
+    "submittedAt": "2026-11-21T15:54:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": -26862,
-      "UPI": 2985,
-      "CARD": 0,
+      "CASH": 3210,
+      "UPI": 36900,
+      "CARD": 850,
       "OTHER": 0
     },
     "actual": {
-      "CASH": -26862,
-      "UPI": 2985,
-      "CARD": 0,
+      "CASH": 3210,
+      "UPI": 36900,
+      "CARD": 850,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
-      "receipts": 7,
-      "collected": 21650,
-      "refunds": 47527,
-      "op": 1650,
-      "deposits": 20000,
-      "settlements": 0
+      "receipts": 17,
+      "collected": 60228,
+      "refunds": 21268,
+      "op": 11450,
+      "deposits": 40000,
+      "settlements": 8778,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "SUBMITTED",
@@ -1056,32 +1190,33 @@
     "verifiedAt": null
   },
   {
-    "id": "HCL-2026-0033",
+    "id": "HCL-2026-0036",
     "businessDate": "2026-11-22",
     "cashierId": "USR-0005",
-    "submittedAt": "2026-11-22T13:10:00.000Z",
+    "submittedAt": "2026-11-22T12:57:00.000Z",
     "openingFloat": 2000,
     "expected": {
       "CASH": 2000,
-      "UPI": 10000,
-      "CARD": 40000,
+      "UPI": 20000,
+      "CARD": 0,
       "OTHER": 0
     },
     "actual": {
       "CASH": 2000,
-      "UPI": 10000,
-      "CARD": 40000,
+      "UPI": 20000,
+      "CARD": 0,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
       "receipts": 4,
-      "collected": 50000,
+      "collected": 20000,
       "refunds": 0,
       "op": 0,
-      "deposits": 50000,
-      "settlements": 0
+      "deposits": 20000,
+      "settlements": 0,
+      "interim": 0
     },
     "remarks": "Counter balanced.",
     "status": "SUBMITTED",
@@ -1089,32 +1224,33 @@
     "verifiedAt": null
   },
   {
-    "id": "HCL-2026-0034",
+    "id": "HCL-2026-0037",
     "businessDate": "2026-11-22",
     "cashierId": "USR-0008",
     "submittedAt": "2026-11-22T15:47:00.000Z",
     "openingFloat": 2000,
     "expected": {
-      "CASH": -6603,
-      "UPI": -1976,
-      "CARD": 1381,
+      "CASH": 2978,
+      "UPI": 40781,
+      "CARD": 400,
       "OTHER": 0
     },
     "actual": {
-      "CASH": -6603,
-      "UPI": -1976,
-      "CARD": 1381,
+      "CASH": 2978,
+      "UPI": 40781,
+      "CARD": 400,
       "OTHER": 0
     },
     "difference": 0,
     "cashDifference": 0,
     "totals": {
-      "receipts": 6,
-      "collected": 28653,
-      "refunds": 37851,
-      "op": 0,
-      "deposits": 22000,
-      "settlements": 6653
+      "receipts": 8,
+      "collected": 76779,
+      "refunds": 34620,
+      "op": 400,
+      "deposits": 45000,
+      "settlements": 30598,
+      "interim": 781
     },
     "remarks": "Counter balanced.",
     "status": "SUBMITTED",

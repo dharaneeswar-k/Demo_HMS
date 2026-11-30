@@ -19,7 +19,7 @@ Chart.js, Lucide icons and the Inter font load from CDNs; the app still works of
 | Username | Role | What they do |
 |---|---|---|
 | `owner` | Super Admin | Management dashboard, approvals (discount, credit, cancellations, kit / stock shortages, discharge summaries), setup, users, audit |
-| `reception` | Reception (morning) | Registers patients, OP visits & tokens, admissions & deposits, **Hospital Bill** (lab, ECG, injection, nebulization, other services, packages), collects balances, shift & handover |
+| `reception` | Reception (morning) | Registers patients + one-time registration fee, OP visits & tokens + consultation fee, IP admission + initial deposit, **Hospital Bill** (lab, ECG, injection, nebulization, other services, packages), own cash counter, shift & handover |
 | `saranya` | Reception (evening) | Same as reception — receives the morning cash handover |
 | `pharmacy`, `ravi` | Pharmacy | Pharmacy sale, raises returns / cancellations / discount requests, daily stock count, counter closing, shift, asks the store. Approves nothing; no Reports |
 | `store` | Store | Supplier receipts (CSV / Excel import, all 4 item types), **Store → Pharmacy** and **Store → Lab** (bulk transfer, requests, history), requests from any place, Store Log, raises stock corrections (Admin / Owner approve). No Reports. |
@@ -28,8 +28,8 @@ Chart.js, Lucide icons and the Inter font load from CDNs; the app still works of
 | `mrd` | MRD | Medical records, ICD-10 coding & filing, discharge summaries, file retrieval register |
 | `admin` | Admin | **Lab Test Master**: add / edit / stop lab tests, prices, normal ranges and kits (the Super Admin can too); read-only lab reports, bills, audit log; **approves** stock corrections and pharmacy refunds, cancellations, discounts, closings and stock counts (Approvals page) |
 | `doctor`  | Doctor (Dr. A. Ravichandran)| Own OP queue, case sheet & prescription, IP rounds, discharge & discharge summary |
-| `nurse`   | Nurse                      | Vitals, nursing notes, ward indents, bed transfers & housekeeping, nursing clearance |
-| `billing` | Billing                    | OP bills, deposits, IP charges, final bill & settlement, Insurance / TPA desk, cash closing |
+| `nurse`   | Nurse                      | Vitals Queue (OP vitals), nursing notes, ward indents, bed transfers & housekeeping, nursing clearance, ward lab orders |
+| `billing` | Billing                    | Billing Dashboard & Desk: OP test / service payments, walk-in service bills, additional deposits, IP interim and final bills, refunds, Insurance / TPA, Bill Register, own cash counter |
 
 The login screen does not list these accounts. To restore the original data, the owner uses **Settings → Data & Backup → Restore initial data**.
 
@@ -39,8 +39,8 @@ The login screen does not list these accounts. To restore the original data, the
 
 | BRD module | Status |
 |---|---|
-| 01 Patient Management | Done — registration, Patient ID, duplicate check, patient card. The profile timeline shows pharmacy & hospital bills, lab reports, services, packages, admissions, OP visits and IP admissions. OP / IP visits join when modules 02 / 03 are built. |
-| 02 OP Management | Done — OP visit & token per doctor, free follow-up / revisit / emergency rules, vitals, doctor queue, case sheet & prescription, investigations billing, cancellation & refund, token display, OP register. |
+| 01 Patient Management | Done — registration with one-time registration fee, unique Patient ID (`NH-UH-…`), duplicate check, patient card with barcode. The profile timeline shows pharmacy & hospital bills, lab reports, services, packages, OP visits and admissions. |
+| 02 OP Management | Done — OP visit & token per doctor, one-time registration fee, 48-hour free return per department / revisit / emergency rules, nurse Vitals Queue (optional), doctor queue, case sheet & prescription, investigations billing (reach the lab), cancellation & refund, token display, OP register. |
 | 03 IP Management | Done — bed board, admission wizard, transfers, deposits, auto bed & nursing charges, services, ward indents (pharmacy issue / return), rounds & nursing notes, Insurance / TPA pre-auth & claims, discharge clearances, summary, final bill & settlement. |
 | 04 Pharmacy | Done — see `docs/PHARMACY_MODULE_SPECIFICATION.md`. Sale from the pharmacy shelf, 10% discount lock, returns, cancellations, daily stock count, counter closing; approvals by Admin / Owner. |
 | 05 Store | Done — see `docs/STORE_MODULE_SPECIFICATION.md`. Receipts with documents and CSV / Excel import, Store → Pharmacy / Lab desks, place requests, Store Log, corrections approved by Admin / Owner. |
@@ -77,7 +77,7 @@ The login screen does not list these accounts. To restore the original data, the
 
 ```
 index.html
-assets/css/        styles.css (tokens, layout) · components.css · responsive.css (+ print)
+assets/css/        styles.css (tokens, layout) · components.css · responsive.css (+ print) · theme.css (design system v2, light / dark) · ui-components.css (summary cards, workbench, tabs)
 assets/js/
   app.js           bootstrap, login, shell (sidebar/header/search/notifications), routing
   router.js        hash routes + permission guards
@@ -137,40 +137,62 @@ Navigation: **Billing · Pharmacy → Pharmacy Sale · Pharmacy Bills · Sales R
 
 ## Documentation
 
-- [Laboratory module specification](docs/LAB_MODULE_SPECIFICATION.md) — full build reference for the production lab module (flows, rules, data model, APIs, WhatsApp design, test cases).
-- [Design system](docs/DESIGN_SYSTEM.md) — the one look every module uses (`assets/css/theme.css`): tokens, building blocks, do / don't.
-- [Lab phase 2 specification](docs/LAB_PHASE2_SPECIFICATION.md) — designed flows for the 12 phase 2 items (ranges, critical call log, QC, analyser, send-out, home collection, microbiology, histopathology, blood bank, portal, Tamil, token audio), built in the demo on JSON and logged in its change log.
-- [Lab compliance & audit review](docs/LAB_COMPLIANCE_AUDIT.md) — Indian laws and standards that apply to the lab (TN CEA, NMC, HIV Act, TB notification, DPDP, EHR standards, NABL), gap check against the demo, must-fix list (F1–F6, now built — spec §38) and audit-trail assessment.
-- [Lab tests](tests/README.md) — 116 automated lab tests that run in the browser (`await (await import('./tests/lab.tests.js')).runLabTests()` in the console). Last run: 100 / 100 passed.
+Start at [docs/README.md](docs/README.md) — one index of every document, by module.
+
+| Module | Document |
+|---|---|
+| 01–03 Patients, OP, IP, hospital billing | [OP & IP field guide](docs/OP_IP_FIELD_GUIDE.md) |
+| 04 Pharmacy | [Pharmacy module specification](docs/PHARMACY_MODULE_SPECIFICATION.md) |
+| 05 Central Store | [Store module specification](docs/STORE_MODULE_SPECIFICATION.md) |
+| 06 Laboratory | [Lab specification](docs/LAB_MODULE_SPECIFICATION.md) · [Phase 2](docs/LAB_PHASE2_SPECIFICATION.md) · [Compliance review](docs/LAB_COMPLIANCE_AUDIT.md) |
+| All screens | [Design system](docs/DESIGN_SYSTEM.md) |
+| Tests | [tests/README.md](tests/README.md) — 116 lab, 92 store and 21 pharmacy tests that run in the browser |
+
 ## Modules 2 & 3 — Outpatient (OP) and Inpatient (IP)
 
-**OP workflow.** Find / register patient → *New OP Visit* (doctor, visit type worked out automatically, fee collected) → token per doctor per day (`GM-012`) → vitals by the nurse → *Doctor Queue* (emergency first, then token order; skip moves a token back, repeated skips mark a no-show) → case sheet: complaints, history, examination, diagnosis, prescription from the pharmacy list, investigations, advice, follow-up → *Complete* (investigations become an unpaid OP services bill at the counter) or *Advise admission* (front office is notified). Printouts: OP slip with token, prescription, OP receipt. `#/op/display` is a full-screen token board for the waiting area.
+Step-by-step learning guide with swimlanes, status diagrams, ER diagrams and worked billing examples: [`docs/OP_IP_FIELD_GUIDE.md`](docs/OP_IP_FIELD_GUIDE.md).
 
-**IP workflow.** *Admit Patient* (patient & consultant → bed → payer & advance deposit) → admission form, wristband (red border = allergy), deposit receipt → during the stay: rounds (each round posts a consultant-visit charge), vitals / nursing notes, services from the tariff, ward indents (nurse raises → pharmacy issues FEFO → value posts to the bill), ward returns (stock back + bill credit), bed transfers, extra deposits, interim bill → doctor initiates discharge → pharmacy and nursing clearance → doctor finalises the discharge summary → billing makes the final bill (discount rule, payer split) → TPA final approval (insurance) → settle (collect balance or refund excess deposit) → discharge (bed goes to Cleaning; the nurse marks it ready).
+**OP workflow.** Find / register patient → *New OP Visit* (doctor, visit type worked out automatically, fee collected) → OP sheet generated once the fee is paid, token per doctor per day (`GM-012`); only doctors available today can be chosen and only paid visits join the queue → patient's name and token appear on the display; the OP sheet is handed to the attendant at the doctor's room → vitals by the nurse (optional): *Vitals Queue* (`#/op/vitals`) lists fee-paid patients from all doctors, emergency first, then arrival; *Record vitals* saves BP, pulse, temperature, SpO₂, RR, height, weight and GRBS (BMI worked out) and the visit becomes VITALS_DONE; the doctor can still call a patient without vitals → *Doctor Queue* (emergency first, then token order; skip moves a token back, repeated skips mark a no-show) → case sheet: complaints, history, examination, diagnosis, prescription from the pharmacy list, investigations, advice, follow-up → *Complete* (investigations become an unpaid OP services bill at the counter) or *Advise admission* (front office is notified). Printouts: OP sheet with token, prescription, OP receipt (a paid test receipt is shown at the lab). `#/op/display` is a full-screen board showing each doctor's current and next tokens with patient names.
+
+**IP workflow.** Two routes: *OP → IP* (doctor advises admission during the consultation) and *Direct IP* (patient comes straight for admission). *Admit Patient* (patient & consultant → bed → payer & advance deposit) → admission form, wristband (red border = allergy), deposit receipt → during the stay: rounds (each round posts a consultant-visit charge), vitals / nursing notes, services from the tariff, ward indents (nurse raises → pharmacy issues FEFO → value posts to the bill), ward returns (stock back + bill credit), bed transfers, extra deposits, interim bill → doctor initiates discharge → pharmacy and nursing clearance → doctor finalises the discharge summary → billing makes the final bill (discount rule, payer split) → TPA final approval (insurance) → settle (collect balance or refund excess deposit) → discharge (bed goes to Cleaning; the nurse marks it ready).
 
 **Rules implemented**
-- *Free follow-up*: a visit to the same doctor within the doctor's follow-up window (default 7 days) of the last paid visit is free — once per paid visit; otherwise *Revisit* fee; emergency fee for emergency visits.
-- *Bed charges are derived, not posted*: each calendar day is charged at the bed occupied at the end of that day (bed + nursing rate of that category); the discharge day is free before the check-out hour (default 12:00). Frozen in the final bill.
+- *Registration fee* (one time): charged only at a patient's first registration, never again, and kept separate from the consultation fee (its own receipt, source `REG`). The amount is configurable (Super Admin → Doctors, Beds & Tariff → Rules & payers) and ships **unset**; while unset no fee is collected. Registered by a cash role → collected on the registration page; registered by pharmacy or from inside a visit/admission → marked due and collected with the first OP visit or admission (or from the patient profile). Patients registered before the fee was set are never charged.
+- *Consultation fee, 48-hour free return*: a return to the **same department** within 48 hours of the patient's last **paid** consultation in that department has no consultation fee (a free return does not restart the 48 hours). After 48 hours the fee applies: the doctor's revisit fee if the patient has seen that doctor before, otherwise the new-visit fee. Emergency fee for emergency visits. The 48 h is configurable.
+- *Bed charges in 24-hour blocks, derived not posted*: counted from the admission time. Every completed 24 hours = 1 day. Leftover time (or a stay shorter than 24 hours): **up to and including 8 hours = half day, more than 8 hours = full day** (e.g. 24 h + 5 h = 1.5 days, 24 h + 9 h = 2 days, 6 h stay = 0.5 day). Bed transfers: each block is shared between bed categories by the hours spent in each, so no block is charged twice (e.g. 30 h ICU then 20 h ward = ICU 1.25 + ward 1.25 days). Nursing follows the same days. Frozen in the final bill.
 - *Payer split* (`clinical-rules.js`): claimable = net − non-payable items; co-pay % on claimable; insurer / company pays up to the approved amount; the patient pays the rest. Medical consumables and admission / MRD / attender-diet charges are non-payable.
 - *Discounts*: the same 10% staff limit as pharmacy. Above it the OP / IP bill is held and a request goes to the Super Admin (*Billing Approvals* and the main *Approvals* inbox).
-- *OP refunds* of paid fees (cancelled visits) need Super Admin approval; the cashier pays out the approved refund from their own counter.
+- *OP refunds* of paid fees (cancelled visits, cancelled test / walk-in bills) need Super Admin approval; Billing pays out the approved refund from its own counter (Billing Desk → Refunds), in the mode it was paid.
+
+**Reception and Billing (who collects what).** Reception: patient registration and the one-time registration fee, new OP visit and the consultation fee (also a consultation fee left pending by a discount decision), IP admission with the initial deposit, cancelling a waiting visit. Billing: OP test and service payments, walk-in service bills, additional IP deposits, IP interim bills and collections, IP final bills and settlement, refunds, Insurance / TPA. Each cashier closes **their own** hospital cash counter; the Super Admin verifies both. Billing does not register patients, create OP visits or admit.
+
+**Billing screens** (`#/billing…`, Billing and Super Admin):
+- *Billing Dashboard* (`#/billing`) — five worklists at a glance (OP bills to collect, additional deposits, interim bills, final bills, refunds), what needs attention first, today's hospital collections by type, my counter and my receipts. The Billing role's Home shows the same worklists as tiles and to-dos.
+- *Billing Desk* (`#/billing/desk`) — tabs: **OP bills** (tests / services ordered by doctors and walk-in bills with money due; bills waiting for a discount decision), **Deposits** (admitted patients whose running bill is ahead of the deposit by more than the set margin → collect a deposit or make an interim bill), **Interim bills** (open interim bills to collect, and admitted patients owing money with no interim bill yet), **Final bills** (discharges waiting for the final bill, final bills to settle or awaiting TPA), **Refunds** (approved → pay now, waiting for the Super Admin, excess deposit to refund at settlement).
+- *Walk-in Bill* (`#/billing/walkin`) — a **registered** patient who comes only for a service (ECG, injection, dressing, nebulisation, X-ray, a test on an **outside doctor's prescription** — doctor name required, prescription note optional). No visit, no token. Services and rates from the OP tariff; same 10% discount rule; pay now or later from the desk. New patients are sent to Reception first for a Patient ID. Bill page `#/billing/bills/:id` with collect, cancel / refund and reprint.
+- *IP interim bill* — from the Billing Desk or the patient folio (*Interim bill*): a statement of all charges up to now (bed and nursing in 24-hour blocks), the payer's share, the patient's share and what is already paid; the difference is due. Part payments allowed. Payments are IP receipts on the admission, so the final bill counts them and nothing is charged twice. A newer interim bill replaces an open one; the final bill closes any open interim bill. Refused when payments already cover the patient's share (print the *Interim statement* instead).
+- *Bill Register* (`#/billing/bills`) — every bill (consultation, tests & services, walk-in, IP interim, IP final) and every receipt (registration fees, OP payments, deposits, interim payments, settlements, refunds); search by bill / receipt number, patient name, Patient ID or mobile; date range and type filters; CSV export; reprint any bill (`#/billing/print/:id`) or receipt (`#/billing/receipt/:id`).
 - *Money ledger*: OP / IP receipts live in `hospital-receipts.json`, separate from the pharmacy payment ledger, so pharmacy counter closings are unaffected. *Hospital Cash Closing* reconciles OP fees, deposits, settlements and refunds per cashier and day; after closing the cashier cannot take receipts for that date until the Super Admin re-opens it.
 - *Stock*: ward indents and returns go through `createMovement` (`IP_ISSUE` / `IP_RETURN`) from pharmacy stock only; expired / quarantined batches are never issued.
 - *Masters* (`#/clinical/masters`, Super Admin): doctors and fees, service tariff, bed categories and rates, wards & beds, OP / IP / cashier rules, TPAs, insurers and corporate tie-ups.
 
 | File | Purpose |
 |------|---------|
-| `assets/js/clinical-rules.js` | Pure rules shared with the generator: bed-day plan, payer split, service pricing, visit policy, vitals flags |
+| `assets/js/clinical-rules.js` | Pure rules shared with the generator: 24-hour block bed billing, payer split, service pricing, 48-hour visit policy, vitals flags |
 | `assets/js/clinical.js` | Masters lookups, receipt ledger, approval requests, hospital cash closing |
 | `assets/js/op.js` · `ip.js` · `hospital-approvals.js` | OP and IP transactions (one store transaction each), Super Admin decisions |
-| `modules/op-desk.js` · `op-visit.js` · `op-queue.js` | OP Desk, register, token display · new visit, consultation, prints · doctor queue |
+| `modules/op-desk.js` · `op-visit.js` · `op-queue.js` · `op-vitals.js` | OP Desk, register, token display · new visit, consultation, prints, vitals pop-up · doctor queue · nurse Vitals Queue |
 | `modules/ip-beds.js` · `ip-admit.js` · `ip-folio.js` · `ip-indents.js` · `ip-tpa.js` · `ip-discharge.js` | Bed board · admission · IP list & folio · ward indents · insurance desk · discharge & prints |
+| `assets/js/hospital-billing.js` | Billing Desk worklists, dashboard totals, Bill Register rows and search |
+| `modules/billing-desk.js` · `billing-walkin.js` · `billing-register.js` · `billing-actions.js` | Billing Dashboard & Desk · walk-in bill & bill page · Bill Register, bill / interim / receipt prints · collect, cancel / refund, pay refund, interim bill dialogs |
 | `modules/hospital-cash.js` · `clinical-masters.js` · `home-clinical.js` · `clinical-ui.js` | Cash closing & billing approvals · masters · Home for Doctor / Nurse / Billing · shared UI |
-| `assets/css/clinical.css` | OP / IP styles and print layouts |
+| `assets/css/clinical.css` | OP / IP styles and print layouts (screen colours use the design-system tokens, so dark mode works) |
 | `tools/generate-clinical.mjs` | Fictional OP / IP seed data (called from `generate-data.mjs`) |
-| `data/doctors.json`, `departments.json`, `service-tariff.json`, `wards.json`, `beds.json`, `clinical-settings.json`, `op-visits.json`, `op-bills.json`, `ip-admissions.json`, `ip-bed-stays.json`, `ip-charges.json`, `ip-indents.json`, `ip-bills.json`, `hospital-receipts.json`, `hospital-requests.json`, `hospital-closings.json` | Seed data |
+| `data/doctors.json`, `departments.json`, `service-tariff.json`, `wards.json`, `beds.json`, `clinical-settings.json`, `op-visits.json`, `op-bills.json` (consultation, services and walk-in bills), `ip-admissions.json`, `ip-bed-stays.json`, `ip-charges.json`, `ip-indents.json`, `ip-bills.json`, `ip-interim-bills.json`, `hospital-receipts.json`, `hospital-requests.json`, `hospital-closings.json` | Seed data |
 
 **Integration scope.** Insurance / TPA is recorded workflow only — no live connection to insurers or TPAs. Investigations are billed; results come with the Lab module.
+
+**Look and feel.** OP and IP screens use the design system v2 from `feature_d` (see `docs/DESIGN_SYSTEM.md` on `main`): flat cards, summary cards at the top of each page, initials avatars, status pills, module banners and a light / dark switch in the top bar (**Alt+T**). Only the design was brought over; `feature_d`'s Lab, Store, tariff and billing behaviour was not.
 
 ## Backend integration notes
 

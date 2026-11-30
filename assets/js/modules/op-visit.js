@@ -2,9 +2,10 @@
 import { store } from '../data-service.js';
 import { currentUser, can } from '../auth.js';
 import { businessDate } from '../pharmacy-calc.js';
-import { activeDoctors, doctor, doctorName, department, deptName, patient, cbadge, label, doctorWorksOn, servicesFor, service, discountLimit, receiptsFor, modeLabel, pendingRequestFor, doctorForUser } from '../clinical.js';
+import { activeDoctors, doctor, doctorName, department, deptName, patient, cbadge, label, doctorWorksOn, servicesFor, service, discountLimit, receiptsFor, modeLabel, pendingRequestFor, doctorForUser, registrationDue, cs } from '../clinical.js';
 import { createVisit, visitPolicy, doctorQueue, avgConsultMinutes, visit as getVisit, visitBills, opBillDue, opBillPaid, recordVitals, callVisit, skipVisit, backToQueue, saveConsultation, completeVisit,
-  addAddendum, addServicesBill, collectOpBill, cancelVisit, payOpRefund, patientVisits, visitDue } from '../op.js';
+  addAddendum, addServicesBill, collectOpBill, cancelVisit, payOpRefund, patientVisits, visitDue, consultPaid, canCollectOpBill } from '../op.js';
+import { openCancelOp } from './billing-actions.js';
 import { patientAdmissions, activeAdmissionOf } from '../ip.js';
 import { medicineStock } from '../calculations.js';
 import { userName } from '../calculations.js';
@@ -42,7 +43,7 @@ export function renderNew(view, params, query) {
       <div class="col-stack">
         <section class="card"><header class="card-head"><div><h2>${icon('user-round', 'ic-inline')} 1 · Patient</h2><p class="muted small">Find the patient by name, Patient ID or mobile, or scan the patient card. New patients are registered here.</p></div></header>
           <div class="card-body"><div data-search></div><div data-pt class="mt-2"></div></div></section>
-        <section class="card"><header class="card-head"><div><h2>${icon('stethoscope', 'ic-inline')} 2 · Doctor</h2><p class="muted small">Doctors on duty today come first. The fee depends on the visit type.</p></div></header>
+        <section class="card"><header class="card-head"><div><h2>${icon('stethoscope', 'ic-inline')} 2 · Doctor</h2><p class="muted small">Only doctors available today can be chosen. The fee shown is for this patient's visit type.</p></div></header>
           <div class="card-body"><div class="doc-pick" data-docs></div></div></section>
         <section class="card"><header class="card-head"><div><h2>${icon('clipboard-plus', 'ic-inline')} 3 · Visit details</h2></div></header>
           <div class="card-body"><div class="form-grid">
@@ -55,7 +56,7 @@ export function renderNew(view, params, query) {
       <aside><div class="sticky-side"><div class="summary-box"><h3>Fee & payment</h3><div data-fee></div></div>
         <section class="card mt-2"><div class="card-body"><div data-disc></div><div data-pay class="mt-1"></div>
           <button class="btn btn-primary btn-lg btn-block mt-2" data-go>${icon('ticket')}Create visit & issue token</button>
-          <p class="muted small mt-1">${icon('info', 'ic-inline')} Discounts up to ${discountLimit()}% are allowed. Above that the bill is held for Super Admin approval; the token is still issued.</p></div></section></div></aside>
+          <p class="muted small mt-1">${icon('info', 'ic-inline')} The OP sheet is generated once the fee is paid. Discounts up to ${discountLimit()}% are allowed; above that the bill waits for Super Admin approval and the patient joins the queue after paying.</p></div></section></div></aside>
     </div>`;
   const q = (s) => view.querySelector(s);
   patientSearch(q('[data-search]'), { onPick: (p) => { st.patient = p; draw(); } });
@@ -77,8 +78,8 @@ export function renderNew(view, params, query) {
     const today = businessDate();
     const docs = [...activeDoctors()].sort((a, b) => Number(doctorWorksOn(b, today)) - Number(doctorWorksOn(a, today)));
     q('[data-docs]').innerHTML = docs.map((d) => { const qd = doctorQueue(d.id, today); const on = doctorWorksOn(d, today); const pol = st.patient ? visitPolicy(st.patient.id, d.id, st.emergency) : null;
-      return `<button type="button" class="doc-opt ${st.doctorId === d.id ? 'active' : ''} ${on ? '' : 'off'}" data-doc="${d.id}"><span class="doc-av">${esc(department(d.departmentId).code)}</span>
-        <span class="grow"><strong>${esc(d.name)}</strong><small>${esc(deptName(d.departmentId))} · ${esc(d.room)} · ${on ? `${esc(d.start)}–${esc(d.end)}` : 'Not on duty today'}</small>
+      return `<button type="button" class="doc-opt ${st.doctorId === d.id ? 'active' : ''} ${on ? '' : 'off'}" data-doc="${d.id}" ${on ? '' : 'disabled title="Not available today"'}><span class="doc-av">${esc(department(d.departmentId).code)}</span>
+        <span class="grow"><strong>${esc(d.name)}</strong><small>${esc(deptName(d.departmentId))} · ${esc(d.room)} · ${on ? `${esc(d.start)}–${esc(d.end)}` : 'Not available today'}</small>
         <span class="doc-opt-foot"><span>${pol ? `<strong>${fmtINR(pol.fee, true)}</strong> ${esc(label(pol.visitType))}` : `New ${fmtINR(d.fees.new, true)} · Revisit ${fmtINR(d.fees.revisit, true)}`}</span><span class="tag tag-${qd.waiting.length > 5 ? 'warning' : 'info'}">${qd.waiting.length} waiting</span></span></span></button>`; }).join('');
     q('[data-docs]').querySelectorAll('[data-doc]').forEach((b) => { b.onclick = () => { st.doctorId = b.dataset.doc; draw(); }; });
   }
@@ -86,19 +87,21 @@ export function renderNew(view, params, query) {
     const pol = st.patient && st.doctorId ? visitPolicy(st.patient.id, st.doctorId, false) : null;
     q('[data-type]').innerHTML = `<span class="seg"><button type="button" class="seg-btn ${!st.emergency ? 'active' : ''}" data-er="0">${pol ? esc(label(pol.visitType)) : 'Normal visit'}</button><button type="button" class="seg-btn ${st.emergency ? 'active' : ''}" data-er="1">${icon('siren')}Emergency</button></span>`;
     q('[data-type-hint]').innerHTML = !pol ? 'Choose the patient and doctor to see the visit type.' : st.emergency ? 'Emergency patients get a priority token at the top of the queue.'
-      : pol.visitType === 'FOLLOW_UP' ? `${icon('badge-check', 'ic-inline')} Free follow-up — paid visit on ${fmtDate(pol.lastPaid.date)}, valid till ${fmtDate(pol.validTill)}.`
-        : pol.visitType === 'REVISIT' ? `Seen before by this doctor${pol.lastPaid ? ` (last paid visit ${fmtDate(pol.lastPaid.date)}; free follow-up window of ${doctor(st.doctorId).followUpDays} days ${pol.followUpValid ? 'already used' : 'has ended'})` : ''}.` : 'First visit to this doctor.';
+      : pol.visitType === 'FOLLOW_UP' ? `${icon('badge-check', 'ic-inline')} No consultation fee — returning to ${esc(deptName(doctor(st.doctorId).departmentId))} within ${pol.freeReturnHours} h of the paid consultation on ${fmtDateTime(pol.lastPaid.at)} (free until ${fmtDateTime(pol.validTill)}).`
+        : `${pol.visitType === 'REVISIT' ? 'Seen before by this doctor.' : 'First visit to this doctor.'}${pol.lastPaid ? ` Last paid consultation in this department was ${fmtDateTime(pol.lastPaid.at)} — more than ${pol.freeReturnHours} h ago, so the fee applies.` : ''}`;
     q('[data-type]').querySelectorAll('[data-er]').forEach((b) => { b.onclick = () => { st.emergency = b.dataset.er === '1'; draw(); }; });
     refreshIcons(q('[data-type]'));
   }
   function drawFee() {
     const pol = st.patient && st.doctorId ? visitPolicy(st.patient.id, st.doctorId, st.emergency) : null;
-    const fee = pol?.fee || 0; const disc = Math.round(fee * (st.discount || 0) / 100); const total = fee - disc;
-    q('[data-fee]').innerHTML = pol ? `<div class="summary-row"><span>${esc(doctorName(st.doctorId))}</span></div><div class="summary-row"><span>Consultation (${esc(label(pol.visitType))})</span><b>${fmtINR(fee)}</b></div>
-      ${disc ? `<div class="summary-row"><span>Discount ${st.discount}%</span><b>− ${fmtINR(disc)}</b></div>` : ''}<div class="summary-row total"><span>Payable</span><span>${fmtINR(total)}</span></div>
-      ${st.discount > discountLimit() && !can('hospital.approve') ? '<div class="summary-note">Above the limit — sent for approval; collect after the decision.</div>' : ''}` : '<div class="summary-row"><span>Select patient and doctor</span></div>';
-    pay.setAmount(st.discount > discountLimit() && !can('hospital.approve') ? 0 : total);
-    q('[data-pay]').classList.toggle('hidden', !total);
+    const fee = pol?.fee || 0; const disc = fee ? Math.round(fee * (st.discount || 0) / 100) : 0; const total = fee - disc;
+    const reg = st.patient ? registrationDue(st.patient) : 0; const held = fee > 0 && st.discount > discountLimit() && !can('hospital.approve');
+    q('[data-fee]').innerHTML = pol ? `<div class="summary-row"><span>${esc(doctorName(st.doctorId))}</span></div>
+      ${reg ? `<div class="summary-row"><span>Registration fee (one time)</span><b>${fmtINR(reg)}</b></div>` : ''}<div class="summary-row"><span>Consultation (${esc(label(pol.visitType))})</span><b>${fmtINR(fee)}</b></div>
+      ${disc ? `<div class="summary-row"><span>Discount ${st.discount}% on consultation</span><b>− ${fmtINR(disc)}</b></div>` : ''}<div class="summary-row total"><span>Payable now</span><span>${fmtINR(reg + (held ? 0 : total))}</span></div>
+      ${held ? '<div class="summary-note">Consultation discount above the limit — sent for approval; collect the consultation fee after the decision.</div>' : ''}${reg ? '<div class="summary-note">Registration and consultation get separate receipts.</div>' : ''}` : '<div class="summary-row"><span>Select patient and doctor</span></div>';
+    pay.setAmount(reg + (held ? 0 : total));
+    q('[data-pay]').classList.toggle('hidden', !(reg + (held ? 0 : total)));
   }
   function draw() { drawPatient(); drawDocs(); drawType(); drawFee(); refreshIcons(view); }
   draw();
@@ -107,21 +110,29 @@ export function renderNew(view, params, query) {
     if (!st.patient) return toast('Select or register the patient first.', 'warning');
     if (!st.doctorId) return toast('Choose the doctor.', 'warning');
     const pol = visitPolicy(st.patient.id, st.doctorId, st.emergency);
-    const total = Math.round(pol.fee * (1 - (st.discount || 0) / 100));
+    const total = pol.fee ? Math.round(pol.fee * (1 - (st.discount || 0) / 100)) : 0;
+    const reg = registrationDue(st.patient); const held = pol.fee > 0 && st.discount > discountLimit() && !can('hospital.approve');
+    const due = reg + (held ? 0 : total);
     const pd = pay.get();
-    if (total > 0 && !(st.discount > discountLimit() && !can('hospital.approve')) && pd.amount < total) return toast(`Collect the full fee of ${fmtINR(total)} before issuing the token.`, 'warning');
+    if (due > 0 && pd.amount < due) return toast(`Collect ${fmtINR(due)} before issuing the token.`, 'warning');
     try {
       const { visit: v, bill: b } = createVisit({ patientId: st.patient.id, doctorId: st.doctorId, emergency: st.emergency, mlc: q('[name=mlc]').checked, referredBy: q('[name=referredBy]').value, complaint: q('[name=complaint]').value,
-        discountPct: st.discount, discountReason: q('[name=discReason]').value, pay: total > 0 ? pd : null }, u);
+        discountPct: st.discount, discountReason: q('[name=discReason]').value, pay: due > 0 ? pd : null }, u);
       tokenModal(v, b);
     } catch (e) { toast(e.message, 'error'); }
   };
 }
 function tokenModal(v, b) {
   const d = doctor(v.doctorId); const qd = doctorQueue(v.doctorId); const ahead = qd.waiting.findIndex((x) => x.id === v.id);
-  openModal({ title: 'Token issued', size: 'sm', body: `<div class="token-issued"><div class="ti-label">Token number</div><div class="ti-token">${esc(v.token)}</div>
+  if (!consultPaid(v)) {
+    openModal({ title: 'Visit created — fee pending', size: 'sm', body: `<div class="token-issued"><div class="ti-label">Token (after payment)</div><div class="ti-token">${esc(v.token)}</div><div class="ti-sub">${esc(d.name)} · ${esc(d.room)}</div>
+      <div class="ti-meta"><span>${cbadge('DISCOUNT_PENDING')}</span></div><p class="muted small mt-1">The OP sheet is generated and the patient joins the queue once the fee is paid at reception.</p></div>`,
+      footer: [{ label: 'Open visit', onClick: (c) => { c(); navigate('#/op/visits/' + v.id); } }, { label: 'Next patient', cls: 'btn-primary', icon: 'user-round-plus', onClick: (c) => { c(); navigate('#/op/new?r=' + Date.now()); } }] });
+    return;
+  }
+  openModal({ title: 'Fee paid — OP sheet ready', size: 'sm', body: `<div class="token-issued"><div class="ti-label">Token number</div><div class="ti-token">${esc(v.token)}</div>
     <div class="ti-sub">${esc(d.name)} · ${esc(d.room)}</div><div class="ti-meta"><span>${ahead > 0 ? `${ahead} ahead · about ${ahead * avgConsultMinutes(d.id)} min` : 'Next in line'}</span><span>${b.status === 'DISCOUNT_PENDING' ? cbadge('DISCOUNT_PENDING') : b.total ? `Paid ${fmtINR(opBillPaid(b))}` : 'No fee'}</span></div></div>`,
-    footer: [{ label: 'Open visit', onClick: (c) => { c(); navigate('#/op/visits/' + v.id); } }, { label: 'Print OP slip', cls: 'btn-secondary', icon: 'printer', onClick: (c) => { c(); navigate(`#/op/print/${v.id}?doc=slip`); } },
+    footer: [{ label: 'Open visit', onClick: (c) => { c(); navigate('#/op/visits/' + v.id); } }, { label: 'Print OP sheet', cls: 'btn-secondary', icon: 'printer', onClick: (c) => { c(); navigate(`#/op/print/${v.id}?doc=slip`); } },
       { label: 'Next patient', cls: 'btn-primary', icon: 'user-round-plus', onClick: (c) => { c(); navigate('#/op/new?r=' + Date.now()); } }] });
 }
 
@@ -138,12 +149,12 @@ export function renderVisit(view, params) {
     const c = v.consultation;
     const actions = [];
     if (isDoc && ['WAITING', 'VITALS_DONE'].includes(v.status)) actions.push(`<button class="btn btn-primary" data-act="call">${icon('door-open')}Call in & start consultation</button>`);
-    if (can('op.vitals') && ['WAITING', 'VITALS_DONE', 'IN_CONSULTATION'].includes(v.status)) actions.push(`<button class="btn btn-secondary" data-act="vitals">${icon('heart-pulse')}${v.vitals ? 'Update vitals' : 'Record vitals'}</button>`);
+    if (can('op.vitals') && ['WAITING', 'VITALS_DONE', 'IN_CONSULTATION'].includes(v.status) && consultPaid(v)) actions.push(`<button class="btn btn-secondary" data-act="vitals">${icon('heart-pulse')}${v.vitals ? 'Update vitals' : 'Record vitals'}</button>`);
     if (v.status === 'NO_SHOW' && (can('op.consult') || can('op.register'))) actions.push(`<button class="btn btn-secondary" data-act="requeue">${icon('rotate-ccw')}Put back in queue</button>`);
     if (can('op.cancel') && ['WAITING', 'VITALS_DONE'].includes(v.status)) actions.push(`<button class="btn btn-danger-outline" data-act="cancel">${icon('circle-slash')}Cancel visit</button>`);
     if (v.status === 'REFERRED_IP' && !v.admissionId && can('ip.admit')) actions.push(`<a class="btn btn-primary" href="#/ip/admit?visit=${v.id}">${icon('hospital')}Admit patient</a>`);
     if (v.admissionId) actions.push(`<a class="btn btn-secondary" href="#/ip/admissions/${v.admissionId}">${icon('folder-heart')}Open admission</a>`);
-    actions.push(`<a class="btn btn-ghost" href="#/op/print/${v.id}?doc=slip">${icon('ticket')}OP slip</a>`);
+    if (consultPaid(v)) actions.push(`<a class="btn btn-ghost" href="#/op/print/${v.id}?doc=slip">${icon('ticket')}OP sheet</a>`);
     if (c && ['COMPLETED', 'REFERRED_IP'].includes(v.status)) actions.push(`<a class="btn btn-ghost" href="#/op/print/${v.id}?doc=rx">${icon('file-text')}Prescription</a>`);
     if (can('pharmacy.bill') && c?.prescription?.length && v.status === 'COMPLETED') actions.push(`<a class="btn btn-ghost" href="#/pharmacy/bill?patient=${p.id}">${icon('shopping-cart')}Pharmacy sale</a>`);
 
@@ -288,12 +299,14 @@ function drawBills(host, v) {
         <ul class="bm-lines">${b.lines.map((l) => `<li><span>${esc(l.name)}${l.qty > 1 ? ` × ${l.qty}` : ''}</span><span>${fmtINR(l.amount)}</span></li>`).join('')}${b.discount ? `<li><span>Discount ${b.discountPct}%</span><span>− ${fmtINR(b.discount)}</span></li>` : ''}<li class="bm-total"><span>Total</span><span>${fmtINR(b.total)}</span></li></ul>
         ${recs.map((r) => `<div class="tiny muted">${r.kind === 'REFUND' ? 'Refunded' : 'Paid'} ${fmtINR(r.amount)} · ${esc(modeLabel(r.mode))} · ${esc(userName(r.userId))} · ${relTime(r.at)}</div>`).join('')}
         ${rq ? `<div class="tiny text-warning mt-1">${icon('hourglass', 'ic-inline')} ${rq.type === 'DISCOUNT' ? `${rq.pct}% discount` : 'Refund'} waiting for Super Admin · “${esc(rq.reason)}”</div>` : ''}
-        <div class="row mt-1">${opBillDue(b) > 0 && can('op.bill') ? `<button class="btn btn-primary btn-sm" data-collect="${b.id}">${icon('indian-rupee')}Collect ${fmtINR(opBillDue(b))}</button>` : ''}
+        <div class="row mt-1">${opBillDue(b) > 0 && canCollectOpBill(b) ? `<button class="btn btn-primary btn-sm" data-collect="${b.id}">${icon('indian-rupee')}Collect ${fmtINR(opBillDue(b))}</button>` : ''}
           ${b.status === 'REFUND_APPROVED' && can('op.bill') ? `<button class="btn btn-primary btn-sm" data-refund="${b.id}">${icon('undo-2')}Pay refund ${fmtINR(opBillPaid(b))}</button>` : ''}
-          <a class="btn btn-ghost btn-sm" href="#/op/print/${v.id}?doc=bill&bill=${b.id}">${icon('printer')}Receipt</a></div></div>`; }).join('') || '<p class="muted small">No bills.</p>'}</div></section>`;
+          ${b.kind === 'SERVICES' && can('op.bill') && !['CANCELLED', 'REFUNDED', 'REFUND_PENDING', 'REFUND_APPROVED'].includes(b.status) ? `<button class="btn btn-ghost btn-sm" data-cancelbill="${b.id}">${icon('ban')}Cancel / refund</button>` : ''}
+          <a class="btn btn-ghost btn-sm" href="#/op/print/${v.id}?doc=bill&bill=${b.id}">${icon('printer')}Receipt</a></div>${opBillDue(b) > 0 && !canCollectOpBill(b) && b.kind !== 'CONSULTATION' ? '<div class="tiny muted mt-1">Collected at the Billing counter.</div>' : ''}</div>`; }).join('') || '<p class="muted small">No bills.</p>'}</div></section>`;
   host.querySelectorAll('[data-collect]').forEach((b) => { b.onclick = () => collectModal(b.dataset.collect); });
   host.querySelectorAll('[data-refund]').forEach((b) => { b.onclick = async () => { const ok = await confirmDialog({ title: 'Pay approved refund?', message: `Hand over ${fmtINR(opBillPaid(store.get('opBills', b.dataset.refund)))} to the patient. It is recorded on your counter.`, confirmLabel: 'Refund paid', iconName: 'undo-2' }); if (!ok) return; try { payOpRefund(b.dataset.refund, null, u); toast('Refund recorded.', 'success'); window.dispatchEvent(new HashChangeEvent('hashchange')); } catch (e) { toast(e.message, 'error'); } }; });
   host.querySelector('[data-svc]')?.addEventListener('click', () => servicesModal(v));
+  host.querySelectorAll('[data-cancelbill]').forEach((b) => { b.onclick = () => openCancelOp(b.dataset.cancelbill, () => window.dispatchEvent(new HashChangeEvent('hashchange'))); });
 }
 function collectModal(billId) {
   const b = store.get('opBills', billId); const due = opBillDue(b);
@@ -330,17 +343,19 @@ function servicesModal(v) {
 export function renderPrint(view, params, query) {
   const v = getVisit(params.id); if (!v) { view.innerHTML = emptyState('file-x', 'Visit not found'); return; }
   const p = patient(v.patientId); const d = doctor(v.doctorId); const doc = query.doc || 'slip';
-  setMeta({ title: { slip: 'OP Slip', rx: 'Prescription', bill: 'OP Receipt' }[doc] || 'Print', crumbs: [{ label: 'Outpatient' }, { label: v.token, href: '#/op/visits/' + v.id }, 'Print'] });
+  setMeta({ title: { slip: 'OP Sheet', rx: 'Prescription', bill: 'OP Receipt' }[doc] || 'Print', crumbs: [{ label: 'Outpatient' }, { label: v.token, href: '#/op/visits/' + v.id }, 'Print'] });
   const back = `<a class="btn btn-ghost" href="#/op/visits/${v.id}">${icon('arrow-left')}Back to visit</a>`;
   let body = '';
-  if (doc === 'slip') {
+  if (doc === 'slip' && !consultPaid(v)) {
+    body = emptyState('hourglass', 'OP sheet not generated yet', 'The OP sheet is generated after the consultation fee is paid at reception.', `<a class="btn btn-primary" href="#/op/visits/${v.id}">Open visit</a>`);
+  } else if (doc === 'slip') {
     const b = visitBills(v).find((x) => x.kind === 'CONSULTATION');
-    body = `<article class="receipt doc-slip">${docHead('OP SLIP')}
+    body = `<article class="receipt doc-slip">${docHead('OP SHEET')}
       <div class="slip-main"><div><div class="rc-meta slip-meta"><div><span>Patient</span><strong>${esc(p.name)}</strong></div><div><span>Patient ID</span><strong class="mono">${esc(p.uhid)}</strong></div><div><span>Age / Sex</span><strong>${esc(ageSex(p))}</strong></div><div><span>Mobile</span><strong>${esc(p.phone)}</strong></div>
         <div><span>Doctor</span><strong>${esc(d.name)}</strong></div><div><span>Department / Room</span><strong>${esc(deptName(v.departmentId))} · ${esc(d.room)}</strong></div><div><span>Visit</span><strong>${esc(label(v.visitType))}${v.mlc ? ' · MLC' : ''}</strong></div><div><span>Date & time</span><strong>${fmtDateTime(v.at)}</strong></div></div></div>
         <div class="slip-token"><span>TOKEN</span><strong>${esc(v.token)}</strong></div></div>
       <div class="rc-foot"><div class="rc-gst">${barcodeSVG(v.id, { height: 34 })}<span class="mono">${esc(v.id)}</span></div><div class="rc-totals"><div class="kv"><span>Consultation fee</span><span>${fmtINR(b?.gross || 0)}</span></div>${b?.discount ? `<div class="kv"><span>Discount</span><span>− ${fmtINR(b.discount)}</span></div>` : ''}<div class="kv strong"><span>Paid</span><span>${fmtINR(b ? opBillPaid(b) : 0)}</span></div></div></div>
-      <p class="rc-small">Please wait for your token on the display. Bring this slip and your patient card on every visit. ${d.followUpDays ? `Free follow-up with the same doctor within ${d.followUpDays} days of a paid visit.` : ''}</p></article>`;
+      <p class="rc-small">Wait until your name and token appear on the display, then hand this OP sheet to the attendant at the doctor's room. Bring your patient card on every visit. No consultation fee if you return to ${esc(deptName(v.departmentId))} within ${Number(cs().op.freeReturnHours ?? 48)} hours of a paid consultation.</p></article>`;
   } else if (doc === 'rx') {
     const c = v.consultation || {};
     body = `<article class="receipt doc-a4 rx-doc">${docHead('PRESCRIPTION', `${esc(d.name)} · ${esc(d.qualification)} · Reg. ${esc(d.registrationNo)}`)}
@@ -361,8 +376,23 @@ export function renderPrint(view, params, query) {
       <table class="rc-table"><thead><tr><th>#</th><th>Service</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${b.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}</td><td class="r">${l.qty}</td><td class="r">${fmtINR(l.rate)}</td><td class="r">${fmtINR(l.amount)}</td></tr>`).join('')}</tbody></table>
       <div class="rc-foot"><div class="rc-gst"><strong>Payments</strong>${recs.map((r) => `<div>${r.kind === 'REFUND' ? 'Refund' : 'Paid'} ${fmtINR(r.amount)} · ${esc(modeLabel(r.mode))}${r.reference ? ' · ' + esc(r.reference) : ''} · ${fmtDateTime(r.at)} · ${esc(r.id)}</div>`).join('') || '<div>No payment yet</div>'}<div class="tiny">Healthcare services are exempt from GST.</div></div>
         <div class="rc-totals"><div class="kv"><span>Gross</span><span>${fmtINR(b.gross)}</span></div>${b.discount ? `<div class="kv"><span>Discount ${b.discountPct}%</span><span>− ${fmtINR(b.discount)}</span></div>` : ''}${b.roundOff ? `<div class="kv"><span>Round off</span><span>${fmtINR(b.roundOff)}</span></div>` : ''}
-          <div class="kv strong"><span>Total</span><span>${fmtINR(b.total)}</span></div><div class="kv"><span>Paid</span><span>${fmtINR(opBillPaid(b))}</span></div><div class="kv"><span>Balance</span><span>${fmtINR(opBillDue(b))}</span></div></div></div>${docFoot()}</article>`;
+          <div class="kv strong"><span>Total</span><span>${fmtINR(b.total)}</span></div><div class="kv"><span>Paid</span><span>${fmtINR(opBillPaid(b))}</span></div><div class="kv"><span>Balance</span><span>${fmtINR(opBillDue(b))}</span></div></div></div>
+      ${b.kind === 'SERVICES' && opBillDue(b) === 0 && b.status === 'PAID' ? '<p class="rc-thanks">Show this receipt at the lab / test counter to have the test done and collect the report.</p>' : ''}${docFoot()}</article>`;
   }
   view.innerHTML = `<div class="row mb-2 no-print print-bar"><button class="btn btn-primary" data-print>${icon('printer')}Print</button>${back}</div>${body}`;
+  view.querySelector('[data-print]').onclick = () => window.print();
+}
+
+// ---------------- registration fee receipt ----------------
+export function renderRegReceipt(view, params) {
+  const p = patient(params.id); const r = p?.registration?.receiptId ? store.get('hospitalReceipts', p.registration.receiptId) : null;
+  if (!p || !r) { view.innerHTML = emptyState('receipt', 'No registration fee receipt', 'This patient has no paid registration fee.'); return; }
+  setMeta({ title: 'Registration Receipt', crumbs: [{ label: 'Patients', href: '#/patients' }, { label: p.uhid, href: '#/patients/' + p.id }, 'Registration Receipt'] });
+  view.innerHTML = `<div class="row mb-2 no-print print-bar"><button class="btn btn-primary" data-print>${icon('printer')}Print</button><a class="btn btn-ghost" href="#/patients/${p.id}">${icon('arrow-left')}Back to patient</a></div>
+    <article class="receipt">${docHead('REGISTRATION FEE RECEIPT')}
+      <div class="rc-meta"><div><span>Receipt No</span><strong class="mono">${esc(r.id)}</strong></div><div><span>Date & time</span><strong>${fmtDateTime(r.at)}</strong></div><div><span>Patient</span><strong>${esc(p.name)}</strong></div><div><span>Patient ID</span><strong class="mono">${esc(p.uhid)}</strong></div>
+        <div><span>Mode</span><strong>${esc(modeLabel(r.mode))}</strong></div><div><span>Reference</span><strong>${esc(r.reference || '—')}</strong></div><div><span>Received by</span><strong>${esc(userName(r.userId))}</strong></div><div><span>For</span><strong>One-time registration</strong></div></div>
+      <div class="slip-token" style="margin:18px auto;max-width:280px;padding:10px"><span>REGISTRATION FEE</span><strong>${fmtINR(r.amount)}</strong></div>
+      <p class="rc-small">Charged once, at first registration. It is not charged again on later visits.</p>${docFoot()}</article>`;
   view.querySelector('[data-print]').onclick = () => window.print();
 }

@@ -47,7 +47,7 @@ export const localDateTimeValue = (d = new Date()) => {
 };
 
 export const clone = (o) => JSON.parse(JSON.stringify(o));
-export const debounce = (fn, ms = 200) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+export const debounce = (fn, ms = 200) => { let t; const d = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; d.cancel = () => clearTimeout(t); return d; };
 export const round2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 export const titleCase = (s) => String(s || '').toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 /** Avatar colour class (av-0 … av-7) fixed per name — the same patient always gets the same colour. Colours live in look.css. */

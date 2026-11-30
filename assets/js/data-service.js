@@ -69,6 +69,7 @@ const COLLECTIONS = {
   ipCharges: 'ip-charges.json',
   ipIndents: 'ip-indents.json',
   ipBills: 'ip-bills.json',
+  ipInterimBills: 'ip-interim-bills.json',
   hospitalReceipts: 'hospital-receipts.json',
   hospitalRequests: 'hospital-requests.json',
   hospitalClosings: 'hospital-closings.json'
@@ -198,7 +199,8 @@ export const store = {
     const max = db[col].reduce((m, r) => { const k = re.exec(r.id); return k ? Math.max(m, +k[1]) : m; }, 0);
     return prefix + String(max + 1).padStart(width, '0');
   },
-  subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  // unsubscribing also cancels a debounced redraw that is still waiting, so a page you have left can never paint over the next one
+  subscribe(fn) { listeners.add(fn); return () => { listeners.delete(fn); fn.cancel?.(); }; },
   seedSettings() { return seed.settings; }
 };
 

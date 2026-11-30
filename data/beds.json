@@ -15,10 +15,10 @@
     "wardId": "WRD-01",
     "code": "GM-02",
     "category": "GENERAL",
-    "state": "READY",
+    "state": "CLEANING",
     "note": "",
-    "updatedAt": "2026-08-01T04:00:00.000Z",
-    "updatedBy": "USR-0003",
+    "updatedAt": "2026-11-23T07:00:00.000Z",
+    "updatedBy": "USR-0007",
     "active": true
   },
   {
@@ -37,10 +37,10 @@
     "wardId": "WRD-01",
     "code": "GM-04",
     "category": "GENERAL",
-    "state": "CLEANING",
+    "state": "READY",
     "note": "",
-    "updatedAt": "2026-11-23T06:20:00.000Z",
-    "updatedBy": "USR-0007",
+    "updatedAt": "2026-08-01T04:00:00.000Z",
+    "updatedBy": "USR-0003",
     "active": true
   },
   {
@@ -48,10 +48,10 @@
     "wardId": "WRD-01",
     "code": "GM-05",
     "category": "GENERAL",
-    "state": "CLEANING",
+    "state": "READY",
     "note": "",
-    "updatedAt": "2026-11-23T06:20:00.000Z",
-    "updatedBy": "USR-0007",
+    "updatedAt": "2026-08-01T04:00:00.000Z",
+    "updatedBy": "USR-0003",
     "active": true
   },
   {
@@ -103,10 +103,10 @@
     "wardId": "WRD-02",
     "code": "GF-02",
     "category": "GENERAL",
-    "state": "READY",
+    "state": "CLEANING",
     "note": "",
-    "updatedAt": "2026-08-01T04:00:00.000Z",
-    "updatedBy": "USR-0003",
+    "updatedAt": "2026-11-23T06:20:00.000Z",
+    "updatedBy": "USR-0007",
     "active": true
   },
   {
@@ -114,10 +114,10 @@
     "wardId": "WRD-02",
     "code": "GF-03",
     "category": "GENERAL",
-    "state": "READY",
+    "state": "CLEANING",
     "note": "",
-    "updatedAt": "2026-08-01T04:00:00.000Z",
-    "updatedBy": "USR-0003",
+    "updatedAt": "2026-11-23T06:20:00.000Z",
+    "updatedBy": "USR-0007",
     "active": true
   },
   {
@@ -213,10 +213,10 @@
     "wardId": "WRD-03",
     "code": "SP-102B",
     "category": "SEMI_PRIVATE",
-    "state": "READY",
+    "state": "CLEANING",
     "note": "",
-    "updatedAt": "2026-08-01T04:00:00.000Z",
-    "updatedBy": "USR-0003",
+    "updatedAt": "2026-11-23T07:00:00.000Z",
+    "updatedBy": "USR-0007",
     "active": true
   },
   {
@@ -279,10 +279,10 @@
     "wardId": "WRD-04",
     "code": "PR-202",
     "category": "PRIVATE",
-    "state": "READY",
+    "state": "CLEANING",
     "note": "",
-    "updatedAt": "2026-08-01T04:00:00.000Z",
-    "updatedBy": "USR-0003",
+    "updatedAt": "2026-11-23T07:00:00.000Z",
+    "updatedBy": "USR-0007",
     "active": true
   },
   {
@@ -323,10 +323,10 @@
     "wardId": "WRD-05",
     "code": "ICU-01",
     "category": "ICU",
-    "state": "READY",
-    "note": "",
-    "updatedAt": "2026-08-01T04:00:00.000Z",
-    "updatedBy": "USR-0003",
+    "state": "RESERVED",
+    "note": "Reserved for post-op case (hernioplasty, 3 PM)",
+    "updatedAt": "2026-11-23T04:00:00.000Z",
+    "updatedBy": "USR-0007",
     "active": true
   },
   {
@@ -345,10 +345,10 @@
     "wardId": "WRD-05",
     "code": "ICU-03",
     "category": "ICU",
-    "state": "RESERVED",
-    "note": "Reserved for post-op case (hernioplasty, 3 PM)",
-    "updatedAt": "2026-11-23T04:00:00.000Z",
-    "updatedBy": "USR-0007",
+    "state": "READY",
+    "note": "",
+    "updatedAt": "2026-08-01T04:00:00.000Z",
+    "updatedBy": "USR-0003",
     "active": true
   },
   {

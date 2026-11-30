@@ -8,10 +8,10 @@
     "type": "IP_INDENT_RAISED",
     "category": "Ward Indent",
     "severity": "info",
-    "title": "ward indent IND-2026-0091",
-    "message": "2 item(s) for Rajesh Gowda · bed ICU-04",
+    "title": "ward indent IND-2026-0093",
+    "message": "2 item(s) for Sekar Palani · bed ICU-03",
     "refType": "IP_INDENT",
-    "refId": "IND-2026-0091",
+    "refId": "IND-2026-0093",
     "createdAt": "2026-11-23T07:25:00.000Z",
     "targetRoles": [
       "PHARMACY_STAFF"
@@ -26,10 +26,10 @@
     "type": "IP_INDENT_RAISED",
     "category": "Ward Indent",
     "severity": "critical",
-    "title": "STAT ward indent IND-2026-0090",
-    "message": "3 item(s) for Harini Balaji · bed GM-08",
+    "title": "STAT ward indent IND-2026-0092",
+    "message": "3 item(s) for Dinesh Babu · bed PR-204",
     "refType": "IP_INDENT",
-    "refId": "IND-2026-0090",
+    "refId": "IND-2026-0092",
     "createdAt": "2026-11-23T07:20:00.000Z",
     "targetRoles": [
       "PHARMACY_STAFF"
@@ -45,7 +45,7 @@
     "category": "Discount Approval",
     "severity": "critical",
     "title": "Approve 50% OP discount",
-    "message": "Venkatesan Thangavel: ₹250 off ₹500. Reason: Senior citizen, daily-wage family — requested concession by Dr. Harish",
+    "message": "Kumaravel Pandian: ₹250 off ₹500. Reason: Senior citizen, daily-wage family — requested concession by Dr. Harish",
     "refType": "HOSP_REQUEST",
     "refId": "HRQ-2026-0002",
     "createdAt": "2026-11-23T07:12:00.000Z",
@@ -75,15 +75,15 @@
     "id": "NTF-0041",
     "readBy": [],
     "status": "OPEN",
-    "performedBy": "USR-0003",
+    "performedBy": "USR-0006",
     "assignedTo": null,
     "type": "IP_DISCHARGE_INITIATED",
     "category": "Discharge",
     "severity": "warning",
-    "title": "Discharge initiated — IPA-2026-0035",
-    "message": "Meena Kumari: clearances and final bill pending.",
+    "title": "Discharge initiated — IPA-2026-0034",
+    "message": "Sangeetha Mohan: clearances and final bill pending.",
     "refType": "IP_ADMISSION",
-    "refId": "IPA-2026-0035",
+    "refId": "IPA-2026-0034",
     "createdAt": "2026-11-23T05:45:00.000Z",
     "targetRoles": [
       "BILLING",
@@ -154,10 +154,10 @@
     "type": "IP_DISCHARGE_INITIATED",
     "category": "Discharge",
     "severity": "warning",
-    "title": "Discharge initiated — IPA-2026-0030",
-    "message": "Saroja Mani: clearances and final bill pending.",
+    "title": "Discharge initiated — IPA-2026-0033",
+    "message": "Mohammed Riyaz: clearances and final bill pending.",
     "refType": "IP_ADMISSION",
-    "refId": "IPA-2026-0030",
+    "refId": "IPA-2026-0033",
     "createdAt": "2026-11-23T04:35:00.000Z",
     "targetRoles": [
       "BILLING",
@@ -214,7 +214,7 @@
     "title": "Hospital cash closing — 2026-11-22",
     "message": "Sr. Jency Mary closed the OP/IP counter. Cash matched.",
     "refType": "HOSP_CLOSING",
-    "refId": "HCL-2026-0034",
+    "refId": "HCL-2026-0037",
     "createdAt": "2026-11-22T15:47:00.000Z",
     "targetRoles": [
       "SUPER_ADMIN"
@@ -268,8 +268,8 @@
     "title": "Hospital cash closing — 2026-11-22",
     "message": "Divya Shankar closed the OP/IP counter. Cash matched.",
     "refType": "HOSP_CLOSING",
-    "refId": "HCL-2026-0033",
-    "createdAt": "2026-11-22T13:10:00.000Z",
+    "refId": "HCL-2026-0036",
+    "createdAt": "2026-11-22T12:57:00.000Z",
     "targetRoles": [
       "SUPER_ADMIN"
     ]
@@ -352,6 +352,24 @@
   },
   {
     "id": "NTF-0026",
+    "readBy": [],
+    "status": "OPEN",
+    "performedBy": "USR-0008",
+    "assignedTo": "USR-0003",
+    "type": "HOSPITAL_CLOSING_SUBMITTED",
+    "category": "Cash Closing",
+    "severity": "success",
+    "title": "Hospital cash closing — 2026-11-21",
+    "message": "Sr. Jency Mary closed the OP/IP counter. Cash matched.",
+    "refType": "HOSP_CLOSING",
+    "refId": "HCL-2026-0035",
+    "createdAt": "2026-11-21T15:54:00.000Z",
+    "targetRoles": [
+      "SUPER_ADMIN"
+    ]
+  },
+  {
+    "id": "NTF-0025",
     "readBy": [
       "USR-0003"
     ],
@@ -371,24 +389,6 @@
     "performedBy": "USR-0004"
   },
   {
-    "id": "NTF-0025",
-    "readBy": [],
-    "status": "OPEN",
-    "performedBy": "USR-0008",
-    "assignedTo": "USR-0003",
-    "type": "HOSPITAL_CLOSING_SUBMITTED",
-    "category": "Cash Closing",
-    "severity": "success",
-    "title": "Hospital cash closing — 2026-11-21",
-    "message": "Sr. Jency Mary closed the OP/IP counter. Cash matched.",
-    "refType": "HOSP_CLOSING",
-    "refId": "HCL-2026-0032",
-    "createdAt": "2026-11-21T15:38:00.000Z",
-    "targetRoles": [
-      "SUPER_ADMIN"
-    ]
-  },
-  {
     "id": "NTF-0024",
     "readBy": [],
     "status": "OPEN",
@@ -400,8 +400,8 @@
     "title": "Hospital cash closing — 2026-11-21",
     "message": "Divya Shankar closed the OP/IP counter. Cash matched.",
     "refType": "HOSP_CLOSING",
-    "refId": "HCL-2026-0031",
-    "createdAt": "2026-11-21T12:52:00.000Z",
+    "refId": "HCL-2026-0034",
+    "createdAt": "2026-11-21T13:00:00.000Z",
     "targetRoles": [
       "SUPER_ADMIN"
     ]

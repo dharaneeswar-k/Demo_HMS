@@ -3,7 +3,7 @@ import { store } from '../data-service.js';
 import { currentUser, can } from '../auth.js';
 import { patient, doctorName, deptName, bedCode, categoryLabel, cbadge, label, tpaName, servicesFor, service, modeLabel, receiptsFor, CLAIM_LABEL } from '../clinical.js';
 import { admission, openAdmissions, ipPosition, groupTotals, GROUPS, GROUP_ORDER, daysAdmitted, currentBedId, staysOf, chargesOf, indentsOf, finalBill, addDeposit, postCharge, reverseCharge, addNote, raiseIndent,
-  initiateDischarge, updatePreAuth, returnFromWard, returnableQty, stockFor, PREAUTH_STAGES, payerApproved, pendingIndentsOf } from '../ip.js';
+  initiateDischarge, updatePreAuth, returnFromWard, returnableQty, stockFor, PREAUTH_STAGES, payerApproved, pendingIndentsOf, interimBillsOf, interimBalance, interimCollected, openInterimOf } from '../ip.js';
 import { medName, userName } from '../calculations.js';
 import { ORDER_LABEL } from '../hospital.js';
 import { medFormSVG, pillHTML, classifyStorage, zoneSVG } from '../store-svg.js';
@@ -11,6 +11,7 @@ import { medFormSVG, pillHTML, classifyStorage, zoneSVG } from '../store-svg.js'
 const labTag = (c) => { const o = c?.source === 'LAB' && store.get('orders', c.refId); const v = o && store.get('labVisits', o.labVisitId); return v ? ` <a class="tag tag-purple" href="#/lab/visit/${v.id}" title="Open in the lab">SID ${esc(v.sid)} · ${esc(ORDER_LABEL[o.status] || o.status)}</a>` : ''; };
 import { patientStrip, payPanel, vitalsChips, vitalsForm, wireVitalsForm, ageSex } from './clinical-ui.js';
 import { openTransfer } from './ip-beds.js';
+import { openInterim, openCollectInterim } from './billing-actions.js';
 import { dataTable, kpi, openModal, confirmDialog, emptyState, tabs, combo, exportTable } from '../components.js';
 import { toast } from '../notifications.js';
 import { esc, icon, fmtINR, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons, debounce, localDateTimeValue, personAv } from '../utils.js';
@@ -80,8 +81,9 @@ export function renderFolio(view, params, query) {
     if (open && can('ip.nursing')) act.push(`<button class="btn btn-secondary" data-a="nursing">${icon('heart-pulse')}Vitals / nursing note</button>`);
     if (open && !fb && can('ip.charge')) act.push(`<button class="btn btn-secondary" data-a="charge">${icon('plus')}Add charge</button>`);
     if (open && can('ip.deposit')) act.push(`<button class="btn btn-secondary" data-a="deposit">${icon('wallet')}Deposit</button>`);
+    if (open && !fb && can('ip.bill.interim')) { const oi = openInterimOf(a.id); act.push(`<button class="btn btn-secondary" data-a="interim">${icon('file-clock')}${oi ? `Collect ${esc(oi.id)}` : 'Interim bill'}</button>`); }
     if (open && !fb && a.status === 'ADMITTED' && can('ip.transfer')) act.push(`<button class="btn btn-secondary" data-a="transfer">${icon('arrow-right-left')}Transfer bed</button>`);
-    act.push(`<a class="btn btn-secondary" href="#/ip/print/${a.id}?doc=${fb ? 'final' : 'interim'}">${icon('printer')}${fb ? 'Final bill' : 'Interim bill'}</a>`);
+    act.push(`<a class="btn btn-secondary" href="#/ip/print/${a.id}?doc=${fb ? 'final' : 'interim'}">${icon('printer')}${fb ? 'Final bill' : 'Interim statement'}</a>`);
     if (a.status === 'ADMITTED' && can('ip.discharge.initiate')) act.push(`<button class="btn btn-primary" data-a="discharge">${icon('log-out')}Initiate discharge</button>`);
     if (a.status !== 'ADMITTED') act.push(`<a class="btn btn-primary" href="#/ip/admissions/${a.id}/discharge">${icon('clipboard-check')}${a.status === 'DISCHARGED' ? 'Discharge record' : 'Discharge workspace'}</a>`);
     const appr = payerApproved(a);
@@ -129,14 +131,19 @@ export function renderFolio(view, params, query) {
     if (tab === 'pay') {
       const rs = receiptsFor(a.id).slice().sort((x, y) => y.at.localeCompare(x.at));
       h.innerHTML = rs.length ? `<table class="table dense"><thead><tr><th>Receipt</th><th>Date</th><th>Type</th><th>Mode</th><th>Reference</th><th class="ta-right">Amount</th><th>By</th><th></th></tr></thead><tbody>
-        ${rs.map((r) => `<tr><td class="mono">${esc(r.id)}</td><td class="small">${fmtDateTime(r.at)}</td><td>${r.kind === 'DEPOSIT' ? '<span class="tag tag-info">Deposit</span>' : r.kind === 'REFUND' ? '<span class="tag tag-warning">Refund</span>' : '<span class="tag tag-success">Settlement</span>'}</td><td>${esc(modeLabel(r.mode))}</td><td class="small">${esc(r.reference || '—')}</td>
-          <td class="ta-right ${r.kind === 'REFUND' ? 'text-warning' : ''}">${r.kind === 'REFUND' ? '− ' : ''}${fmtINR(r.amount)}</td><td class="small">${esc(userName(r.userId))}</td><td><a class="btn btn-ghost btn-sm" href="#/ip/print/${a.id}?doc=deposit&r=${r.id}">${icon('printer')}</a></td></tr>`).join('')}</tbody>
+        ${rs.map((r) => `<tr><td class="mono">${esc(r.id)}</td><td class="small">${fmtDateTime(r.at)}</td><td>${r.kind === 'DEPOSIT' ? '<span class="tag tag-info">Deposit</span>' : r.kind === 'REFUND' ? '<span class="tag tag-warning">Refund</span>' : r.interimBillId ? `<span class="tag tag-purple">Interim · ${esc(r.interimBillId)}</span>` : r.source === 'REG' ? '<span class="tag tag-info">Registration fee</span>' : '<span class="tag tag-success">Settlement</span>'}</td><td>${esc(modeLabel(r.mode))}</td><td class="small">${esc(r.reference || '—')}</td>
+          <td class="ta-right ${r.kind === 'REFUND' ? 'text-warning' : ''}">${r.kind === 'REFUND' ? '− ' : ''}${fmtINR(r.amount)}</td><td class="small">${esc(userName(r.userId))}</td><td><a class="btn btn-ghost btn-sm" href="${can('billing.view') ? `#/billing/receipt/${r.id}` : `#/ip/print/${a.id}?doc=deposit&r=${r.id}`}">${icon('printer')}</a></td></tr>`).join('')}</tbody>
         <tfoot><tr><td colspan="5" class="ta-right strong">Net received</td><td class="ta-right strong">${fmtINR(ipPosition(a).paid)}</td><td colspan="2"></td></tr></tfoot></table>` : emptyState('wallet', 'No deposits yet');
+      const ibs = interimBillsOf(a.id);
+      if (ibs.length) h.innerHTML += `<h3 class="section-title mt-2">Interim bills</h3><table class="table dense"><thead><tr><th>Interim bill</th><th>Made</th><th class="ta-right">Charges</th><th class="ta-right">Due</th><th class="ta-right">Paid</th><th class="ta-right">Balance</th><th>Status</th><th></th></tr></thead><tbody>
+        ${ibs.map((ib) => `<tr><td class="mono">${esc(ib.id)}</td><td class="small">${fmtDateTime(ib.at)} · ${esc(userName(ib.by))}</td><td class="ta-right">${fmtINR(ib.gross)}</td><td class="ta-right">${fmtINR(ib.due)}</td><td class="ta-right">${fmtINR(interimCollected(ib))}</td><td class="ta-right ${interimBalance(ib) ? 'text-danger strong' : ''}">${fmtINR(interimBalance(ib))}</td><td>${cbadge(ib.status)}</td>
+          <td class="nowrap">${interimBalance(ib) > 0 && can('ip.bill.interim') ? `<button class="btn btn-primary btn-sm" data-ibpay="${ib.id}">${icon('indian-rupee')}Collect</button>` : ''}${can('billing.view') ? ` <a class="btn btn-ghost btn-sm" href="#/billing/print/${ib.id}">${icon('printer')}</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
+      h.querySelectorAll('[data-ibpay]').forEach((b) => { b.onclick = () => openCollectInterim(b.dataset.ibpay, draw); });
     }
     if (tab === 'beds') {
       const ss = staysOf(a.id);
       h.innerHTML = `<ul class="timeline">${ss.map((s) => `<li><span class="tl-dot ${s.to ? 'info' : 'success'}">${icon('bed-double')}</span><strong>${esc(bedCode(s.bedId))} · ${esc(categoryLabel(s.category))}</strong><p>${fmtDateTime(s.from)} → ${s.to ? fmtDateTime(s.to) : '<strong>now</strong>'} · ${esc(s.reason)}</p><p class="tiny">${esc(userName(s.by))}</p></li>`).join('')}</ul>
-        <p class="muted small">Billing rule: each calendar day is charged at the bed occupied at the end of that day; the discharge day is free when the patient leaves before ${store.all('clinicalSettings').ip.checkoutHour}:00.</p>`;
+        <p class="muted small">Billing rule: bed and nursing are charged in 24-hour blocks from the admission time. Each completed 24 hours = 1 day; leftover time up to ${store.all('clinicalSettings').ip.halfDayMaxHours ?? 8} hours = half a day, more = a full day. When the patient changes bed, a block is shared between the beds by the hours spent in each.</p>`;
     }
     if (tab === 'notes') {
       const ns = [...a.notes].sort((x, y) => y.at.localeCompare(x.at));
@@ -157,6 +164,7 @@ export function renderFolio(view, params, query) {
   const action = async (k, a) => {
     if (k === 'transfer') return openTransfer(a.id, draw);
     if (k === 'deposit') return openDeposit(a.id, draw);
+    if (k === 'interim') return openInterim(a.id, draw);
     if (k === 'charge') return openCharge(a.id, draw);
     if (k === 'indent') return openIndent(a.id, draw);
     if (k === 'round' || k === 'nursing') return openNote(a.id, k, draw);

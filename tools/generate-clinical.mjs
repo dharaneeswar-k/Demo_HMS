@@ -34,17 +34,19 @@ export function buildClinical(ctx) {
     { id: BILL, username: 'billing', password: 'demo123', name: 'Suresh Kannan', role: 'BILLING', designation: 'Billing Executive', email: '', phone: '+91 90000 88888', active: true, createdAt: '2026-07-20T10:00:00.000Z' });
   const role = (id) => roles.find((r) => r.id === id);
   const add = (id, perms) => { const r = role(id); perms.forEach((p) => { if (!r.permissions.includes(p)) r.permissions.push(p); }); };
-  add('RECEPTION', ['op.view', 'op.register', 'op.bill', 'op.cancel', 'ip.view', 'ip.admit', 'ip.deposit', 'ip.transfer', 'bed.manage', 'hospital.closing']);
+  // Reception: registration + registration fee, OP visit + consultation fee, IP admission + initial deposit (taken inside the admission), own cash counter.
+  add('RECEPTION', ['op.view', 'op.register', 'op.cancel', 'ip.view', 'ip.admit', 'ip.transfer', 'bed.manage', 'hospital.closing']);
   add('PHARMACY_STAFF', ['ip.view', 'ip.indents', 'ip.indent.issue', 'ip.clear.pharmacy']);
-  role('RECEPTION').description = 'Front office: patient registration, OP visits and tokens, admissions, deposits and the hospital cash counter.';
+  role('RECEPTION').description = 'Front office: patient registration and registration fee, OP visits, tokens and consultation fee, IP admission with the initial deposit, own cash counter.';
   const DOCTOR_PERMS = ['patient.view', 'alerts.view', 'op.view', 'op.consult', 'ip.view', 'ip.round', 'ip.discharge.initiate', 'ip.summary', 'lab.order.ip'];
   const NURSE_PERMS = ['patient.view', 'alerts.view', 'op.view', 'op.vitals', 'ip.view', 'ip.nursing', 'ip.indents', 'ip.indent.raise', 'ip.charge', 'ip.transfer', 'ip.clear.nursing', 'bed.manage', 'lab.order.ip'];
-  const BILLING_PERMS = ['patient.view', 'patient.register', 'alerts.view', 'op.view', 'op.register', 'op.bill', 'op.cancel', 'ip.view', 'ip.admit', 'ip.deposit', 'ip.charge', 'ip.transfer',
-    'ip.bill.final', 'ip.tpa', 'hospital.closing'];
+  // Billing: OP test / service payments, walk-in service bills, additional IP deposits, interim and final IP bills, refunds, TPA, own cash counter.
+  const BILLING_PERMS = ['patient.view', 'alerts.view', 'op.view', 'op.bill', 'ip.view', 'ip.deposit', 'ip.charge', 'ip.bill.interim', 'ip.bill.final', 'ip.tpa',
+    'billing.view', 'billing.walkin', 'hospital.closing'];
   roles.push(
     { id: 'DOCTOR', name: 'Doctor', description: 'Consultant: own OP queue, consultation and prescription, IP rounds, discharge and discharge summary.', permissions: DOCTOR_PERMS },
     { id: 'NURSE', name: 'Nurse', description: 'Vitals, nursing notes, ward medicine indents, bed transfers and housekeeping, nursing clearance.', permissions: NURSE_PERMS },
-    { id: 'BILLING', name: 'Billing', description: 'OP and IP billing: fees, deposits, charges, interim and final bills, insurance/TPA desk and cash closing.', permissions: BILLING_PERMS });
+    { id: 'BILLING', name: 'Billing', description: 'Billing desk: OP test and service payments, walk-in service bills, additional deposits, IP interim and final bills, refunds, insurance/TPA and cash closing.', permissions: BILLING_PERMS });
   add('SUPER_ADMIN', [...new Set([...DOCTOR_PERMS, ...NURSE_PERMS, ...BILLING_PERMS, ...role('RECEPTION').permissions, 'ip.indent.issue', 'ip.clear.pharmacy',
     'hospital.approve', 'hospital.closing.verify', 'clinical.masters'])]);
 
@@ -60,8 +62,8 @@ export function buildClinical(ctx) {
     ['DOC-04', 'Dr. S. Nivetha', 'DEP-04', 'MBBS, DCH, MD (Paed)', 'TNMC 55190', 'OP-4', 400, 250, 7, 500, '09:00', '12:30', null],
     ['DOC-05', 'Dr. R. Balaji', 'DEP-05', 'MBBS, MS (General Surgery)', 'TNMC 42716', 'OP-5', 500, 300, 7, 700, '11:00', '14:00', null],
     ['DOC-06', 'Dr. P. Kavya', 'DEP-06', 'MBBS, MS (ENT)', 'TNMC 57342', 'OP-6', 400, 250, 7, 500, '16:00', '19:00', null]
-  ].map(([id, name, departmentId, qualification, registrationNo, room, fNew, fRev, followUpDays, ipVisitFee, start, end, userId]) => ({
-    id, name, departmentId, qualification, registrationNo, room, fees: { new: fNew, revisit: fRev }, followUpDays, ipVisitFee,
+  ].map(([id, name, departmentId, qualification, registrationNo, room, fNew, fRev, _oldFollowUpDays, ipVisitFee, start, end, userId]) => ({
+    id, name, departmentId, qualification, registrationNo, room, fees: { new: fNew, revisit: fRev }, ipVisitFee,
     days: id === 'DOC-06' ? [1, 3, 5] : [1, 2, 3, 4, 5, 6], start, end, userId, phone: '', active: true }));
   const docById = Object.fromEntries(doctors.map((d) => [d.id, d]));
   const deptById = Object.fromEntries(departments.map((d) => [d.id, d]));
@@ -95,9 +97,10 @@ export function buildClinical(ctx) {
   const svc = Object.fromEntries(services.map((s) => [s.code, s]));
 
   const clinicalSettings = {
-    op: { defaultFollowUpDays: 7, emergencyFee: 600, skipPlaces: 3, maxSkips: 2, displayRefreshSec: 10, avgConsultMin: 8 },
+    // registrationFee: one-time fee at first registration. The amount is not agreed yet, so it ships unset (null) for the Super Admin to set.
+    op: { registrationFee: null, freeReturnHours: 48, emergencyFee: 600, skipPlaces: 3, maxSkips: 2, displayRefreshSec: 10, avgConsultMin: 8 },
     ip: {
-      checkoutHour: 12, lowDepositMargin: 3000,
+      halfDayMaxHours: 8, lowDepositMargin: 3000,
       bedCategories: {
         GENERAL: { label: 'General ward', rate: 800, nursing: 300, advance: 5000 },
         SEMI_PRIVATE: { label: 'Semi-private', rate: 1500, nursing: 400, advance: 10000 },
@@ -211,9 +214,9 @@ export function buildClinical(ctx) {
     const pool = doc.departmentId === 'DEP-04' ? kids : doc.departmentId === 'DEP-02' ? women : adults;
     const p = patient || pick(chance(0.55) ? pool.slice(0, Math.max(6, Math.floor(pool.length / 2))) : pool);
     const hist = (history[p.id] || []).filter((v) => v.status !== 'CANCELLED');
-    const pol = opVisitPolicy({ history: hist.map((v) => ({ doctorId: v.doctorId, date: v.businessDate, visitType: v.visitType })), doctor: doc, today: day, emergency, emergencyFee: clinicalSettings.op.emergencyFee });
+    const pol = opVisitPolicy({ history: hist.map((v) => ({ doctorId: v.doctorId, departmentId: v.departmentId, at: v.at, visitType: v.visitType })), doctor: doc, now: iso(at), freeReturnHours: clinicalSettings.op.freeReturnHours, emergency, emergencyFee: clinicalSettings.op.emergencyFee });
     const [complaint, diagnosis, meds, inv] = pick(OPDX[doc.departmentId]);
-    const userId = cashierFor(at);
+    cashierFor(at); const userId = RECEP; // Reception collects the consultation fee (draw kept so the sample data stays the same)
     const v = { id: 'OPV-2026-' + pad(++vSeq.n, 5), patientId: p.id, doctorId: doc.id, departmentId: doc.departmentId, businessDate: day, at: iso(at), tokenNo, token: `${dept.code}-${pad(tokenNo, 3)}`,
       visitType: pol.visitType, priority: emergency ? 'EMERGENCY' : 'NORMAL', mlc: false, referredBy: chance(0.15) ? pick(['Dr. Selvaraj Clinic, Bagalur', 'PHC Mathigiri', 'Self (family doctor)']) : '', chiefComplaint: complaint,
       status, skips: 0, calledAt: null, vitals: null, consultation: null, billIds: [], createdBy: userId, cancel: null, admissionId: null };
@@ -222,7 +225,7 @@ export function buildClinical(ctx) {
       v.vitals = { bp: bpS ? `${bpS}/${randInt(68, 98)}` : '', pulse: randInt(70, 104), temp: (diagnosis.includes('febrile') || complaint.includes('Fever') ? randInt(1000, 1028) : randInt(976, 990)) / 10,
         spo2: randInt(95, 99), rr: randInt(14, 22), weight: w, height: h, bmi: bmi(w, h), grbs: diagnosis.includes('diabetes') ? randInt(150, 260) : null, by: NURSE, at: iso(addMin(at, randInt(4, 12))) };
     }
-    const fee = makeOpBill(v, 'CONSULTATION', [{ serviceId: null, code: 'CONSULT', name: `Consultation — ${doc.name} (${{ NEW: 'New', REVISIT: 'Revisit', FOLLOW_UP: 'Free follow-up', EMERGENCY: 'Emergency' }[pol.visitType]})`, category: 'CONSULTATION', qty: 1, rate: pol.fee }], at, userId);
+    const fee = makeOpBill(v, 'CONSULTATION', [{ serviceId: null, code: 'CONSULT', name: `Consultation — ${doc.name} (${{ NEW: 'New', REVISIT: 'Revisit', FOLLOW_UP: 'Free return within 48 h', EMERGENCY: 'Emergency' }[pol.visitType]})`, category: 'CONSULTATION', qty: 1, rate: pol.fee }], at, userId);
     v.billIds.push(fee.id);
     if (consult) {
       const start = addMin(at, randInt(15, 50));
@@ -233,7 +236,7 @@ export function buildClinical(ctx) {
         diagnosis: [diagnosis], prescription: meds.map((m) => rx(...m)), investigations: inv.map((c) => ({ serviceId: svc[c].id, code: c, name: svc[c].name, status: 'ORDERED' })),
         advice: pick(ADVICE), followUpDate: chance(0.6) ? addDays(day, pick([5, 7, 10, 14])) : '', doctorId: doc.id, addenda: [] };
       if (inv.length && status === 'COMPLETED') {
-        const sb = makeOpBill(v, 'SERVICES', inv.map((c) => ({ serviceId: svc[c].id, code: c, name: svc[c].name, category: svc[c].category, qty: 1, rate: svc[c].rate })), addMin(start, 16), cashierFor(start));
+        const sb = makeOpBill(v, 'SERVICES', inv.map((c) => ({ serviceId: svc[c].id, code: c, name: svc[c].name, category: svc[c].category, qty: 1, rate: svc[c].rate })), addMin(start, 16), (cashierFor(start), BILL)); // tests are paid at the Billing counter
         v.billIds.push(sb.id);
       }
     }
@@ -396,7 +399,7 @@ export function buildClinical(ctx) {
       doctorId: doc.id, departmentId: deptId, provisionalDiagnosis: diag, reason: diag, mlc: false,
       attender: { name: `${pick(attNames[rg])} ${p.name.split(' ').at(-1)}`, relation: rel, phone: '+91 9' + pad(randInt(100000000, 999999999), 9) },
       payer: { type: payerType, tpaId: null, insurer: '', corporate: '', policyNo: '', memberId: '', coPayPct: 0, preAuth: null, claim: null },
-      status: current ? 'ADMITTED' : 'DISCHARGED', notes: [], clearances: { pharmacy: null, nursing: null }, discharge: null, finalBillId: null, createdBy: hourOf(pl.at) >= 14 ? BILL : RECEP, expectedDischarge: addDays(pl.day, los)
+      status: current ? 'ADMITTED' : 'DISCHARGED', notes: [], clearances: { pharmacy: null, nursing: null }, discharge: null, finalBillId: null, createdBy: RECEP, expectedDischarge: addDays(pl.day, los)
     };
     if (payerType === 'INSURANCE') {
       const tpa = pick(clinicalSettings.tpas);
@@ -463,7 +466,7 @@ export function buildClinical(ctx) {
   const catMap = CAT;
   const runningLines = (adm, upTo, final) => {
     const st = stays.filter((s) => s.admissionId === adm.id);
-    const plan2 = bedDayPlan(st, upTo, { checkoutHour: clinicalSettings.ip.checkoutHour, final, dayKey, hourOf });
+    const plan2 = bedDayPlan(st, upTo, { halfDayMaxHours: clinicalSettings.ip.halfDayMaxHours });
     const bedLines = bedChargeLines(plan2, catMap).map((l) => ({ ...l, nonPayable: false }));
     const ch = charges.filter((c) => c.admissionId === adm.id && !c.reversed && c.at <= iso(upTo)).map((c) => ({ group: c.group, description: c.description, qty: c.qty, rate: c.rate, amount: c.amount, nonPayable: c.nonPayable, at: c.at, chargeId: c.id }));
     return [...bedLines, ...ch];
@@ -576,6 +579,61 @@ export function buildClinical(ctx) {
 
   admissions.forEach((a) => { delete a._dAt; });
 
+  // ---------------- Billing desk samples: walk-in service bills and IP interim bills (fixed picks, no random draws) ----------------
+  const interimBills = [];
+  const WALK = [['ECG'], ['INJ'], ['DRS', 'INJ'], ['NEB'], ['XRAY'], ['CBC'], ['ECG', 'CBC'], ['INJ'], ['DRL']];
+  const OUTSIDE = ['Dr. S. Kumar, City Clinic', 'Dr. R. Meena, Hosur Family Clinic', 'Dr. P. Arjun, Sri Sai Clinic'];
+  const MODES = ['CASH', 'UPI', 'CARD'];
+  let wk = 0;
+  for (let d = -6; d <= 0; d++) {
+    const day = addDays(TODAY, d);
+    const n = d === 0 ? 4 : d % 2 ? 1 : 2;
+    for (let k = 0; k < n; k++, wk++) {
+      const at = ist(day, d === 0 ? 9 + k : 10 + k * 3, 10 + (wk * 7) % 45);
+      if (at > NOW) continue;
+      const pt = adults[(wk * 5 + 3) % adults.length];
+      const codes = WALK[wk % WALK.length];
+      const pr = priceServices(codes.map((c) => ({ serviceId: svc[c].id, code: c, name: svc[c].name, category: svc[c].category, qty: 1, rate: svc[c].rate })), 0);
+      const outside = wk % 3 === 1;
+      const b = { id: 'OB-2026-' + pad(++bSeq.n, 5), visitId: null, patientId: pt.id, kind: 'WALKIN', at: iso(at), businessDate: day, lines: pr.lines, gross: pr.gross, discountPct: 0, discount: 0, roundOff: pr.roundOff,
+        total: pr.total, paid: 0, status: 'PAID', createdBy: BILL, requestId: null, cancelled: null,
+        referral: { source: outside ? 'OUTSIDE' : 'SELF', doctor: outside ? OUTSIDE[wk % OUTSIDE.length] : '', note: outside ? `Rx dated ${addDays(day, -1)}` : '' } };
+      const lastToday = d === 0 && k === n - 1;
+      if (!lastToday) { receipt({ kind: 'PAYMENT', source: 'OP', refType: 'OP_BILL', refId: b.id, patientId: pt.id, mode: MODES[wk % 3], amount: b.total, at: addMin(at, 2), userId: BILL }); b.paid = b.total; }
+      else b.status = 'UNPAID'; // waiting at the billing counter
+      opBills.push(b);
+    }
+  }
+  // one paid walk-in cancelled today (ECG machine down) → refund approved by the Super Admin, to be paid from the Billing Desk
+  const rfb = opBills.filter((b) => b.kind === 'WALKIN' && b.businessDate === TODAY && b.status === 'PAID')[0];
+  if (rfb) {
+    const cAt = addMin(rfb.at, 40);
+    rfb.cancelled = { at: iso(cAt), by: BILL, reason: 'Service not done — ECG machine under repair' };
+    rfb.status = 'REFUND_APPROVED';
+    const rq = { id: 'HRQ-2026-' + pad(requests.length + 1), type: 'REFUND', source: 'OP', refType: 'OP_BILL', refId: rfb.id, patientId: rfb.patientId, base: rfb.total, amount: rfb.total, reason: `${rfb.id} cancelled — ECG machine under repair`,
+      requestedBy: BILL, requestedAt: iso(cAt), status: 'APPROVED', decidedBy: OWNER, decidedAt: iso(addMin(cAt, 25)), decisionNote: 'Approved — refund the patient' };
+    rfb.requestId = rq.id; requests.push(rq);
+  }
+  // interim bills: oldest admitted patients whose share ran ahead of payments — one paid yesterday, one due today
+  const owing = (a, T) => {
+    const lines = runningLines(a, T, false);
+    const gross = r2(lines.reduce((t, l) => t + l.amount, 0)); const nonPayable = r2(lines.filter((l) => l.nonPayable).reduce((t, l) => t + l.amount, 0));
+    const sp = payerSplit({ net: gross, nonPayable, approved: a.payer.preAuth?.approved || 0, coPayPct: a.payer.coPayPct, selfPay: a.payer.type === 'SELF' || !a.payer.preAuth });
+    const paid = r2(receipts.filter((r) => r.refId === a.id && r.at <= iso(T)).reduce((t, r) => t + (r.kind === 'REFUND' ? -r.amount : r.amount), 0));
+    return { lines, gross, nonPayable, sp, paid, due: r2(sp.patientPays - paid) };
+  };
+  const admittedNow = admissions.filter((a) => a.status === 'ADMITTED').sort((a, b) => a.admittedAt.localeCompare(b.admittedAt));
+  const mkInterim = (a, T, pay) => {
+    const o = owing(a, T); if (o.due <= 100) return null;
+    const ib = { id: 'INT-2026-' + pad(interimBills.length + 1), admissionId: a.id, patientId: a.patientId, at: iso(T), upTo: iso(T), businessDate: dayKey(T), by: BILL, lines: o.lines, gross: o.gross, nonPayable: o.nonPayable,
+      payerPays: o.sp.payerPays, patientShare: o.sp.patientPays, paidBefore: o.paid, due: Math.ceil(o.due), status: 'DUE', closedAt: null };
+    if (pay) { const r = receipt({ kind: 'PAYMENT', source: 'IP', refType: 'IP_ADMISSION', refId: a.id, patientId: a.patientId, mode: 'UPI', amount: ib.due, at: addMin(T, 35), userId: BILL, note: `Interim bill ${ib.id}` }); r.interimBillId = ib.id; ib.status = 'PAID'; }
+    interimBills.push(ib); return ib;
+  };
+  const usedI = new Set();
+  for (const a of admittedNow) { if (a.admittedAt < iso(ist(addDays(TODAY, -2), 12)) && mkInterim(a, ist(addDays(TODAY, -1), 17, 30), true)) { usedI.add(a.id); break; } }
+  for (const a of admittedNow) { if (!usedI.has(a.id) && a.id !== low?.id && mkInterim(a, ist(TODAY, 9, 40), false)) break; }
+
   // ---- merge pharmacy movements and recompute stored running balances (ledger order) ----
   movements.push(...newMoves);
   movements.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
@@ -599,7 +657,8 @@ export function buildClinical(ctx) {
       difference: r2(Object.values(actual).reduce((t, v) => t + v, 0) - Object.values(expected).reduce((t, v) => t + v, 0)), cashDifference: variance,
       totals: { receipts: tx.filter((r) => r.kind !== 'REFUND').length, collected: r2(tx.filter((r) => r.kind !== 'REFUND').reduce((t, r) => t + r.amount, 0)), refunds: r2(tx.filter((r) => r.kind === 'REFUND').reduce((t, r) => t + r.amount, 0)),
         op: r2(tx.filter((r) => r.source === 'OP' && r.kind !== 'REFUND').reduce((t, r) => t + r.amount, 0)), deposits: r2(tx.filter((r) => r.kind === 'DEPOSIT').reduce((t, r) => t + r.amount, 0)),
-        settlements: r2(tx.filter((r) => r.source === 'IP' && r.kind === 'PAYMENT').reduce((t, r) => t + r.amount, 0)) },
+        settlements: r2(tx.filter((r) => r.source === 'IP' && r.kind === 'PAYMENT' && !r.interimBillId).reduce((t, r) => t + r.amount, 0)),
+        interim: r2(tx.filter((r) => r.interimBillId && r.kind === 'PAYMENT').reduce((t, r) => t + r.amount, 0)) },
       remarks: variance ? 'Cash short — recounted, reported to supervisor.' : 'Counter balanced.', status: recent ? 'SUBMITTED' : 'VERIFIED', verifiedBy: recent ? null : OWNER, verifiedAt: recent ? null : iso(addMin(at, 720)) });
   }
 
@@ -622,9 +681,13 @@ export function buildClinical(ctx) {
   ipBills.forEach((b) => log(b.finalisedAt, b.finalisedBy, 'IP_FINAL_BILL', 'IP_BILL', b.id, `Net ₹${b.net}, patient ₹${b.patientPays}`));
   audit.sort((a, b) => a.at.localeCompare(b.at)).forEach((a, i) => { a.id = 'AUD-' + pad(i + 1, 5); });
 
+  // Dr. A. Ravichandran also covers Sunday OP, so at least one doctor is available every day for demos.
+  // Set after the sample visits are generated so the existing history stays the same.
+  docById['DOC-01'].days = [0, 1, 2, 3, 4, 5, 6];
+
   return {
     'clinical-settings.json': clinicalSettings, 'departments.json': departments, 'doctors.json': doctors, 'service-tariff.json': services, 'wards.json': wards, 'beds.json': beds,
-    'op-visits.json': opVisits, 'op-bills.json': opBills, 'ip-admissions.json': admissions, 'ip-bed-stays.json': stays, 'ip-charges.json': charges, 'ip-indents.json': indents, 'ip-bills.json': ipBills,
+    'op-visits.json': opVisits, 'op-bills.json': opBills, 'ip-admissions.json': admissions, 'ip-bed-stays.json': stays, 'ip-charges.json': charges, 'ip-indents.json': indents, 'ip-bills.json': ipBills, 'ip-interim-bills.json': interimBills,
     'hospital-receipts.json': receipts, 'hospital-requests.json': requests, 'hospital-closings.json': closings
   };
 }

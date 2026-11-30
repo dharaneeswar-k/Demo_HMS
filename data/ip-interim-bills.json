@@ -1,0 +1,334 @@
+[
+  {
+    "id": "INT-2026-0001",
+    "admissionId": "IPA-2026-0031",
+    "patientId": "PAT-0041",
+    "at": "2026-11-22T12:00:00.000Z",
+    "upTo": "2026-11-22T12:00:00.000Z",
+    "businessDate": "2026-11-22",
+    "by": "USR-0008",
+    "lines": [
+      {
+        "group": "ROOM",
+        "description": "Private room — bed charges",
+        "qty": 4.5,
+        "rate": 2800,
+        "amount": 12600,
+        "from": "2026-11-18T09:50:00.000Z",
+        "to": "2026-11-22T12:00:00.000Z",
+        "auto": true,
+        "nonPayable": false
+      },
+      {
+        "group": "NURSING",
+        "description": "Private room — nursing care",
+        "qty": 4.5,
+        "rate": 500,
+        "amount": 2250,
+        "from": "2026-11-18T09:50:00.000Z",
+        "to": "2026-11-22T12:00:00.000Z",
+        "auto": true,
+        "nonPayable": false
+      },
+      {
+        "group": "SERVICE",
+        "description": "Admission & registration charges",
+        "qty": 1,
+        "rate": 500,
+        "amount": 500,
+        "nonPayable": true,
+        "at": "2026-11-18T09:55:00.000Z",
+        "chargeId": "IPC-000552"
+      },
+      {
+        "group": "INVESTIGATION",
+        "description": "Complete blood count (CBC)",
+        "qty": 1,
+        "rate": 350,
+        "amount": 350,
+        "nonPayable": false,
+        "at": "2026-11-18T10:50:00.000Z",
+        "chargeId": "IPC-000553"
+      },
+      {
+        "group": "INVESTIGATION",
+        "description": "X-ray (single view)",
+        "qty": 1,
+        "rate": 450,
+        "amount": 450,
+        "nonPayable": false,
+        "at": "2026-11-18T11:00:00.000Z",
+        "chargeId": "IPC-000554"
+      },
+      {
+        "group": "INVESTIGATION",
+        "description": "ECG",
+        "qty": 1,
+        "rate": 300,
+        "amount": 300,
+        "nonPayable": false,
+        "at": "2026-11-18T11:10:00.000Z",
+        "chargeId": "IPC-000555"
+      },
+      {
+        "group": "INVESTIGATION",
+        "description": "Renal function test",
+        "qty": 1,
+        "rate": 550,
+        "amount": 550,
+        "nonPayable": false,
+        "at": "2026-11-18T11:20:00.000Z",
+        "chargeId": "IPC-000556"
+      },
+      {
+        "group": "PROCEDURE",
+        "description": "OT charges — major",
+        "qty": 1,
+        "rate": 12000,
+        "amount": 12000,
+        "nonPayable": false,
+        "at": "2026-11-19T05:30:00.000Z",
+        "chargeId": "IPC-000557"
+      },
+      {
+        "group": "PROCEDURE",
+        "description": "Anaesthesia charges",
+        "qty": 1,
+        "rate": 4000,
+        "amount": 4000,
+        "nonPayable": false,
+        "at": "2026-11-19T06:30:00.000Z",
+        "chargeId": "IPC-000558"
+      },
+      {
+        "group": "PROCEDURE",
+        "description": "Surgeon fee — major surgery",
+        "qty": 1,
+        "rate": 15000,
+        "amount": 15000,
+        "nonPayable": false,
+        "at": "2026-11-19T07:30:00.000Z",
+        "chargeId": "IPC-000559"
+      },
+      {
+        "group": "DOCTOR",
+        "description": "Consultant visit — Dr. M. Harish",
+        "qty": 1,
+        "rate": 700,
+        "amount": 700,
+        "nonPayable": false,
+        "at": "2026-11-18T10:35:00.000Z",
+        "chargeId": "IPC-000560"
+      },
+      {
+        "group": "PHARMACY",
+        "description": "Venflon IV Cannula 20G (VE8P2836)",
+        "qty": 1,
+        "rate": 145,
+        "amount": 145,
+        "nonPayable": true,
+        "at": "2026-11-18T10:58:00.000Z",
+        "chargeId": "IPC-000561"
+      },
+      {
+        "group": "PHARMACY",
+        "description": "Dispovan Syringe 5 ml (DI6Q5133)",
+        "qty": 4,
+        "rate": 9,
+        "amount": 36,
+        "nonPayable": true,
+        "at": "2026-11-18T10:58:00.000Z",
+        "chargeId": "IPC-000562"
+      },
+      {
+        "group": "DOCTOR",
+        "description": "Consultant visit — Dr. M. Harish",
+        "qty": 1,
+        "rate": 700,
+        "amount": 700,
+        "nonPayable": false,
+        "at": "2026-11-19T03:32:00.000Z",
+        "chargeId": "IPC-000563"
+      },
+      {
+        "group": "DOCTOR",
+        "description": "Consultant visit — Dr. M. Harish",
+        "qty": 1,
+        "rate": 700,
+        "amount": 700,
+        "nonPayable": false,
+        "at": "2026-11-20T04:17:00.000Z",
+        "chargeId": "IPC-000564"
+      },
+      {
+        "group": "DOCTOR",
+        "description": "Consultant visit — Dr. M. Harish",
+        "qty": 1,
+        "rate": 700,
+        "amount": 700,
+        "nonPayable": false,
+        "at": "2026-11-21T03:44:00.000Z",
+        "chargeId": "IPC-000565"
+      },
+      {
+        "group": "DOCTOR",
+        "description": "Consultant visit — Dr. M. Harish",
+        "qty": 1,
+        "rate": 700,
+        "amount": 700,
+        "nonPayable": false,
+        "at": "2026-11-22T03:35:00.000Z",
+        "chargeId": "IPC-000566"
+      }
+    ],
+    "gross": 51681,
+    "nonPayable": 681,
+    "payerPays": 45900,
+    "patientShare": 5781,
+    "paidBefore": 5000,
+    "due": 781,
+    "status": "PAID",
+    "closedAt": null
+  },
+  {
+    "id": "INT-2026-0002",
+    "admissionId": "IPA-2026-0037",
+    "patientId": "PAT-0050",
+    "at": "2026-11-23T04:10:00.000Z",
+    "upTo": "2026-11-23T04:10:00.000Z",
+    "businessDate": "2026-11-23",
+    "by": "USR-0008",
+    "lines": [
+      {
+        "group": "ROOM",
+        "description": "Private room — bed charges",
+        "qty": 3,
+        "rate": 2800,
+        "amount": 8400,
+        "from": "2026-11-20T07:20:00.000Z",
+        "to": "2026-11-23T04:10:00.000Z",
+        "auto": true,
+        "nonPayable": false
+      },
+      {
+        "group": "NURSING",
+        "description": "Private room — nursing care",
+        "qty": 3,
+        "rate": 500,
+        "amount": 1500,
+        "from": "2026-11-20T07:20:00.000Z",
+        "to": "2026-11-23T04:10:00.000Z",
+        "auto": true,
+        "nonPayable": false
+      },
+      {
+        "group": "SERVICE",
+        "description": "Admission & registration charges",
+        "qty": 1,
+        "rate": 500,
+        "amount": 500,
+        "nonPayable": true,
+        "at": "2026-11-20T07:25:00.000Z",
+        "chargeId": "IPC-000626"
+      },
+      {
+        "group": "INVESTIGATION",
+        "description": "Complete blood count (CBC)",
+        "qty": 1,
+        "rate": 350,
+        "amount": 350,
+        "nonPayable": false,
+        "at": "2026-11-20T08:20:00.000Z",
+        "chargeId": "IPC-000627"
+      },
+      {
+        "group": "INVESTIGATION",
+        "description": "Blood grouping & Rh",
+        "qty": 1,
+        "rate": 150,
+        "amount": 150,
+        "nonPayable": false,
+        "at": "2026-11-20T08:30:00.000Z",
+        "chargeId": "IPC-000628"
+      },
+      {
+        "group": "PROCEDURE",
+        "description": "Labour room charges",
+        "qty": 1,
+        "rate": 5000,
+        "amount": 5000,
+        "nonPayable": false,
+        "at": "2026-11-21T05:30:00.000Z",
+        "chargeId": "IPC-000629"
+      },
+      {
+        "group": "PROCEDURE",
+        "description": "Obstetrician fee — normal delivery",
+        "qty": 1,
+        "rate": 8000,
+        "amount": 8000,
+        "nonPayable": false,
+        "at": "2026-11-21T06:30:00.000Z",
+        "chargeId": "IPC-000630"
+      },
+      {
+        "group": "DOCTOR",
+        "description": "Consultant visit — Dr. K. Sangeetha",
+        "qty": 1,
+        "rate": 700,
+        "amount": 700,
+        "nonPayable": false,
+        "at": "2026-11-20T08:05:00.000Z",
+        "chargeId": "IPC-000631"
+      },
+      {
+        "group": "PHARMACY",
+        "description": "Venflon IV Cannula 20G (VE8P2836)",
+        "qty": 1,
+        "rate": 145,
+        "amount": 145,
+        "nonPayable": true,
+        "at": "2026-11-20T08:45:00.000Z",
+        "chargeId": "IPC-000632"
+      },
+      {
+        "group": "PHARMACY",
+        "description": "Dispovan Syringe 5 ml (DI6Q5133)",
+        "qty": 3,
+        "rate": 9,
+        "amount": 27,
+        "nonPayable": true,
+        "at": "2026-11-20T08:45:00.000Z",
+        "chargeId": "IPC-000633"
+      },
+      {
+        "group": "DOCTOR",
+        "description": "Consultant visit — Dr. K. Sangeetha",
+        "qty": 1,
+        "rate": 700,
+        "amount": 700,
+        "nonPayable": false,
+        "at": "2026-11-21T03:33:00.000Z",
+        "chargeId": "IPC-000634"
+      },
+      {
+        "group": "DOCTOR",
+        "description": "Consultant visit — Dr. K. Sangeetha",
+        "qty": 1,
+        "rate": 700,
+        "amount": 700,
+        "nonPayable": false,
+        "at": "2026-11-22T03:38:00.000Z",
+        "chargeId": "IPC-000635"
+      }
+    ],
+    "gross": 26172,
+    "nonPayable": 672,
+    "payerPays": 0,
+    "patientShare": 26172,
+    "paidBefore": 20000,
+    "due": 6172,
+    "status": "DUE",
+    "closedAt": null
+  }
+]

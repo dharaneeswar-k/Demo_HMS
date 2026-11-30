@@ -1,7 +1,7 @@
 // Admission wizard: 1 Patient & consultant · 2 Bed · 3 Payer & advance deposit. Prefills from an OP referral (?visit=) or a bed (?bed=).
 import { store } from '../data-service.js';
 import { currentUser, can } from '../auth.js';
-import { activeDoctors, doctorName, deptName, patient, bed as getBed, bedCategories, categoryLabel, cs, label } from '../clinical.js';
+import { activeDoctors, doctorName, deptName, patient, bed as getBed, bedCategories, categoryLabel, cs, label, registrationDue } from '../clinical.js';
 import { admit, availableBeds, bedStatus, activeAdmissionOf } from '../ip.js';
 import { patientSearch, patientStrip, payPanel, stepper } from './clinical-ui.js';
 import { bedCard } from './ip-beds.js';
@@ -46,6 +46,7 @@ export function render(view, params, query) {
       <div class="summary-row"><span>Bed</span><b>${b ? `${esc(b.code)} · ${esc(c.label)}` : '—'}</b></div>
       <div class="summary-row"><span>Bed + nursing / day</span><b>${fmtINR(c.rate + c.nursing, true)}</b></div>
       <div class="summary-row"><span>Payer</span><b>${esc(label(st.payer.type))}</b></div>
+      ${st.patient && registrationDue(st.patient) ? `<div class="summary-row"><span>Registration fee (one time)</span><b>${fmtINR(registrationDue(st.patient), true)}</b></div>` : ''}
       <div class="summary-row total"><span>Suggested advance</span><span>${fmtINR(suggested(), true)}</span></div>`;
   };
   const suggested = () => { const a = bedCategories()[st.category].advance; return st.payer.type === 'SELF' ? a : st.payer.type === 'INSURANCE' ? Math.min(5000, a) : 0; };
@@ -103,10 +104,11 @@ export function render(view, params, query) {
         <div class="field col-6"><label>Credit letter reference</label><input class="input" name="refNo" value="${esc(st.payer.refNo)}"></div></div>` : ''}
     </div></section>
     <section class="card"><header class="card-head"><div><h2>Advance deposit</h2><p class="muted small">Suggested ${fmtINR(suggested(), true)} for ${esc(categoryLabel(st.category))}${st.payer.type !== 'SELF' ? ' (lower for insurance / corporate — the patient pays co-pay and non-payable items)' : ''}. It is adjusted against the final bill; any excess is refunded at discharge.</p></div></header>
-      <div class="card-body"><div data-pay></div></div></section>`;
+      <div class="card-body">${registrationDue(st.patient) ? `<div class="alert alert-info mb-2">${icon('info')}<div>First visit: the one-time registration fee of ${fmtINR(registrationDue(st.patient))} is included in the amount below and gets its own receipt. The rest is the deposit.</div></div>` : ''}<div data-pay></div></div></section>`;
     body.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { readPayer(body); st.payer.type = b.dataset.p; draw(); }; });
     body.addEventListener('change', () => { readPayer(body); drawSummary(); });
-    pay = payPanel(body.querySelector('[data-pay]'), { amount: suggested(), label: 'Deposit amount' });
+    const reg = registrationDue(st.patient);
+    pay = payPanel(body.querySelector('[data-pay]'), { amount: suggested() + reg, label: reg ? 'Registration fee + deposit' : 'Deposit amount' });
   }
   const readPayer = (body) => { ['tpaId', 'insurer', 'policyNo', 'memberId', 'coPayPct', 'requested', 'corporate', 'refNo'].forEach((k) => { const el = body.querySelector(`[name=${k}]`); if (el) st.payer[k] = el.value; }); };
   const validate = (step) => {
@@ -122,10 +124,11 @@ export function render(view, params, query) {
   };
   function submit() {
     readPayer(view);
-    const d = pay.get();
+    const d = pay.get(); const regAtAdmit = registrationDue(st.patient);
     try {
       const adm = admit({ patientId: st.patient.id, doctorId: st.doctorId, bedId: st.bedId, admissionType: st.type, opVisitId: v?.id || null, diagnosis: st.diagnosis, attender: st.attender, mlc: st.mlc,
         payer: st.payer, deposit: d.amount > 0 ? d : null }, u);
+      d.amount = d.amount - regAtAdmit; // the rest after the one-time registration fee is the deposit
       const b = getBed(st.bedId);
       openModal({ title: 'Patient admitted', size: 'sm', body: `<div class="token-issued"><div class="ti-label">IP number</div><div class="ti-token" style="font-size:36px">${esc(adm.id)}</div><div class="ti-sub">${esc(st.patient.name)} · bed ${esc(b.code)}</div>
         <div class="ti-meta"><span>${esc(doctorName(adm.doctorId))}</span><span>${d.amount > 0 ? `Deposit ${fmtINR(d.amount)}` : 'No deposit taken'}</span></div></div>

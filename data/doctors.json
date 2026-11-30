@@ -10,9 +10,9 @@
       "new": 400,
       "revisit": 250
     },
-    "followUpDays": 7,
     "ipVisitFee": 500,
     "days": [
+      0,
       1,
       2,
       3,
@@ -37,7 +37,6 @@
       "new": 500,
       "revisit": 300
     },
-    "followUpDays": 15,
     "ipVisitFee": 700,
     "days": [
       1,
@@ -64,7 +63,6 @@
       "new": 500,
       "revisit": 300
     },
-    "followUpDays": 7,
     "ipVisitFee": 700,
     "days": [
       1,
@@ -91,7 +89,6 @@
       "new": 400,
       "revisit": 250
     },
-    "followUpDays": 7,
     "ipVisitFee": 500,
     "days": [
       1,
@@ -118,7 +115,6 @@
       "new": 500,
       "revisit": 300
     },
-    "followUpDays": 7,
     "ipVisitFee": 700,
     "days": [
       1,
@@ -145,7 +141,6 @@
       "new": 400,
       "revisit": 250
     },
-    "followUpDays": 7,
     "ipVisitFee": 500,
     "days": [
       1,
