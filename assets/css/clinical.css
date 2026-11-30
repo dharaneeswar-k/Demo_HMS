@@ -281,3 +281,8 @@ body.tv-mode .shell { display: block; } body.tv-mode .main { padding-left: 0 !im
 .inv-zones.zones-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1120px) { .inv-zones.zones-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .inv-zones.zones-5 { grid-template-columns: 1fr; } }
+
+/* Billing desk: totals line above the Bill Register table */
+.bill-reg-sum { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 10px 16px; border-bottom: 1px solid var(--h-line-2, var(--border)); font-size: 12.5px; color: var(--h-ink-2, var(--text-2)); }
+.bill-reg-sum b { color: var(--h-title, var(--navy)); font-variant-numeric: tabular-nums; }
+.bc-sm { display: block; } .bc-sm svg { width: 200px; max-width: 100%; height: 34px; display: block; }

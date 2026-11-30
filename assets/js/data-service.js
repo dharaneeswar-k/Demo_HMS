@@ -47,6 +47,7 @@ const COLLECTIONS = {
   ipCharges: 'ip-charges.json',
   ipIndents: 'ip-indents.json',
   ipBills: 'ip-bills.json',
+  ipInterimBills: 'ip-interim-bills.json',
   hospitalReceipts: 'hospital-receipts.json',
   hospitalRequests: 'hospital-requests.json',
   hospitalClosings: 'hospital-closings.json'

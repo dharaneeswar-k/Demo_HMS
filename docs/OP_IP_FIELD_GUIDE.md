@@ -154,12 +154,37 @@ flowchart TB
 
 | Role | Login (demo) | OP work | IP work |
 |---|---|---|---|
-| Reception | `reception` | Register patient + registration fee, create visit, collect fee, cancel | Admit, bed, deposit, transfer |
+| Reception | `reception` | Register patient + registration fee, create visit + **consultation fee**, cancel a waiting visit | Admit + **initial deposit**, bed, transfer |
 | Nurse | `nurse` | Vitals Queue: record vitals (optional) | Vitals & notes, indents, nursing clearance, bed cleaning |
 | Doctor | `doctor` | Queue, case sheet, Rx, refer to IP | Rounds, initiate discharge, summary |
-| Billing | `billing` | OP fees, test bills, registration fee | Charges, deposits, final bill, TPA, settlement |
+| Billing | `billing` | **Test and service payments**, **walk-in service bills**, refunds | **Additional deposits**, charges, **interim bills**, final bill, settlement, TPA |
 | Pharmacy | `pharmacy` | Dispense prescribed medicines | Issue indents, ward returns, pharmacy clearance |
 | Super Admin | `owner` | Everything, approvals above limits, closing verification, masters (doctors, tariff, beds, **fee and billing rules**) | |
+
+**[CLIENT] Reception and Billing do different jobs.** Billing does not register patients, create OP visits or admit; Reception does not collect test / service payments, additional deposits or interim and final bills. Each of them closes **their own** hospital cash counter.
+
+```mermaid
+flowchart LR
+  subgraph REC["Reception"]
+    r1["Registration + registration fee"]
+    r2["New OP visit + consultation fee"]
+    r3["Admission + initial deposit"]
+  end
+  subgraph BIL["Billing"]
+    b1["Test / service payments"]
+    b2["Walk-in service bills"]
+    b3["Additional deposits"]
+    b4["Interim bills + collection"]
+    b5["Final bill + settlement"]
+    b6["Refunds, Insurance / TPA"]
+  end
+  r2 -->|"doctor orders a test"| b1
+  r3 -->|"bill runs ahead of deposit"| b3
+  REC --> C1["Reception cash closing"]
+  BIL --> C2["Billing cash closing"]
+  C1 --> V(["Super Admin verifies"])
+  C2 --> V
+```
 
 All demo passwords are `demo123`. Dr. A. Ravichandran (`doctor`) is on duty every day, so an OP flow can be tested on any day.
 
@@ -174,7 +199,7 @@ All demo passwords are `demo123`. Dr. A. Ravichandran (`doctor`) is on duty ever
 | Situation | What happens |
 |---|---|
 | Fee not set (Super Admin left it empty) | Registration works without a fee; the page tells reception the amount is not set |
-| Reception / Billing registers on **Patients → Register** | Fee panel shown; fee collected with registration in one step; own receipt |
+| Reception registers on **Patients → Register** | Fee panel shown; fee collected with registration in one step; own receipt |
 | Registered from inside **New OP Visit** or **Admit Patient** | Fee marked **due**, then collected on that same screen as a separate line and receipt |
 | Registered by **Pharmacy** (no hospital cash counter) | Fee marked **due**; collected at the first OP visit or admission, or from the patient profile |
 | Patient already registered (fee paid) | Never charged again |
@@ -269,7 +294,7 @@ flowchart TB
 | 8 | Doctor | Case sheet | Diagnosis, prescription, tests, advice | UPDATE consultation |
 | 9 | Doctor | Complete | Case sheet locks; tests become an unpaid bill | UPDATE COMPLETED; INSERT `op_bills` (SERVICES) |
 | 10 | Pharmacy | Pharmacy Sale | Medicines | INSERT `pharmacy_bills`, `stock_movements` |
-| 11 | Reception / Billing | Visit · Bills | Collect test bill; receipt says "show at the lab" | INSERT `hospital_receipts` |
+| 11 | Billing | Billing Desk → OP bills (or the visit page) | Collect the test bill; receipt says "show at the lab". Reception sees "Collected at the Billing counter" | INSERT `hospital_receipts` |
 | 12 | Lab | Module 06 (not built) | Test and report | future |
 
 ### Queue rules [DESIGN]
@@ -364,7 +389,22 @@ stateDiagram-v2
 | Free return (₹0) | OP sheet at once; no discount possible |
 | Registration fee due | Collected first as its own receipt; the discount applies to the consultation only |
 | Patient leaves before seeing the doctor | Cancel with reason; paid fee → refund request |
-| Extra service (dressing, ECG) | Separate services bill on the same visit |
+| Extra service (dressing, ECG) during a visit | Separate services bill on the same visit; paid at Billing |
+| Test not done after payment | Billing cancels the test / walk-in bill with a reason → refund request → Super Admin approves → Billing pays it back in the same mode |
+
+### Walk-in service bill [CLIENT scope, DESIGN screen]
+
+For a **registered** patient who comes only for a service: ECG, injection, dressing, nebulisation, X-ray, or a test written on an **outside doctor's prescription**. No doctor visit, no token. Billing → **Walk-in Bill**.
+
+| Step | Screen | What happens | Records |
+|---|---|---|---|
+| 1 | Walk-in Bill | Find the patient by name, Patient ID, mobile or patient card. Not registered → send to Reception first (Patient ID + registration fee) | SELECT `patients` |
+| 2 | Walk-in Bill | Add services from the OP tariff (rates from the masters) | — |
+| 3 | Walk-in Bill | Requested by: patient, or **outside doctor** (name required, prescription note optional) | — |
+| 4 | Walk-in Bill | Discount: up to 10% with a reason; above it the bill waits for the Super Admin | `hospital_requests` (if > 10%) |
+| 5 | Walk-in Bill | Collect now (Cash / UPI / Card) or later from the Billing Desk; print the receipt | INSERT `op_bills` (kind WALKIN, no visit), `hospital_receipts` |
+
+> **Example.** Sathish comes with an outside prescription from Dr. S. Kumar for an ECG and an injection: ₹300 + ₹100 = ₹400, paid by UPI. Bill `OB-2026-…` (Walk-in services), no token. The ECG machine is down, so Billing cancels it with a reason → refund request → Super Admin approves → Billing pays ₹400 back by UPI from the Billing Desk.
 
 ---
 
@@ -531,7 +571,37 @@ stateDiagram-v2
 | OT, surgeon, procedures | Procedures & OT | `ip_charges` |
 | Admission, MRD, oxygen, diet | Other services | `ip_charges` |
 
-Charges are never deleted; a wrong charge is **reversed** with a reason. Low deposit: patient balance > ₹3,000 → red flag.
+Charges are never deleted; a wrong charge is **reversed** with a reason. Low deposit: patient balance > ₹3,000 → red flag → Billing collects an **additional deposit** (Billing Desk → Deposits) or makes an interim bill.
+
+### Interim bill [CLIENT scope, DESIGN rules]
+
+A bill while the patient is still admitted, so a long stay is paid as it goes. Billing → Billing Desk → **Interim bills**, or the patient folio → **Interim bill**.
+
+```mermaid
+flowchart TD
+  A(["Patient admitted, charges running"]) --> B["Charges up to now (bed and nursing in 24-hour blocks)"]
+  B --> C["minus payer share (insurance / company)"]
+  C --> D["= patient share"]
+  D --> E["minus everything paid so far (deposits, payments, refunds)"]
+  E --> F{"Anything due?"}
+  F -->|"no"| G["Refused: print the Interim statement instead"]
+  F -->|"yes"| H["Interim bill INT-… DUE"]
+  H --> I["Collect now or in parts"]
+  I --> J["PAID"]
+  H -.->|"newer interim bill"| K["SUPERSEDED"]
+  H -.->|"final bill made"| L["CLOSED"]
+```
+
+| Rule | Detail |
+|---|---|
+| What it shows | Charges by group up to now, payer share, patient share, paid before, **due on this bill**, paid on this bill, balance |
+| Payments | IP receipts on the admission (`interim_bill_id` set), so the **final bill counts them** — nothing is charged twice |
+| Part payment | Allowed; status PARTIALLY_PAID until the balance is paid |
+| New interim bill | Replaces an open one (SUPERSEDED); the new one includes everything still owed |
+| Final bill | Closes any open interim bill (CLOSED) |
+| Nothing due | Refused; the folio's **Interim statement** prints the running bill |
+
+> **Example.** Rajesh Gowda (fictional), self-pay. Charges so far ₹43,281; paid deposit ₹15,000 → interim bill **₹28,281 due**. He pays ₹14,141 today (part) and ₹14,140 tomorrow → PAID. Running balance is now ₹0; at discharge the final bill adds only the charges after that, minus all ₹43,281 already paid.
 
 ---
 
@@ -618,7 +688,33 @@ deposit ₹5,000 → refund ₹2,042.50
 - **Hospital cash closing** per cashier per day: expected = opening float + receipts − refunds, per mode. Includes **registration fees**, OP fees, IP deposits, settlements and refunds, separate from the pharmacy counter.
 - UPI / card / other can be **net negative** on a day when refunds exceed receipts (e.g. deposits refunded by UPI). Cash cannot be negative.
 - After closing, no more receipts that day; the Super Admin verifies or re-opens.
-- **Billing approvals**: discounts above 10% (OP or IP) and refunds of paid OP fees.
+- **Billing approvals**: discounts above 10% (OP, walk-in or IP) and refunds of paid OP, test and walk-in bills.
+- **Who closes what [CLIENT]**: Reception closes the Reception counter (registration fees, consultation fees, initial deposits); Billing closes the Billing counter (tests, walk-ins, additional deposits, interim and final payments, refunds). The closing lists every receipt by name (e.g. *Walk-in services payment*, *Interim bill payment*).
+
+### Billing Dashboard, Billing Desk and Bill Register
+
+| Screen | Purpose |
+|---|---|
+| **Billing Dashboard** (`#/billing`) | Five worklists at a glance (OP bills to collect, additional deposits, interim bills, final bills, refunds), *Needs attention*, today's hospital collections by type, my counter, my receipts |
+| **Billing Desk** (`#/billing/desk`) | Tabs **OP bills · Deposits · Interim bills · Final bills · Refunds**, each row with its action: Collect, Collect deposit, Make interim bill, Make final bill / Settle, Pay refund |
+| **Walk-in Bill** (`#/billing/walkin`) | Section 7 |
+| **Bill Register** (`#/billing/bills`) | All bills and receipts; search by bill / receipt no., patient name, Patient ID or mobile; date and type filters; CSV; reprint any bill or receipt |
+
+```mermaid
+flowchart LR
+  D["Billing Dashboard"] --> K["Billing Desk"]
+  K --> O["OP bills: Collect"]
+  K --> P["Deposits: Collect deposit"]
+  K --> I["Interim: Make / Collect"]
+  K --> F["Final bills: Make / Settle"]
+  K --> R["Refunds: Pay"]
+  O --> G["Bill Register: search, reprint"]
+  P --> G
+  I --> G
+  F --> G
+  R --> G
+  G --> C(["Billing cash closing"])
+```
 
 ---
 
@@ -629,7 +725,8 @@ deposit ₹5,000 → refund ₹2,042.50
 | Patient registration fee | (none) → DUE → PAID |
 | OP visit | WAITING → (VITALS_DONE, optional) → IN_CONSULTATION → COMPLETED / REFERRED_IP; NO_SHOW, CANCELLED. Unpaid fee = "Fee pending — not in queue" |
 | OP visit type | NEW, REVISIT, FOLLOW_UP (free return within 48 h), EMERGENCY |
-| OP bill | UNPAID, PARTIALLY_PAID, PAID, DISCOUNT_PENDING, REFUND_PENDING, REFUND_APPROVED, REFUNDED, CANCELLED |
+| OP bill (kind CONSULTATION, SERVICES, WALKIN) | UNPAID, PARTIALLY_PAID, PAID, DISCOUNT_PENDING, REFUND_PENDING, REFUND_APPROVED, REFUNDED, CANCELLED |
+| IP interim bill | DUE → PARTIALLY_PAID → PAID; SUPERSEDED (newer interim bill), CLOSED (final bill made) |
 | Bed | AVAILABLE, OCCUPIED (derived), CLEANING, RESERVED, BLOCKED |
 | Admission | ADMITTED → DISCHARGE_INITIATED → BILL_FINALISED → DISCHARGED |
 | Ward indent | RAISED → ISSUED / PARTIAL / CANCELLED |
@@ -669,7 +766,8 @@ erDiagram
   OP_BILLS ||--|{ OP_BILL_LINES : "has"
   OP_BILLS ||--o{ HOSPITAL_RECEIPTS : "paid by"
   OP_VISITS { string id PK  string patient_id FK  string doctor_id FK  string department_id FK  datetime at  int token_no  string visit_type  string status }
-  OP_BILLS { string id PK  string visit_id FK  string kind  decimal total  string status }
+  PATIENTS ||--o{ OP_BILLS : "walk-in bills (no visit)"
+  OP_BILLS { string id PK  string visit_id FK "null for WALKIN"  string patient_id FK  string kind "CONSULTATION SERVICES WALKIN"  string referral_doctor  decimal total  string status }
 ```
 
 ```mermaid
@@ -684,18 +782,21 @@ erDiagram
   IP_INDENT_ITEMS ||--o{ IP_INDENT_ISSUES : "issued from"
   IP_INDENT_ISSUES ||--|| STOCK_MOVEMENTS : "creates"
   IP_ADMISSIONS ||--o| IP_PREAUTH : "insurance"
+  IP_ADMISSIONS ||--o{ IP_INTERIM_BILLS : "interim bills"
+  IP_INTERIM_BILLS ||--o{ HOSPITAL_RECEIPTS : "paid by"
   IP_ADMISSIONS ||--o{ IP_BILLS : "final bill"
   IP_BILLS ||--|{ IP_BILL_LINES : "snapshot"
   IP_ADMISSIONS ||--o{ HOSPITAL_RECEIPTS : "deposits, settlements"
   IP_ADMISSIONS { string id PK  string patient_id FK  string op_visit_id FK  datetime admitted_at  string admission_type  string status }
   IP_BED_STAYS { string id PK  string admission_id FK  string bed_id FK  datetime from_at  datetime to_at }
+  IP_INTERIM_BILLS { string id PK  string admission_id FK  datetime up_to  decimal gross  decimal patient_share  decimal paid_before  decimal due  string status }
 ```
 
 ```mermaid
 erDiagram
   USERS ||--o{ HOSPITAL_RECEIPTS : "collects"
   USERS ||--o{ HOSPITAL_CLOSINGS : "closes counter"
-  HOSPITAL_RECEIPTS { string id PK  string kind  string source  string patient_id FK  string op_bill_id FK  string admission_id FK  string mode  decimal amount }
+  HOSPITAL_RECEIPTS { string id PK  string kind  string source  string patient_id FK  string op_bill_id FK  string admission_id FK  string interim_bill_id FK  string mode  decimal amount }
   HOSPITAL_CLOSINGS { string id PK  date business_date  string cashier_id FK  json expected  json actual  string status }
   HOSPITAL_REQUESTS { string id PK  string type  string op_bill_id FK  string ip_bill_id FK  decimal amount  string status }
 ```
@@ -748,6 +849,10 @@ sequenceDiagram
 | GET | `/api/ip/admissions/{id}/bill` | `ip.billLines` (24-hour blocks) |
 | POST | `/api/ip/admissions/{id}/transfer` · `/deposits` · `/charges` | `transferBed`, `addDeposit`, `postCharge` |
 | POST | `/api/ip/indents/{id}/issue` | `issueIndent` |
+| POST | `/api/billing/walkin-bills` | `op.createWalkinBill` |
+| POST | `/api/op/bills/{id}/payments` · `/cancel` · `/refund` | `collectOpBill`, `cancelOpBill`, `payOpRefund` |
+| POST | `/api/ip/admissions/{id}/interim-bills` · `/api/ip/interim-bills/{id}/payments` | `ip.createInterimBill`, `ip.collectInterim` |
+| GET | `/api/billing/worklist?tab=` · `/api/billing/bills?q=&from=&to=&type=` · `/api/billing/receipts?…` | `hospital-billing.js` worklists, `billRows`, `receiptRows` |
 | POST | `/api/ip/admissions/{id}/final-bill` · `/settle` · `/discharge` | `finaliseBill`, `settleBill`, `completeDischarge` |
 
 ---
@@ -766,6 +871,11 @@ sequenceDiagram
 | Stay under 24 h | 8-hour rule: up to 8 h half day, more = 1 day | [CLIENT] |
 | ICU → ward mid-block | Block split by hours in each bed | [CLIENT] |
 | Wrong charge | Reverse with reason (kept in history) | [DESIGN] |
+| Walk-in, not registered | Sent to Reception for a Patient ID first | [CLIENT] |
+| Walk-in on an outside prescription | Outside doctor's name required on the bill | [DESIGN] |
+| Paid test not done | Cancel bill → refund request → Super Admin → Billing pays | [DESIGN] |
+| Long stay, bill growing | Interim bill; part payments allowed; counted in the final bill | [CLIENT scope] [DESIGN] |
+| Interim bill when deposits cover the share | Refused; print the Interim statement | [DESIGN] |
 | Insurance rejected | Treated as self-pay | [DESIGN] |
 | LAMA / death / MLC | Discharge type / MLC flag; process | [CONFIRM] |
 | Lab results, packages | Modules 06 and 10, not built | [DOC] |
@@ -780,6 +890,7 @@ sequenceDiagram
 - 48-hour free return to the same department; counted from the last paid consultation
 - 24-hour block bed billing; leftover up to 8 h = half day, more = full day; same rule under 24 h; transfers split by hours
 - OP → IP and Direct IP
+- Reception / Billing split (section 3); each cashier closes their own counter; walk-ins must be registered at Reception first
 
 **Documented [DOC]**
 - BRD modules 02 and 03 scope; one shared patient list; IP medicines via ward indent; stock via movements; 10% discount limit; Doctor/Nurse/Billing roles; TPA split without live integration
@@ -798,7 +909,8 @@ sequenceDiagram
 - Real bed rates, nursing charge, deposits; room-rent GST above ₹5,000/day
 - Discount limit for OP/IP; refund approver; TPA / insurer / non-payable lists
 - LAMA, death, MLC, credit discharge; discharge summary format (NABH)
-- Shared or separate cash counters
+- How often interim bills are raised (every N days or on demand — current: on demand)
+- Walk-in services and price list for outside prescriptions (current: OP tariff)
 
 ---
 
@@ -815,6 +927,8 @@ sequenceDiagram
 | IP screens | `modules/ip-beds.js`, `ip-admit.js`, `ip-folio.js`, `ip-indents.js`, `ip-tpa.js`, `ip-discharge.js` |
 | Rules & masters (fee, 48 h, 8 h settings) | `modules/clinical-masters.js` |
 | Cash closing, approvals | `modules/hospital-cash.js` |
+| Billing worklists, register search | `assets/js/hospital-billing.js` |
+| Billing screens | `modules/billing-desk.js` (dashboard, desk), `billing-walkin.js` (walk-in, bill page), `billing-register.js` (register, prints), `billing-actions.js` (collect, refund, interim dialogs) |
 | Seed data | `tools/generate-clinical.mjs` → `data/*.json` |
 
 **Learning path:** click through the prototype once per role → read `clinical-rules.js` (`opVisitPolicy`, `bedDayPlan`, `bedChargeLines`) → read `op.createVisit`, `ip.admit`, `ip.finaliseBill` → map them to the ER diagrams.

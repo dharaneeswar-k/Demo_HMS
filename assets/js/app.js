@@ -8,6 +8,7 @@ import { destroyCharts, confirmDialog, openModal, emptyState, skeleton } from '.
 import { derivedAlerts, medName, supplierName } from './calculations.js';
 import { approvalItems } from './approvals.js';
 import { vitalsQueue } from './op.js';
+import { billingSummary } from './hospital-billing.js';
 import { mountModuleBanner } from './module-banners.js';
 
 const app = document.getElementById('app');
@@ -134,6 +135,10 @@ const NAV = [
   { id: 'ip-indents', label: 'Ward Indents', icon: 'pill-bottle', href: '#/ip/indents', perm: 'ip.indents', badge: 'indents' },
   { id: 'ip-tpa', label: 'Insurance / TPA', icon: 'shield-plus', href: '#/ip/tpa', perm: 'ip.tpa' },
   { section: 'Billing · Hospital' },
+  { id: 'bill-dash', label: 'Billing Dashboard', icon: 'layout-dashboard', href: '#/billing', perm: 'billing.view', more: [OWNER] },
+  { id: 'bill-desk', label: 'Billing Desk', icon: 'clipboard-list', href: '#/billing/desk', perm: 'billing.view', badge: 'billdesk' },
+  { id: 'bill-walkin', label: 'Walk-in Bill', icon: 'receipt', href: '#/billing/walkin', perm: 'billing.walkin', more: [OWNER] },
+  { id: 'bill-register', label: 'Bill Register', icon: 'files', href: '#/billing/bills', perm: 'billing.view' },
   { id: 'hosp-closing', label: 'Hospital Cash Closing', icon: 'wallet', href: '#/hospital/closing', perm: 'hospital.closing' },
   { id: 'hosp-approvals', label: 'Billing Approvals', icon: 'badge-check', href: '#/hospital/approvals', perm: 'hospital.approve', more: [OWNER] },
   { section: 'Billing · Pharmacy' },
@@ -326,6 +331,8 @@ function updateBadges() {
   if (ap) { const n = approvalItems(u).length; ap.textContent = n; ap.classList.toggle('hidden', !n); }
   const ind = qs('[data-badge="indents"]');
   if (ind) { const n = store.all('ipIndents').filter((i) => i.status === 'RAISED').length; ind.textContent = n; ind.classList.toggle('hidden', !n); }
+  const bd = qs('[data-badge="billdesk"]');
+  if (bd) { const s = billingSummary(); const n = s.op.count + s.deposits.count + s.interim.count + s.finals.ready + s.finals.toSettle + s.refunds.toPay; bd.textContent = n; bd.classList.toggle('hidden', !n); }
   const vq = qs('[data-badge="vitals"]');
   if (vq) { const n = vitalsQueue().pending.length; vq.textContent = n; vq.classList.toggle('hidden', !n); }
 }

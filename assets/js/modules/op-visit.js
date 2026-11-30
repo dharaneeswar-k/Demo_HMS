@@ -4,7 +4,8 @@ import { currentUser, can } from '../auth.js';
 import { businessDate } from '../pharmacy-calc.js';
 import { activeDoctors, doctor, doctorName, department, deptName, patient, cbadge, label, doctorWorksOn, servicesFor, service, discountLimit, receiptsFor, modeLabel, pendingRequestFor, doctorForUser, registrationDue, cs } from '../clinical.js';
 import { createVisit, visitPolicy, doctorQueue, avgConsultMinutes, visit as getVisit, visitBills, opBillDue, opBillPaid, recordVitals, callVisit, skipVisit, backToQueue, saveConsultation, completeVisit,
-  addAddendum, addServicesBill, collectOpBill, cancelVisit, payOpRefund, patientVisits, visitDue, consultPaid } from '../op.js';
+  addAddendum, addServicesBill, collectOpBill, cancelVisit, payOpRefund, patientVisits, visitDue, consultPaid, canCollectOpBill } from '../op.js';
+import { openCancelOp } from './billing-actions.js';
 import { patientAdmissions, activeAdmissionOf } from '../ip.js';
 import { medicineStock } from '../calculations.js';
 import { userName } from '../calculations.js';
@@ -298,12 +299,14 @@ function drawBills(host, v) {
         <ul class="bm-lines">${b.lines.map((l) => `<li><span>${esc(l.name)}${l.qty > 1 ? ` × ${l.qty}` : ''}</span><span>${fmtINR(l.amount)}</span></li>`).join('')}${b.discount ? `<li><span>Discount ${b.discountPct}%</span><span>− ${fmtINR(b.discount)}</span></li>` : ''}<li class="bm-total"><span>Total</span><span>${fmtINR(b.total)}</span></li></ul>
         ${recs.map((r) => `<div class="tiny muted">${r.kind === 'REFUND' ? 'Refunded' : 'Paid'} ${fmtINR(r.amount)} · ${esc(modeLabel(r.mode))} · ${esc(userName(r.userId))} · ${relTime(r.at)}</div>`).join('')}
         ${rq ? `<div class="tiny text-warning mt-1">${icon('hourglass', 'ic-inline')} ${rq.type === 'DISCOUNT' ? `${rq.pct}% discount` : 'Refund'} waiting for Super Admin · “${esc(rq.reason)}”</div>` : ''}
-        <div class="row mt-1">${opBillDue(b) > 0 && can('op.bill') ? `<button class="btn btn-primary btn-sm" data-collect="${b.id}">${icon('indian-rupee')}Collect ${fmtINR(opBillDue(b))}</button>` : ''}
+        <div class="row mt-1">${opBillDue(b) > 0 && canCollectOpBill(b) ? `<button class="btn btn-primary btn-sm" data-collect="${b.id}">${icon('indian-rupee')}Collect ${fmtINR(opBillDue(b))}</button>` : ''}
           ${b.status === 'REFUND_APPROVED' && can('op.bill') ? `<button class="btn btn-primary btn-sm" data-refund="${b.id}">${icon('undo-2')}Pay refund ${fmtINR(opBillPaid(b))}</button>` : ''}
-          <a class="btn btn-ghost btn-sm" href="#/op/print/${v.id}?doc=bill&bill=${b.id}">${icon('printer')}Receipt</a></div></div>`; }).join('') || '<p class="muted small">No bills.</p>'}</div></section>`;
+          ${b.kind === 'SERVICES' && can('op.bill') && !['CANCELLED', 'REFUNDED', 'REFUND_PENDING', 'REFUND_APPROVED'].includes(b.status) ? `<button class="btn btn-ghost btn-sm" data-cancelbill="${b.id}">${icon('ban')}Cancel / refund</button>` : ''}
+          <a class="btn btn-ghost btn-sm" href="#/op/print/${v.id}?doc=bill&bill=${b.id}">${icon('printer')}Receipt</a></div>${opBillDue(b) > 0 && !canCollectOpBill(b) && b.kind !== 'CONSULTATION' ? '<div class="tiny muted mt-1">Collected at the Billing counter.</div>' : ''}</div>`; }).join('') || '<p class="muted small">No bills.</p>'}</div></section>`;
   host.querySelectorAll('[data-collect]').forEach((b) => { b.onclick = () => collectModal(b.dataset.collect); });
   host.querySelectorAll('[data-refund]').forEach((b) => { b.onclick = async () => { const ok = await confirmDialog({ title: 'Pay approved refund?', message: `Hand over ${fmtINR(opBillPaid(store.get('opBills', b.dataset.refund)))} to the patient. It is recorded on your counter.`, confirmLabel: 'Refund paid', iconName: 'undo-2' }); if (!ok) return; try { payOpRefund(b.dataset.refund, null, u); toast('Refund recorded.', 'success'); window.dispatchEvent(new HashChangeEvent('hashchange')); } catch (e) { toast(e.message, 'error'); } }; });
   host.querySelector('[data-svc]')?.addEventListener('click', () => servicesModal(v));
+  host.querySelectorAll('[data-cancelbill]').forEach((b) => { b.onclick = () => openCancelOp(b.dataset.cancelbill, () => window.dispatchEvent(new HashChangeEvent('hashchange'))); });
 }
 function collectModal(billId) {
   const b = store.get('opBills', billId); const due = opBillDue(b);

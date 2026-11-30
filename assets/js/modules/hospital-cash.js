@@ -10,9 +10,10 @@ import { emptyState, confirmDialog, dataTable } from '../components.js';
 import { toast } from '../notifications.js';
 import { esc, icon, fmtINR, fmtNum, fmtDate, fmtDateTime, relTime, refreshIcons, debounce } from '../utils.js';
 import { zoneSVG, pillHTML } from '../store-svg.js';
+import { receiptLink, receiptLabel } from '../hospital-billing.js';
 
 const MODES = ['CASH', 'UPI', 'CARD', 'OTHER'];
-const refLink = (r) => r.refType === 'PATIENT_REG' ? `#/patients/${r.refId}` : r.refType === 'OP_BILL' ? `#/op/visits/${store.get('opBills', r.refId)?.visitId}` : r.refType === 'IP_BILL' ? `#/ip/admissions/${store.get('ipBills', r.refId)?.admissionId}/discharge` : `#/ip/admissions/${r.refId}`;
+const refLink = receiptLink; // visit, walk-in bill, admission or patient
 
 export function renderClosing(view, params, query) {
   const u = currentUser();
@@ -61,13 +62,13 @@ export function renderClosing(view, params, query) {
           <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('cashNote')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Collected</span><strong class="inv-zone-val">${fmtINR(d.totals.collected, true)}</strong><span class="inv-zone-sub">${d.totals.receipts} receipt(s)</span></div></div>
           <div class="inv-zone-card static"><div class="inv-zone-ic tone-info">${zoneSVG('opQueue')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">OP Fees &amp; Services</span><strong class="inv-zone-val">${fmtINR(d.totals.op, true)}</strong><span class="inv-zone-sub">Outpatient counter</span></div></div>
           <div class="inv-zone-card static"><div class="inv-zone-ic tone-teal">${zoneSVG('users')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Registration Fees</span><strong class="inv-zone-val">${fmtINR(d.totals.registration || 0, true)}</strong><span class="inv-zone-sub">One-time, first registration</span></div></div>
-          <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('beds')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">IP Deposits &amp; Settle</span><strong class="inv-zone-val">${fmtINR(d.totals.deposits + d.totals.settlements, true)}</strong><span class="inv-zone-sub">Deposits ${fmtINR(d.totals.deposits, true)}</span></div></div>
+          <div class="inv-zone-card static"><div class="inv-zone-ic tone-navy">${zoneSVG('beds')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">IP Deposits, Interim &amp; Settle</span><strong class="inv-zone-val">${fmtINR(d.totals.deposits + d.totals.settlements + (d.totals.interim || 0), true)}</strong><span class="inv-zone-sub">Deposits ${fmtINR(d.totals.deposits, true)}${d.totals.interim ? ` · interim ${fmtINR(d.totals.interim, true)}` : ''}</span></div></div>
           <div class="inv-zone-card static"><div class="inv-zone-ic ${d.totals.refunds ? 'tone-warn' : 'tone-ok'}">${zoneSVG('refund')}</div><div class="inv-zone-body"><span class="inv-zone-lbl">Refunds Paid</span><strong class="inv-zone-val">${fmtINR(d.totals.refunds, true)}</strong><span class="inv-zone-sub">${d.totals.refunds ? 'Deducted from drawer' : 'No refunds'}</span></div></div>
         </section>
 
         <div class="grid grid-3-1">
           <section class="card"><header class="card-head"><h2>Receipts on ${fmtDate(date)}</h2></header><div class="table-scroll"><table class="table dense"><thead><tr><th>Receipt</th><th>Time</th><th>For</th><th>Patient</th><th>Mode</th><th class="ta-right">Amount</th></tr></thead><tbody>
-            ${d.tx.slice().sort((a, b) => b.at.localeCompare(a.at)).map((r) => `<tr><td class="mono">${esc(r.id)}</td><td class="small">${fmtDateTime(r.at).split(', ')[1]}</td><td><a href="${refLink(r)}">${r.source === 'REG' ? 'Registration fee' : `${r.source} ${r.kind === 'DEPOSIT' ? 'deposit' : r.kind === 'REFUND' ? 'refund' : 'payment'}`}</a><div class="cell-sub mono">${esc(r.refId)}</div></td>
+            ${d.tx.slice().sort((a, b) => b.at.localeCompare(a.at)).map((r) => `<tr><td class="mono">${esc(r.id)}</td><td class="small">${fmtDateTime(r.at).split(', ')[1]}</td><td><a href="${refLink(r)}">${esc(receiptLabel(r))}</a><div class="cell-sub mono">${esc(r.refId)}</div></td>
               <td>${esc(patient(r.patientId)?.name || '')}</td><td>${esc(modeLabel(r.mode))}</td><td class="ta-right mono ${r.kind === 'REFUND' ? 'text-warning' : ''}">${r.kind === 'REFUND' ? '− ' : ''}${fmtINR(r.amount)}</td></tr>`).join('') || `<tr><td colspan="6">${emptyState('receipt', 'No receipts on this day')}</td></tr>`}</tbody></table></div></section>
           <section class="card"><header class="card-head"><h2>${closed ? 'Closing Summary' : 'Count &amp; Close'}</h2></header><div class="card-body">
             ${closed ? closingView(closed) : d.tx.length ? `<form data-close><table class="table dense"><thead><tr><th>Mode</th><th class="ta-right">Expected</th><th style="width:120px">Counted</th></tr></thead><tbody>

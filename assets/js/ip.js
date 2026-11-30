@@ -394,6 +394,50 @@ function refreshFinalBill(adm) {
   fb.status = adm.payer.type === 'INSURANCE' && !['FINAL_APPROVED', 'REJECTED'].includes(adm.payer.preAuth?.stage) ? 'AWAITING_TPA' : 'PENDING_SETTLEMENT';
 }
 /** Freeze the bill (bed days up to now, all charges) after pharmacy and nursing clearance. */
+// ---------------- interim bills (Billing, while the patient is still admitted) ----------------
+/** Interim bill = statement of all charges up to now, minus everything already paid. Payments against it are IP receipts on the
+ *  admission, so the final bill counts them automatically (nothing is charged twice). A newer interim bill supersedes an open one. */
+export const interimBillsOf = (admId) => store.all('ipInterimBills').filter((b) => b.admissionId === admId).sort((a, b) => b.at.localeCompare(a.at));
+export const interimCollected = (ib) => r2(store.all('hospitalReceipts').filter((r) => r.interimBillId === ib.id).reduce((t, r) => t + (r.kind === 'REFUND' ? -r.amount : r.amount), 0));
+export const interimBalance = (ib) => (['DUE', 'PARTIALLY_PAID'].includes(ib.status) ? r2(Math.max(0, ib.due - interimCollected(ib))) : 0);
+export const openInterimOf = (admId) => interimBillsOf(admId).find((b) => ['DUE', 'PARTIALLY_PAID'].includes(b.status)) || null;
+export function createInterimBill(admId, user) {
+  if (!can('ip.bill.interim', user)) throw new Error('You are not allowed to make interim bills.');
+  const adm = admission(admId); mustOpen(adm); mustNotFinal(adm);
+  if (!['ADMITTED', 'DISCHARGE_INITIATED'].includes(adm.status)) throw new Error('Interim bills are made while the patient is admitted.');
+  const upTo = now();
+  const lines = billLines(adm, { upTo });
+  const gross = r2(lines.reduce((t, l) => t + l.amount, 0));
+  const nonPayable = r2(lines.filter((l) => l.nonPayable).reduce((t, l) => t + l.amount, 0));
+  const sp = split(adm, gross, nonPayable);
+  const paidBefore = netReceived(adm.id);
+  const due = r2(Math.max(0, sp.patientPays - paidBefore));
+  if (due <= 0.005) throw new Error(`Nothing to collect: payments so far (₹${paidBefore}) already cover the patient's share (₹${sp.patientPays}). Use "Interim statement" to print the running bill.`);
+  return store.transaction(() => {
+    interimBillsOf(adm.id).filter((b) => ['DUE', 'PARTIALLY_PAID'].includes(b.status)).forEach((b) => { b.status = 'SUPERSEDED'; b.closedAt = upTo; });
+    const id = store.nextId('ipInterimBills', `INT-${yearOf()}-`);
+    const ib = store.insert('ipInterimBills', { id, admissionId: adm.id, patientId: adm.patientId, at: upTo, upTo, businessDate: businessDate(), by: user.id, lines, gross, nonPayable,
+      payerPays: sp.payerPays, patientShare: sp.patientPays, paidBefore, due, status: 'DUE', closedAt: null });
+    audit(user, 'IP_INTERIM_BILL', 'IP_ADMISSION', adm.id, `${id} · charges ₹${gross} · due ₹${due}`);
+    return ib;
+  });
+}
+export function collectInterim(ibId, pay, user) {
+  if (!can('ip.bill.interim', user)) throw new Error('You are not allowed to collect interim bills.');
+  const ib = store.get('ipInterimBills', ibId); if (!ib) throw new Error('Interim bill not found.');
+  const adm = admission(ib.admissionId); mustOpen(adm); mustNotFinal(adm);
+  const bal = interimBalance(ib);
+  if (!(bal > 0)) throw new Error('Nothing is due on this interim bill.');
+  if (!(Number(pay?.amount) > 0)) throw new Error('Enter the amount received.');
+  if (Number(pay.amount) > bal + 0.005) throw new Error(`Amount is more than the balance due (₹${bal}).`);
+  return store.transaction(() => {
+    const r = addReceipt({ kind: 'PAYMENT', source: 'IP', refType: 'IP_ADMISSION', refId: adm.id, patientId: adm.patientId, mode: pay.mode, amount: pay.amount, tendered: pay.tendered, reference: pay.reference || '', note: `Interim bill ${ib.id}`, interimBillId: ib.id }, user);
+    ib.status = interimBalance({ ...ib, status: 'DUE' }) <= 0.005 ? 'PAID' : 'PARTIALLY_PAID';
+    audit(user, 'IP_INTERIM_PAYMENT', 'IP_ADMISSION', adm.id, `${ib.id} · ₹${r.amount}`);
+    return r;
+  });
+}
+
 export function finaliseBill(admId, { discountPct = 0, reason = '' }, user) {
   if (!can('ip.bill.final', user)) throw new Error('You are not allowed to make the final bill.');
   const adm = admission(admId);
@@ -411,6 +455,7 @@ export function finaliseBill(admId, { discountPct = 0, reason = '' }, user) {
     const fb = store.insert('ipBills', { id, admissionId: adm.id, patientId: adm.patientId, finalisedAt: upTo, finalisedBy: user.id, upTo, lines, gross, discountPct: pct, discount, discountReason: reason.trim(), roundOff: r2(net - before), net, nonPayable,
       payer: null, patientPays: 0, paidBefore: netReceived(adm.id), status: 'PENDING_SETTLEMENT', settledAt: null, settledBy: null, requestId: null });
     adm.finalBillId = id; adm.status = 'BILL_FINALISED';
+    interimBillsOf(adm.id).filter((b) => ['DUE', 'PARTIALLY_PAID'].includes(b.status)).forEach((b) => { b.status = 'CLOSED'; b.closedAt = upTo; b.finalBillId = id; });
     refreshFinalBill(adm);
     if (pct > 0 && discountNeedsApproval(pct, user)) {
       const rq = createRequest({ type: 'DISCOUNT', source: 'IP', refType: 'IP_BILL', refId: id, patientId: adm.patientId, pct, base: gross, amount: discount, reason }, user);

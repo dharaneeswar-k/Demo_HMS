@@ -13,7 +13,7 @@
     "refId": "OB-2026-00001",
     "patientId": "PAT-0018",
     "at": "2026-11-11T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-11"
   },
   {
@@ -30,7 +30,7 @@
     "refId": "OB-2026-00002",
     "patientId": "PAT-0018",
     "at": "2026-11-11T04:12:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-11"
   },
   {
@@ -47,7 +47,7 @@
     "refId": "OB-2026-00003",
     "patientId": "PAT-0022",
     "at": "2026-11-11T03:16:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-11"
   },
   {
@@ -132,7 +132,7 @@
     "refId": "OB-2026-00008",
     "patientId": "PAT-0017",
     "at": "2026-11-11T04:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-11"
   },
   {
@@ -166,7 +166,7 @@
     "refId": "OB-2026-00010",
     "patientId": "PAT-0005",
     "at": "2026-11-11T04:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-11"
   },
   {
@@ -217,7 +217,7 @@
     "refId": "OB-2026-00013",
     "patientId": "PAT-0029",
     "at": "2026-11-11T05:13:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-11"
   },
   {
@@ -234,7 +234,7 @@
     "refId": "OB-2026-00014",
     "patientId": "PAT-0021",
     "at": "2026-11-11T03:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-11"
   },
   {
@@ -268,7 +268,7 @@
     "refId": "OB-2026-00016",
     "patientId": "PAT-0022",
     "at": "2026-11-11T04:51:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-11"
   },
   {
@@ -370,7 +370,7 @@
     "refId": "OB-2026-00023",
     "patientId": "PAT-0043",
     "at": "2026-11-11T03:34:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-11"
   },
   {
@@ -421,7 +421,7 @@
     "refId": "OB-2026-00026",
     "patientId": "PAT-0033",
     "at": "2026-11-11T10:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-11"
   },
   {
@@ -438,7 +438,7 @@
     "refId": "OB-2026-00027",
     "patientId": "PAT-0015",
     "at": "2026-11-11T10:16:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-11"
   },
   {
@@ -455,7 +455,7 @@
     "refId": "OB-2026-00028",
     "patientId": "PAT-0013",
     "at": "2026-11-11T10:26:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-11"
   },
   {
@@ -506,7 +506,7 @@
     "refId": "OB-2026-00032",
     "patientId": "PAT-0015",
     "at": "2026-11-12T04:11:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-12"
   },
   {
@@ -540,7 +540,7 @@
     "refId": "OB-2026-00034",
     "patientId": "PAT-0024",
     "at": "2026-11-12T04:16:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-12"
   },
   {
@@ -557,7 +557,7 @@
     "refId": "OB-2026-00035",
     "patientId": "PAT-0021",
     "at": "2026-11-12T03:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-12"
   },
   {
@@ -608,7 +608,7 @@
     "refId": "OB-2026-00038",
     "patientId": "PAT-0023",
     "at": "2026-11-12T04:53:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-12"
   },
   {
@@ -625,7 +625,7 @@
     "refId": "OB-2026-00039",
     "patientId": "PAT-0018",
     "at": "2026-11-12T03:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-12"
   },
   {
@@ -795,7 +795,7 @@
     "refId": "OB-2026-00049",
     "patientId": "PAT-0014",
     "at": "2026-11-12T05:53:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-12"
   },
   {
@@ -846,7 +846,7 @@
     "refId": "OB-2026-00053",
     "patientId": "PAT-0005",
     "at": "2026-11-13T04:00:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-13"
   },
   {
@@ -880,7 +880,7 @@
     "refId": "OB-2026-00055",
     "patientId": "PAT-0040",
     "at": "2026-11-13T04:02:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-13"
   },
   {
@@ -914,7 +914,7 @@
     "refId": "OB-2026-00057",
     "patientId": "PAT-0009",
     "at": "2026-11-13T03:42:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-13"
   },
   {
@@ -931,7 +931,7 @@
     "refId": "OB-2026-00059",
     "patientId": "PAT-0023",
     "at": "2026-11-13T05:14:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-13"
   },
   {
@@ -948,7 +948,7 @@
     "refId": "OB-2026-00061",
     "patientId": "PAT-0023",
     "at": "2026-11-13T04:53:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-13"
   },
   {
@@ -1016,7 +1016,7 @@
     "refId": "OB-2026-00066",
     "patientId": "PAT-0005",
     "at": "2026-11-13T03:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-13"
   },
   {
@@ -1101,7 +1101,7 @@
     "refId": "OB-2026-00073",
     "patientId": "PAT-0043",
     "at": "2026-11-13T03:59:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-13"
   },
   {
@@ -1118,7 +1118,7 @@
     "refId": "OB-2026-00074",
     "patientId": "PAT-0002",
     "at": "2026-11-13T05:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-13"
   },
   {
@@ -1169,7 +1169,7 @@
     "refId": "OB-2026-00077",
     "patientId": "PAT-0004",
     "at": "2026-11-13T05:58:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-13"
   },
   {
@@ -1203,7 +1203,7 @@
     "refId": "OB-2026-00079",
     "patientId": "PAT-0017",
     "at": "2026-11-13T06:31:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-13"
   },
   {
@@ -1220,7 +1220,7 @@
     "refId": "OB-2026-00080",
     "patientId": "PAT-0017",
     "at": "2026-11-13T10:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-13"
   },
   {
@@ -1254,7 +1254,7 @@
     "refId": "OB-2026-00083",
     "patientId": "PAT-0006",
     "at": "2026-11-13T10:22:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-13"
   },
   {
@@ -1271,7 +1271,7 @@
     "refId": "OB-2026-00084",
     "patientId": "PAT-0004",
     "at": "2026-11-14T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-14"
   },
   {
@@ -1288,7 +1288,7 @@
     "refId": "OB-2026-00085",
     "patientId": "PAT-0004",
     "at": "2026-11-14T04:07:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-14"
   },
   {
@@ -1322,7 +1322,7 @@
     "refId": "OB-2026-00087",
     "patientId": "PAT-0003",
     "at": "2026-11-14T03:56:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-14"
   },
   {
@@ -1373,7 +1373,7 @@
     "refId": "OB-2026-00091",
     "patientId": "PAT-0015",
     "at": "2026-11-14T03:34:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-14"
   },
   {
@@ -1390,7 +1390,7 @@
     "refId": "OB-2026-00092",
     "patientId": "PAT-0015",
     "at": "2026-11-14T04:38:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-14"
   },
   {
@@ -1424,7 +1424,7 @@
     "refId": "OB-2026-00094",
     "patientId": "PAT-0008",
     "at": "2026-11-14T04:22:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-14"
   },
   {
@@ -1441,7 +1441,7 @@
     "refId": "OB-2026-00095",
     "patientId": "PAT-0008",
     "at": "2026-11-14T05:02:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-14"
   },
   {
@@ -1458,7 +1458,7 @@
     "refId": "OB-2026-00097",
     "patientId": "PAT-0041",
     "at": "2026-11-14T04:58:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-14"
   },
   {
@@ -1543,7 +1543,7 @@
     "refId": "OB-2026-00102",
     "patientId": "PAT-0022",
     "at": "2026-11-14T04:24:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-14"
   },
   {
@@ -1577,7 +1577,7 @@
     "refId": "OB-2026-00104",
     "patientId": "PAT-0024",
     "at": "2026-11-14T04:33:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-14"
   },
   {
@@ -1594,7 +1594,7 @@
     "refId": "OB-2026-00105",
     "patientId": "PAT-0043",
     "at": "2026-11-14T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-14"
   },
   {
@@ -1662,7 +1662,7 @@
     "refId": "OB-2026-00110",
     "patientId": "PAT-0014",
     "at": "2026-11-14T05:42:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-14"
   },
   {
@@ -1696,7 +1696,7 @@
     "refId": "OB-2026-00112",
     "patientId": "PAT-0009",
     "at": "2026-11-14T05:49:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-14"
   },
   {
@@ -1747,7 +1747,7 @@
     "refId": "OB-2026-00116",
     "patientId": "PAT-0020",
     "at": "2026-11-16T03:22:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-16"
   },
   {
@@ -1764,7 +1764,7 @@
     "refId": "OB-2026-00117",
     "patientId": "PAT-0020",
     "at": "2026-11-16T04:26:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -1798,7 +1798,7 @@
     "refId": "OB-2026-00119",
     "patientId": "PAT-0005",
     "at": "2026-11-16T04:35:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -1832,7 +1832,7 @@
     "refId": "OB-2026-00122",
     "patientId": "PAT-0005",
     "at": "2026-11-16T05:00:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -1849,7 +1849,7 @@
     "refId": "OB-2026-00123",
     "patientId": "PAT-0014",
     "at": "2026-11-16T04:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-16"
   },
   {
@@ -1866,7 +1866,7 @@
     "refId": "OB-2026-00124",
     "patientId": "PAT-0014",
     "at": "2026-11-16T04:59:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -1900,7 +1900,7 @@
     "refId": "OB-2026-00126",
     "patientId": "PAT-0023",
     "at": "2026-11-16T05:24:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -1951,7 +1951,7 @@
     "refId": "OB-2026-00129",
     "patientId": "PAT-0005",
     "at": "2026-11-16T05:18:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -1985,7 +1985,7 @@
     "refId": "OB-2026-00131",
     "patientId": "PAT-0048",
     "at": "2026-11-16T04:31:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -2019,7 +2019,7 @@
     "refId": "OB-2026-00133",
     "patientId": "PAT-0001",
     "at": "2026-11-16T04:49:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -2036,7 +2036,7 @@
     "refId": "OB-2026-00134",
     "patientId": "PAT-0003",
     "at": "2026-11-16T03:56:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-16"
   },
   {
@@ -2053,7 +2053,7 @@
     "refId": "OB-2026-00135",
     "patientId": "PAT-0003",
     "at": "2026-11-16T04:47:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -2070,7 +2070,7 @@
     "refId": "OB-2026-00137",
     "patientId": "PAT-0043",
     "at": "2026-11-16T03:45:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -2121,7 +2121,7 @@
     "refId": "OB-2026-00140",
     "patientId": "PAT-0046",
     "at": "2026-11-16T04:13:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -2138,7 +2138,7 @@
     "refId": "OB-2026-00141",
     "patientId": "PAT-0002",
     "at": "2026-11-16T05:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-16"
   },
   {
@@ -2172,7 +2172,7 @@
     "refId": "OB-2026-00143",
     "patientId": "PAT-0036",
     "at": "2026-11-16T05:59:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-16"
   },
   {
@@ -2189,7 +2189,7 @@
     "refId": "OB-2026-00144",
     "patientId": "PAT-0011",
     "at": "2026-11-16T10:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-16"
   },
   {
@@ -2223,7 +2223,7 @@
     "refId": "OB-2026-00146",
     "patientId": "PAT-0008",
     "at": "2026-11-16T10:16:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-16"
   },
   {
@@ -2240,7 +2240,7 @@
     "refId": "OB-2026-00147",
     "patientId": "PAT-0031",
     "at": "2026-11-16T10:32:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-16"
   },
   {
@@ -2274,7 +2274,7 @@
     "refId": "OB-2026-00148",
     "patientId": "PAT-0021",
     "at": "2026-11-17T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-17"
   },
   {
@@ -2291,7 +2291,7 @@
     "refId": "OB-2026-00149",
     "patientId": "PAT-0021",
     "at": "2026-11-17T04:10:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-17"
   },
   {
@@ -2308,7 +2308,7 @@
     "refId": "OB-2026-00150",
     "patientId": "PAT-0024",
     "at": "2026-11-17T03:21:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-17"
   },
   {
@@ -2325,7 +2325,7 @@
     "refId": "OB-2026-00151",
     "patientId": "PAT-0024",
     "at": "2026-11-17T04:09:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-17"
   },
   {
@@ -2342,7 +2342,7 @@
     "refId": "OB-2026-00152",
     "patientId": "PAT-0011",
     "at": "2026-11-17T03:22:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-17"
   },
   {
@@ -2393,7 +2393,7 @@
     "refId": "OB-2026-00155",
     "patientId": "PAT-0037",
     "at": "2026-11-17T03:54:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-17"
   },
   {
@@ -2410,7 +2410,7 @@
     "refId": "OB-2026-00156",
     "patientId": "PAT-0037",
     "at": "2026-11-17T04:30:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-17"
   },
   {
@@ -2427,7 +2427,7 @@
     "refId": "OB-2026-00158",
     "patientId": "PAT-0010",
     "at": "2026-11-17T04:42:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-17"
   },
   {
@@ -2444,7 +2444,7 @@
     "refId": "OB-2026-00160",
     "patientId": "PAT-0023",
     "at": "2026-11-17T05:18:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-17"
   },
   {
@@ -2461,7 +2461,7 @@
     "refId": "OB-2026-00161",
     "patientId": "PAT-0027",
     "at": "2026-11-17T04:22:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-17"
   },
   {
@@ -2478,7 +2478,7 @@
     "refId": "OB-2026-00162",
     "patientId": "PAT-0017",
     "at": "2026-11-17T03:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-17"
   },
   {
@@ -2495,7 +2495,7 @@
     "refId": "OB-2026-00163",
     "patientId": "PAT-0017",
     "at": "2026-11-17T04:37:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-17"
   },
   {
@@ -2529,7 +2529,7 @@
     "refId": "OB-2026-00165",
     "patientId": "PAT-0008",
     "at": "2026-11-17T04:54:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-17"
   },
   {
@@ -2580,7 +2580,7 @@
     "refId": "OB-2026-00170",
     "patientId": "PAT-0025",
     "at": "2026-11-17T04:07:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-17"
   },
   {
@@ -2631,7 +2631,7 @@
     "refId": "OB-2026-00174",
     "patientId": "PAT-0025",
     "at": "2026-11-17T04:34:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-17"
   },
   {
@@ -2665,7 +2665,7 @@
     "refId": "OB-2026-00176",
     "patientId": "PAT-0017",
     "at": "2026-11-17T05:16:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-17"
   },
   {
@@ -2682,7 +2682,7 @@
     "refId": "OB-2026-00177",
     "patientId": "PAT-0017",
     "at": "2026-11-17T05:50:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-17"
   },
   {
@@ -2801,7 +2801,7 @@
     "refId": "OB-2026-00185",
     "patientId": "PAT-0013",
     "at": "2026-11-18T04:04:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-18"
   },
   {
@@ -2818,7 +2818,7 @@
     "refId": "OB-2026-00187",
     "patientId": "PAT-0013",
     "at": "2026-11-18T04:40:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-18"
   },
   {
@@ -2835,7 +2835,7 @@
     "refId": "OB-2026-00188",
     "patientId": "PAT-0015",
     "at": "2026-11-18T04:00:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-18"
   },
   {
@@ -2903,7 +2903,7 @@
     "refId": "OB-2026-00192",
     "patientId": "PAT-0016",
     "at": "2026-11-18T05:04:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-18"
   },
   {
@@ -2937,7 +2937,7 @@
     "refId": "OB-2026-00194",
     "patientId": "PAT-0007",
     "at": "2026-11-18T05:14:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-18"
   },
   {
@@ -2954,7 +2954,7 @@
     "refId": "OB-2026-00195",
     "patientId": "PAT-0045",
     "at": "2026-11-18T04:24:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-18"
   },
   {
@@ -3022,7 +3022,7 @@
     "refId": "OB-2026-00201",
     "patientId": "PAT-0052",
     "at": "2026-11-18T04:36:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-18"
   },
   {
@@ -3073,7 +3073,7 @@
     "refId": "OB-2026-00205",
     "patientId": "PAT-0019",
     "at": "2026-11-18T03:51:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-18"
   },
   {
@@ -3124,7 +3124,7 @@
     "refId": "OB-2026-00209",
     "patientId": "PAT-0009",
     "at": "2026-11-18T06:11:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-18"
   },
   {
@@ -3158,7 +3158,7 @@
     "refId": "OB-2026-00212",
     "patientId": "PAT-0007",
     "at": "2026-11-18T06:14:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-18"
   },
   {
@@ -3175,7 +3175,7 @@
     "refId": "OB-2026-00213",
     "patientId": "PAT-0032",
     "at": "2026-11-18T10:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-18"
   },
   {
@@ -3192,7 +3192,7 @@
     "refId": "OB-2026-00214",
     "patientId": "PAT-0031",
     "at": "2026-11-18T10:16:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-18"
   },
   {
@@ -3209,7 +3209,7 @@
     "refId": "OB-2026-00215",
     "patientId": "PAT-0038",
     "at": "2026-11-18T10:34:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-18"
   },
   {
@@ -3226,7 +3226,7 @@
     "refId": "OB-2026-00216",
     "patientId": "PAT-0020",
     "at": "2026-11-18T10:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-18"
   },
   {
@@ -3260,7 +3260,7 @@
     "refId": "OB-2026-00218",
     "patientId": "PAT-0010",
     "at": "2026-11-19T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-19"
   },
   {
@@ -3277,7 +3277,7 @@
     "refId": "OB-2026-00219",
     "patientId": "PAT-0010",
     "at": "2026-11-19T03:50:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-19"
   },
   {
@@ -3294,7 +3294,7 @@
     "refId": "OB-2026-00220",
     "patientId": "PAT-0048",
     "at": "2026-11-19T03:17:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-19"
   },
   {
@@ -3311,7 +3311,7 @@
     "refId": "OB-2026-00221",
     "patientId": "PAT-0048",
     "at": "2026-11-19T04:00:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-19"
   },
   {
@@ -3345,7 +3345,7 @@
     "refId": "OB-2026-00224",
     "patientId": "PAT-0002",
     "at": "2026-11-19T04:06:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-19"
   },
   {
@@ -3413,7 +3413,7 @@
     "refId": "OB-2026-00228",
     "patientId": "PAT-0005",
     "at": "2026-11-19T04:20:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-19"
   },
   {
@@ -3464,7 +3464,7 @@
     "refId": "OB-2026-00230",
     "patientId": "PAT-0033",
     "at": "2026-11-19T04:26:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-19"
   },
   {
@@ -3532,7 +3532,7 @@
     "refId": "OB-2026-00234",
     "patientId": "PAT-0022",
     "at": "2026-11-19T04:38:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-19"
   },
   {
@@ -3549,7 +3549,7 @@
     "refId": "OB-2026-00235",
     "patientId": "PAT-0018",
     "at": "2026-11-19T04:16:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-19"
   },
   {
@@ -3566,7 +3566,7 @@
     "refId": "OB-2026-00236",
     "patientId": "PAT-0018",
     "at": "2026-11-19T04:51:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-19"
   },
   {
@@ -3583,7 +3583,7 @@
     "refId": "OB-2026-00239",
     "patientId": "PAT-0034",
     "at": "2026-11-19T04:05:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-19"
   },
   {
@@ -3600,7 +3600,7 @@
     "refId": "OB-2026-00240",
     "patientId": "PAT-0050",
     "at": "2026-11-19T03:26:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-19"
   },
   {
@@ -3617,7 +3617,7 @@
     "refId": "OB-2026-00241",
     "patientId": "PAT-0050",
     "at": "2026-11-19T04:08:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-19"
   },
   {
@@ -3634,7 +3634,7 @@
     "refId": "OB-2026-00243",
     "patientId": "PAT-0051",
     "at": "2026-11-19T05:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-19"
   },
   {
@@ -3651,7 +3651,7 @@
     "refId": "OB-2026-00244",
     "patientId": "PAT-0051",
     "at": "2026-11-19T05:49:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-19"
   },
   {
@@ -3668,7 +3668,7 @@
     "refId": "OB-2026-00245",
     "patientId": "PAT-0013",
     "at": "2026-11-19T05:18:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-19"
   },
   {
@@ -3685,7 +3685,7 @@
     "refId": "OB-2026-00246",
     "patientId": "PAT-0011",
     "at": "2026-11-19T05:34:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-19"
   },
   {
@@ -3719,7 +3719,7 @@
     "refId": "OB-2026-00248",
     "patientId": "PAT-0021",
     "at": "2026-11-20T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-20"
   },
   {
@@ -3770,7 +3770,7 @@
     "refId": "OB-2026-00252",
     "patientId": "PAT-0010",
     "at": "2026-11-20T04:18:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-20"
   },
   {
@@ -3787,7 +3787,7 @@
     "refId": "OB-2026-00254",
     "patientId": "PAT-0031",
     "at": "2026-11-20T03:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-20"
   },
   {
@@ -3804,7 +3804,7 @@
     "refId": "OB-2026-00255",
     "patientId": "PAT-0031",
     "at": "2026-11-20T04:39:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-20"
   },
   {
@@ -3855,7 +3855,7 @@
     "refId": "OB-2026-00259",
     "patientId": "PAT-0010",
     "at": "2026-11-20T04:19:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-20"
   },
   {
@@ -3906,7 +3906,7 @@
     "refId": "OB-2026-00263",
     "patientId": "PAT-0041",
     "at": "2026-11-20T03:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-20"
   },
   {
@@ -3923,7 +3923,7 @@
     "refId": "OB-2026-00264",
     "patientId": "PAT-0041",
     "at": "2026-11-20T04:29:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-20"
   },
   {
@@ -3940,7 +3940,7 @@
     "refId": "OB-2026-00266",
     "patientId": "PAT-0022",
     "at": "2026-11-20T04:53:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-20"
   },
   {
@@ -3957,7 +3957,7 @@
     "refId": "OB-2026-00270",
     "patientId": "PAT-0050",
     "at": "2026-11-20T04:13:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-20"
   },
   {
@@ -3991,7 +3991,7 @@
     "refId": "OB-2026-00272",
     "patientId": "PAT-0003",
     "at": "2026-11-20T06:11:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-20"
   },
   {
@@ -4025,7 +4025,7 @@
     "refId": "OB-2026-00275",
     "patientId": "PAT-0009",
     "at": "2026-11-20T10:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-20"
   },
   {
@@ -4042,7 +4042,7 @@
     "refId": "OB-2026-00276",
     "patientId": "PAT-0033",
     "at": "2026-11-20T10:19:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-20"
   },
   {
@@ -4059,7 +4059,7 @@
     "refId": "OB-2026-00277",
     "patientId": "PAT-0023",
     "at": "2026-11-21T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-21"
   },
   {
@@ -4076,7 +4076,7 @@
     "refId": "OB-2026-00278",
     "patientId": "PAT-0023",
     "at": "2026-11-21T03:44:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-21"
   },
   {
@@ -4110,7 +4110,7 @@
     "refId": "OB-2026-00280",
     "patientId": "PAT-0022",
     "at": "2026-11-21T04:21:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-21"
   },
   {
@@ -4127,7 +4127,7 @@
     "refId": "OB-2026-00281",
     "patientId": "PAT-0005",
     "at": "2026-11-21T03:34:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-21"
   },
   {
@@ -4144,7 +4144,7 @@
     "refId": "OB-2026-00282",
     "patientId": "PAT-0005",
     "at": "2026-11-21T04:35:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-21"
   },
   {
@@ -4212,7 +4212,7 @@
     "refId": "OB-2026-00288",
     "patientId": "PAT-0005",
     "at": "2026-11-21T04:54:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-21"
   },
   {
@@ -4229,7 +4229,7 @@
     "refId": "OB-2026-00290",
     "patientId": "PAT-0005",
     "at": "2026-11-21T04:59:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-21"
   },
   {
@@ -4263,7 +4263,7 @@
     "refId": "OB-2026-00292",
     "patientId": "PAT-0021",
     "at": "2026-11-21T05:18:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-21"
   },
   {
@@ -4297,7 +4297,7 @@
     "refId": "OB-2026-00294",
     "patientId": "PAT-0029",
     "at": "2026-11-21T05:46:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-21"
   },
   {
@@ -4314,7 +4314,7 @@
     "refId": "OB-2026-00296",
     "patientId": "PAT-0022",
     "at": "2026-11-21T04:12:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-21"
   },
   {
@@ -4348,7 +4348,7 @@
     "refId": "OB-2026-00298",
     "patientId": "PAT-0024",
     "at": "2026-11-21T04:38:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-21"
   },
   {
@@ -4365,7 +4365,7 @@
     "refId": "OB-2026-00299",
     "patientId": "PAT-0025",
     "at": "2026-11-21T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-21"
   },
   {
@@ -4399,7 +4399,7 @@
     "refId": "OB-2026-00303",
     "patientId": "PAT-0022",
     "at": "2026-11-21T05:20:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-21"
   },
   {
@@ -4416,7 +4416,7 @@
     "refId": "OB-2026-00304",
     "patientId": "PAT-0022",
     "at": "2026-11-21T06:04:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-21"
   },
   {
@@ -4450,7 +4450,7 @@
     "refId": "OB-2026-00306",
     "patientId": "PAT-0035",
     "at": "2026-11-23T04:07:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-23"
   },
   {
@@ -4569,7 +4569,7 @@
     "refId": "OB-2026-00313",
     "patientId": "PAT-0012",
     "at": "2026-11-23T04:50:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-23"
   },
   {
@@ -4603,7 +4603,7 @@
     "refId": "OB-2026-00315",
     "patientId": "PAT-0042",
     "at": "2026-11-23T04:58:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-23"
   },
   {
@@ -4620,7 +4620,7 @@
     "refId": "OB-2026-00317",
     "patientId": "PAT-0024",
     "at": "2026-11-23T04:27:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-23"
   },
   {
@@ -4688,7 +4688,7 @@
     "refId": "OB-2026-00321",
     "patientId": "PAT-0021",
     "at": "2026-11-23T04:59:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-23"
   },
   {
@@ -4807,7 +4807,7 @@
     "refId": "OB-2026-00333",
     "patientId": "PAT-0042",
     "at": "2026-11-23T03:45:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-23"
   },
   {
@@ -4824,7 +4824,7 @@
     "refId": "OB-2026-00334",
     "patientId": "PAT-0042",
     "at": "2026-11-23T04:35:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-23"
   },
   {
@@ -4841,7 +4841,7 @@
     "refId": "OB-2026-00335",
     "patientId": "PAT-0001",
     "at": "2026-11-23T03:54:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-23"
   },
   {
@@ -4858,7 +4858,7 @@
     "refId": "OB-2026-00336",
     "patientId": "PAT-0001",
     "at": "2026-11-23T04:40:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-23"
   },
   {
@@ -4892,7 +4892,7 @@
     "refId": "OB-2026-00338",
     "patientId": "PAT-0008",
     "at": "2026-11-23T04:43:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-23"
   },
   {
@@ -4943,7 +4943,7 @@
     "refId": "OB-2026-00341",
     "patientId": "PAT-0035",
     "at": "2026-11-23T04:21:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-23"
   },
   {
@@ -4960,7 +4960,7 @@
     "refId": "OB-2026-00342",
     "patientId": "PAT-0035",
     "at": "2026-11-23T04:53:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-23"
   },
   {
@@ -5062,7 +5062,7 @@
     "refId": "OB-2026-00352",
     "patientId": "PAT-0025",
     "at": "2026-11-23T04:29:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-23"
   },
   {
@@ -5079,7 +5079,7 @@
     "refId": "OB-2026-00353",
     "patientId": "PAT-0043",
     "at": "2026-11-23T04:00:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-23"
   },
   {
@@ -5113,7 +5113,7 @@
     "refId": "OB-2026-00355",
     "patientId": "PAT-0023",
     "at": "2026-11-23T05:15:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-23"
   },
   {
@@ -5130,7 +5130,7 @@
     "refId": "OB-2026-00356",
     "patientId": "PAT-0023",
     "at": "2026-11-23T06:19:00.000Z",
-    "userId": "USR-0005",
+    "userId": "USR-0008",
     "businessDate": "2026-11-23"
   },
   {
@@ -5147,7 +5147,7 @@
     "refId": "OB-2026-00357",
     "patientId": "PAT-0047",
     "at": "2026-11-23T05:24:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-23"
   },
   {
@@ -5215,7 +5215,7 @@
     "refId": "IPA-2026-0001",
     "patientId": "PAT-0034",
     "at": "2026-11-03T10:15:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-03"
   },
   {
@@ -5249,7 +5249,7 @@
     "refId": "IPA-2026-0002",
     "patientId": "PAT-0028",
     "at": "2026-11-04T09:45:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-04"
   },
   {
@@ -5283,7 +5283,7 @@
     "refId": "IPA-2026-0003",
     "patientId": "PAT-0001",
     "at": "2026-11-05T13:45:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-05"
   },
   {
@@ -5385,7 +5385,7 @@
     "refId": "IPA-2026-0007",
     "patientId": "PAT-0015",
     "at": "2026-11-09T10:05:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-09"
   },
   {
@@ -5419,7 +5419,7 @@
     "refId": "IPA-2026-0008",
     "patientId": "PAT-0010",
     "at": "2026-11-10T11:25:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-10"
   },
   {
@@ -5504,7 +5504,7 @@
     "refId": "IPA-2026-0011",
     "patientId": "PAT-0048",
     "at": "2026-11-11T10:05:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-11"
   },
   {
@@ -5572,7 +5572,7 @@
     "refId": "IPA-2026-0014",
     "patientId": "PAT-0033",
     "at": "2026-11-12T13:55:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-12"
   },
   {
@@ -5640,7 +5640,7 @@
     "refId": "IPA-2026-0017",
     "patientId": "PAT-0022",
     "at": "2026-11-13T12:55:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-13"
   },
   {
@@ -5708,7 +5708,7 @@
     "refId": "IPA-2026-0019",
     "patientId": "PAT-0001",
     "at": "2026-11-14T14:15:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-14"
   },
   {
@@ -5742,7 +5742,7 @@
     "refId": "IPA-2026-0020",
     "patientId": "PAT-0047",
     "at": "2026-11-14T15:05:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-14"
   },
   {
@@ -5759,7 +5759,7 @@
     "refId": "IPA-2026-0021",
     "patientId": "PAT-0012",
     "at": "2026-11-15T09:05:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-15"
   },
   {
@@ -5793,7 +5793,7 @@
     "refId": "IPA-2026-0022",
     "patientId": "PAT-0031",
     "at": "2026-11-15T09:55:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-15"
   },
   {
@@ -5878,7 +5878,7 @@
     "refId": "IPA-2026-0025",
     "patientId": "PAT-0009",
     "at": "2026-11-16T15:05:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-16"
   },
   {
@@ -5929,7 +5929,7 @@
     "refId": "IPA-2026-0027",
     "patientId": "PAT-0046",
     "at": "2026-11-17T09:05:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-17"
   },
   {
@@ -5963,7 +5963,7 @@
     "refId": "IPA-2026-0028",
     "patientId": "PAT-0008",
     "at": "2026-11-17T09:45:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-17"
   },
   {
@@ -5997,7 +5997,7 @@
     "refId": "IPA-2026-0030",
     "patientId": "PAT-0027",
     "at": "2026-11-18T09:35:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-18"
   },
   {
@@ -6014,7 +6014,7 @@
     "refId": "IPA-2026-0031",
     "patientId": "PAT-0002",
     "at": "2026-11-18T10:55:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-18"
   },
   {
@@ -6048,7 +6048,7 @@
     "refId": "IPA-2026-0032",
     "patientId": "PAT-0034",
     "at": "2026-11-18T15:05:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-18"
   },
   {
@@ -6218,7 +6218,7 @@
     "refId": "IPA-2026-0037",
     "patientId": "PAT-0014",
     "at": "2026-11-19T14:55:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-19"
   },
   {
@@ -6320,7 +6320,7 @@
     "refId": "IPA-2026-0041",
     "patientId": "PAT-0011",
     "at": "2026-11-20T11:15:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-20"
   },
   {
@@ -6354,7 +6354,7 @@
     "refId": "IPA-2026-0042",
     "patientId": "PAT-0028",
     "at": "2026-11-20T11:55:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-20"
   },
   {
@@ -6405,7 +6405,7 @@
     "refId": "IPA-2026-0044",
     "patientId": "PAT-0040",
     "at": "2026-11-21T09:15:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-21"
   },
   {
@@ -6422,7 +6422,7 @@
     "refId": "IPA-2026-0045",
     "patientId": "PAT-0022",
     "at": "2026-11-21T11:25:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-21"
   },
   {
@@ -6456,7 +6456,7 @@
     "refId": "IPA-2026-0046",
     "patientId": "PAT-0052",
     "at": "2026-11-21T11:55:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-21"
   },
   {
@@ -6507,7 +6507,7 @@
     "refId": "IPA-2026-0050",
     "patientId": "PAT-0013",
     "at": "2026-11-22T09:55:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-22"
   },
   {
@@ -6524,7 +6524,7 @@
     "refId": "IPA-2026-0051",
     "patientId": "PAT-0047",
     "at": "2026-11-22T13:05:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-22"
   },
   {
@@ -6541,7 +6541,7 @@
     "refId": "IPA-2026-0052",
     "patientId": "PAT-0050",
     "at": "2026-11-22T15:15:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "businessDate": "2026-11-22"
   },
   {
@@ -7155,5 +7155,227 @@
     "at": "2026-11-23T05:35:00.000Z",
     "userId": "USR-0008",
     "businessDate": "2026-11-23"
+  },
+  {
+    "id": "HR-2026-000422",
+    "kind": "PAYMENT",
+    "mode": "CASH",
+    "amount": 300,
+    "tendered": 300,
+    "change": 0,
+    "reference": "",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00362",
+    "patientId": "PAT-0004",
+    "at": "2026-11-17T04:42:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-17"
+  },
+  {
+    "id": "HR-2026-000423",
+    "kind": "PAYMENT",
+    "mode": "UPI",
+    "amount": 100,
+    "tendered": null,
+    "change": null,
+    "reference": "UPI147508584371",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00363",
+    "patientId": "PAT-0009",
+    "at": "2026-11-17T07:49:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-17"
+  },
+  {
+    "id": "HR-2026-000424",
+    "kind": "PAYMENT",
+    "mode": "CARD",
+    "amount": 300,
+    "tendered": null,
+    "change": null,
+    "reference": "XXXX-3173",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00364",
+    "patientId": "PAT-0014",
+    "at": "2026-11-18T04:56:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-18"
+  },
+  {
+    "id": "HR-2026-000425",
+    "kind": "PAYMENT",
+    "mode": "CASH",
+    "amount": 150,
+    "tendered": 200,
+    "change": 50,
+    "reference": "",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00365",
+    "patientId": "PAT-0020",
+    "at": "2026-11-19T05:03:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-19"
+  },
+  {
+    "id": "HR-2026-000426",
+    "kind": "PAYMENT",
+    "mode": "UPI",
+    "amount": 450,
+    "tendered": null,
+    "change": null,
+    "reference": "UPI114745878978",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00366",
+    "patientId": "PAT-0026",
+    "at": "2026-11-19T08:10:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-19"
+  },
+  {
+    "id": "HR-2026-000427",
+    "kind": "PAYMENT",
+    "mode": "CARD",
+    "amount": 350,
+    "tendered": null,
+    "change": null,
+    "reference": "XXXX-5171",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00367",
+    "patientId": "PAT-0031",
+    "at": "2026-11-20T05:17:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-20"
+  },
+  {
+    "id": "HR-2026-000428",
+    "kind": "PAYMENT",
+    "mode": "CASH",
+    "amount": 650,
+    "tendered": 700,
+    "change": 50,
+    "reference": "",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00368",
+    "patientId": "PAT-0037",
+    "at": "2026-11-21T05:24:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-21"
+  },
+  {
+    "id": "HR-2026-000429",
+    "kind": "PAYMENT",
+    "mode": "UPI",
+    "amount": 100,
+    "tendered": null,
+    "change": null,
+    "reference": "UPI731262824128",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00369",
+    "patientId": "PAT-0042",
+    "at": "2026-11-21T07:46:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-21"
+  },
+  {
+    "id": "HR-2026-000430",
+    "kind": "PAYMENT",
+    "mode": "CARD",
+    "amount": 400,
+    "tendered": null,
+    "change": null,
+    "reference": "XXXX-2512",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00370",
+    "patientId": "PAT-0049",
+    "at": "2026-11-22T04:53:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-22"
+  },
+  {
+    "id": "HR-2026-000431",
+    "kind": "PAYMENT",
+    "mode": "CASH",
+    "amount": 300,
+    "tendered": 300,
+    "change": 0,
+    "reference": "",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00371",
+    "patientId": "PAT-0003",
+    "at": "2026-11-23T04:00:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-23"
+  },
+  {
+    "id": "HR-2026-000432",
+    "kind": "PAYMENT",
+    "mode": "UPI",
+    "amount": 100,
+    "tendered": null,
+    "change": null,
+    "reference": "UPI466377713436",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00372",
+    "patientId": "PAT-0008",
+    "at": "2026-11-23T05:07:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-23"
+  },
+  {
+    "id": "HR-2026-000433",
+    "kind": "PAYMENT",
+    "mode": "CARD",
+    "amount": 300,
+    "tendered": null,
+    "change": null,
+    "reference": "XXXX-6734",
+    "note": "",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00373",
+    "patientId": "PAT-0013",
+    "at": "2026-11-23T06:14:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-23"
+  },
+  {
+    "id": "HR-2026-000434",
+    "kind": "PAYMENT",
+    "mode": "UPI",
+    "amount": 4831,
+    "tendered": null,
+    "change": null,
+    "reference": "UPI701064654105",
+    "note": "Interim bill INT-2026-0001",
+    "source": "IP",
+    "refType": "IP_ADMISSION",
+    "refId": "IPA-2026-0038",
+    "patientId": "PAT-0010",
+    "at": "2026-11-22T12:35:00.000Z",
+    "userId": "USR-0008",
+    "businessDate": "2026-11-22",
+    "interimBillId": "INT-2026-0001"
   }
 ]

@@ -159,8 +159,8 @@
     "title": "Hospital cash closing — 2026-11-22",
     "message": "Suresh Kannan closed the OP/IP counter. Cash matched.",
     "refType": "HOSP_CLOSING",
-    "refId": "HCL-2026-0032",
-    "createdAt": "2026-11-22T16:10:00.000Z",
+    "refId": "HCL-2026-0036",
+    "createdAt": "2026-11-22T16:04:00.000Z",
     "targetRoles": [
       "SUPER_ADMIN"
     ]
@@ -213,8 +213,8 @@
     "title": "Hospital cash closing — 2026-11-22",
     "message": "Divya Shankar closed the OP/IP counter. Cash matched.",
     "refType": "HOSP_CLOSING",
-    "refId": "HCL-2026-0031",
-    "createdAt": "2026-11-22T13:14:00.000Z",
+    "refId": "HCL-2026-0035",
+    "createdAt": "2026-11-22T13:13:00.000Z",
     "targetRoles": [
       "SUPER_ADMIN"
     ]
@@ -327,8 +327,8 @@
     "title": "Hospital cash closing — 2026-11-21",
     "message": "Suresh Kannan closed the OP/IP counter. Cash matched.",
     "refType": "HOSP_CLOSING",
-    "refId": "HCL-2026-0030",
-    "createdAt": "2026-11-21T15:43:00.000Z",
+    "refId": "HCL-2026-0034",
+    "createdAt": "2026-11-21T15:36:00.000Z",
     "targetRoles": [
       "SUPER_ADMIN"
     ]
@@ -345,8 +345,8 @@
     "title": "Hospital cash closing — 2026-11-21",
     "message": "Divya Shankar closed the OP/IP counter. Cash matched.",
     "refType": "HOSP_CLOSING",
-    "refId": "HCL-2026-0029",
-    "createdAt": "2026-11-21T13:06:00.000Z",
+    "refId": "HCL-2026-0033",
+    "createdAt": "2026-11-21T12:35:00.000Z",
     "targetRoles": [
       "SUPER_ADMIN"
     ]

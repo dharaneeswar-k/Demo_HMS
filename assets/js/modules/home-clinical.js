@@ -7,6 +7,9 @@ import { doctorForUser, patient, cbadge, bedCode, pendingHospitalClosings } from
 import { doctorQueue, opDaySummary, vitalsQueue } from '../op.js';
 import { openAdmissions, ipPosition, bedSummary, ipSummary, currentBedId, finalBill } from '../ip.js';
 import { esc, icon, fmtINR, fmtNum, relTime } from '../utils.js';
+import { r2 } from '../pricing.js';
+import { billingSummary, receiptLabel } from '../hospital-billing.js';
+import { attention } from './billing-desk.js';
 
 export const CLINICAL_ROLES = ['DOCTOR', 'NURSE', 'BILLING'];
 
@@ -29,6 +32,10 @@ export function clinicalHome(u, { tile, stat }) {
     admit: tile('#/ip/admit', 'hospital', 'Admit Patient', 'Bed, deposit and wristband', 'navy'),
     ipList: tile('#/ip/admissions', 'folder-heart', 'IP Patients', `${ip.admitted} in hospital`, 'info', null, ip.low ? { text: `${ip.low} low deposit`, tone: 'warning' } : null),
     discharge: tile('#/ip/admissions?tab=discharging', 'log-out', 'Discharges', 'None in progress', 'purple', null, discharging.length ? { text: `${discharging.length} in progress`, tone: 'purple' } : null),
+    billDash: tile('#/billing', 'layout-dashboard', 'Billing Dashboard', 'Pending collections and today’s totals', 'navy'),
+    billDesk: tile('#/billing/desk', 'clipboard-list', 'Billing Desk', 'Collect, bill, settle, refund', 'teal'),
+    walkin: tile('#/billing/walkin', 'receipt', 'Walk-in Bill', 'ECG, injection, outside prescription', 'info'),
+    billRegister: tile('#/billing/bills', 'files', 'Bill Register', 'Search and reprint bills', 'purple'),
     tpa: tile('#/ip/tpa', 'shield-plus', 'Insurance / TPA', 'Pre-auth, approvals, claims', 'info'),
     cash: tile('#/hospital/closing', 'wallet', 'Cash Closing', 'Close the OP / IP counter', 'purple')
   };
@@ -55,12 +62,14 @@ export function clinicalHome(u, { tile, stat }) {
     cleaning.slice(0, 2).forEach((b) => res.todo.push({ ic: 'sparkles', tone: 'info', text: `Bed ${b.code} is being cleaned`, sub: 'Mark it ready when done', href: '#/ip', btn: 'Bed board' }));
     res.recent = recentCard('Pending indents', pendingIndents.slice(0, 5).map((i) => [`#/ip/indents`, 'pill-bottle', `${i.id} · ${patient(i.patientId).name}`, `${i.items.length} item(s) · ${relTime(i.raisedAt)}`, cbadge(i.priority === 'STAT' ? 'STAT' : 'RAISED')]), '#/ip/indents');
   } else if (role === 'BILLING') {
-    res.tiles = [T.newVisit, T.admit, T.ipList, T.discharge, T.tpa, T.cash];
-    res.stats = [stat('Collected by me today', fmtInr(net), `${myRec.length} receipt(s)`, '#/hospital/closing'), stat('OP fees to collect', fmtInr(op.due), 'visits with money due', '#/op'),
-      stat('Deposits held', fmtInr(ip.deposits), `${ip.admitted} patients in hospital`, '#/ip/admissions'), stat('Low deposits', fmtNum(ip.low), 'collect an additional deposit', '#/ip/admissions?tab=low')];
-    discharging.forEach((a) => { const fb = finalBill(a); res.todo.push({ ic: 'receipt-text', tone: fb ? 'warning' : 'info', text: `${fb ? 'Settle' : 'Final bill for'} ${patient(a.patientId).name}`, sub: fb ? `${fb.id} · ${fb.status.replace(/_/g, ' ').toLowerCase()}` : 'Discharge initiated — waiting for clearances', href: `#/ip/admissions/${a.id}/discharge`, btn: 'Open' }); });
-    open.filter((a) => ipPosition(a).low).slice(0, 3).forEach((a) => res.todo.push({ ic: 'wallet', tone: 'danger', text: `Low deposit — ${patient(a.patientId).name}`, sub: `${fmtInr(ipPosition(a).balance)} ahead of deposit`, href: '#/ip/admissions/' + a.id, btn: 'Collect' }));
-    res.recent = recentCard('My receipts today', myRec.slice().reverse().slice(0, 5).map((r) => [r.refType === 'OP_BILL' ? `#/op/visits/${store.get('opBills', r.refId)?.visitId}` : `#/ip/admissions/${r.refId}`, r.kind === 'REFUND' ? 'undo-2' : 'receipt', `${patient(r.patientId)?.name || ''} · ${fmtInr(r.amount)}`, `${r.id} · ${r.source} ${r.kind.toLowerCase()} · ${r.mode}`, '']), '#/hospital/closing');
+    const bs = billingSummary();
+    res.tiles = [T.billDash, T.billDesk, T.walkin, T.billRegister, T.tpa, T.cash];
+    res.stats = [stat('OP bills to collect', fmtInr(bs.op.amount), `${bs.op.count} test / service / walk-in bill(s)`, '#/billing/desk?tab=op'),
+      stat('Deposits & interim due', fmtInr(r2(bs.deposits.amount + bs.interim.amount)), `${bs.deposits.count} low deposit · ${bs.interim.count} interim bill(s)`, '#/billing/desk?tab=deposits'),
+      stat('Final bills', fmtNum(bs.finals.toMake + bs.finals.toSettle), `${bs.finals.ready} ready to make · ${bs.finals.toSettle} to settle`, '#/billing/desk?tab=final'),
+      stat('Refunds to pay', fmtInr(bs.refunds.amount), `${bs.refunds.toPay} approved · ${bs.refunds.waiting} awaiting approval`, '#/billing/desk?tab=refunds')];
+    res.todo.push(...attention().slice(0, 7));
+    res.recent = recentCard('My receipts today', myRec.slice().reverse().slice(0, 5).map((r) => [`#/billing/receipt/${r.id}`, r.kind === 'REFUND' ? 'undo-2' : 'receipt', `${patient(r.patientId)?.name || ''} · ${fmtInr(r.amount)}`, `${r.id} · ${receiptLabel(r)} · ${r.mode}`, '']), '#/billing/bills?tab=receipts');
   } else if (role === 'RECEPTION') {
     res.tiles = [T.newVisit, T.admit, T.beds, T.cash];
     store.all('opVisits').filter((v) => v.status === 'REFERRED_IP' && !v.admissionId && v.businessDate >= today).forEach((v) => res.todo.push({ ic: 'hospital', tone: 'warning', text: `Admit ${patient(v.patientId).name}`, sub: `Advised by the doctor (${v.token})`, href: `#/ip/admit?visit=${v.id}`, btn: 'Admit' }));

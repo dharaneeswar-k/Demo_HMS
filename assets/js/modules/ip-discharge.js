@@ -86,7 +86,7 @@ export function render(view, params) {
       <div class="summary-row"><span>Gross</span><b>${fmtINR(fb.gross)}</b></div>${fb.discount ? `<div class="summary-row"><span>Discount ${fb.discountPct}%</span><b>− ${fmtINR(fb.discount)}</b></div>` : ''}
       <div class="summary-row total"><span>Net bill</span><span>${fmtINR(fb.net)}</span></div>
       ${a.payer.type !== 'SELF' ? `<div class="summary-row"><span>${a.payer.type === 'INSURANCE' ? 'Insurer' : 'Company'} pays</span><b>− ${fmtINR(sp.payerPays)}</b></div><div class="summary-row"><span>· non-payable items</span><b>${fmtINR(sp.nonPayable)}</b></div>${sp.coPay ? `<div class="summary-row"><span>· co-pay ${a.payer.coPayPct}%</span><b>${fmtINR(sp.coPay)}</b></div>` : ''}${sp.excess ? `<div class="summary-row"><span>· above approval</span><b>${fmtINR(sp.excess)}</b></div>` : ''}` : ''}
-      <div class="summary-row"><span>Patient's share</span><b>${fmtINR(sp.patientPays)}</b></div><div class="summary-row"><span>Paid (deposits − refunds)</span><b>− ${fmtINR(pos.paid)}</b></div></div>
+      <div class="summary-row"><span>Patient's share</span><b>${fmtINR(sp.patientPays)}</b></div><div class="summary-row"><span>Paid (deposits + interim / other payments − refunds)</span><b>− ${fmtINR(pos.paid)}</b></div></div>
       <section class="card mt-2"><div class="card-body" data-settle>
         ${fb.status === 'SETTLED' ? `<div class="settle-box zero">${icon('check-circle-2')} Settled ${fmtDateTime(fb.settledAt)} by ${esc(userName(fb.settledBy))}</div>`
           : fb.status === 'DISCOUNT_PENDING' ? `<div class="alert alert-info">${icon('hourglass')}<div>${fb.discountPct}% discount waiting for the Super Admin${rq ? ` · “${esc(rq.reason)}”` : ''}.</div></div>`

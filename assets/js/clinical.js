@@ -51,7 +51,10 @@ export const LABEL = {
   NOT_SUBMITTED: 'Claim not submitted', SUBMITTED: 'Claim submitted', PENDING: 'Pending', VERIFIED: 'Verified', STAT: 'STAT', ROUTINE: 'Routine',
   SELF: 'Self-pay', INSURANCE: 'Insurance / TPA', CORPORATE: 'Corporate',
   NORMAL: 'Normal discharge', LAMA: 'LAMA / DAMA', REFERRED: 'Referred to higher centre', DEATH: 'Death',
-  PLANNED: 'Direct IP', FROM_OP: 'From OP (OP → IP)'
+  PLANNED: 'Direct IP', FROM_OP: 'From OP (OP → IP)',
+  // Billing desk
+  WALKIN: 'Walk-in services', SERVICES: 'Tests & services', CONSULTATION: 'Consultation', INTERIM: 'IP interim bill', FINAL: 'IP final bill',
+  DUE: 'Due', SUPERSEDED: 'Replaced by a newer interim bill', CLOSED: 'Closed by final bill', OUTSIDE: 'Outside prescription'
 };
 export const label = (s) => LABEL[s] || s;
 export const cbadge = (status, text) => badge(status, text || label(status));
@@ -74,7 +77,7 @@ export { modeLabel };
 export function hospitalClosingFor(date, cashierId) { return store.all('hospitalClosings').find((c) => c.businessDate === date && c.cashierId === cashierId) || null; }
 
 /** Insert one receipt (must be called inside a store transaction). */
-export function addReceipt({ kind = 'PAYMENT', source, refType, refId, patientId, mode, amount, tendered = null, reference = '', note = '' }, user) {
+export function addReceipt({ kind = 'PAYMENT', source, refType, refId, patientId, mode, amount, tendered = null, reference = '', note = '', interimBillId = null }, user) {
   amount = r2(amount);
   if (!(amount > 0)) throw new Error('Enter an amount greater than zero.');
   if (!mode) throw new Error('Choose how the money was paid.');
@@ -84,6 +87,7 @@ export function addReceipt({ kind = 'PAYMENT', source, refType, refId, patientId
   const id = store.nextId('hospitalReceipts', `HR-${yearOf(date)}-`, 6);
   const rec = { id, kind, source, refType, refId, patientId, mode, amount, tendered: mode === 'CASH' && kind !== 'REFUND' ? (tendered === '' || tendered == null ? amount : r2(tendered)) : null,
     change: mode === 'CASH' && kind !== 'REFUND' ? r2((tendered === '' || tendered == null ? amount : Number(tendered)) - amount) : null, reference, note, at: now(), businessDate: date, userId: user.id };
+  if (interimBillId) rec.interimBillId = interimBillId;
   store.insert('hospitalReceipts', rec);
   store.touch();
   return rec;
@@ -145,7 +149,8 @@ export function counterDay(date, cashierId) {
     expected: Object.fromEntries(rows.map((r) => [r.mode, r.expected])),
     totals: { receipts: tx.filter((r) => r.kind !== 'REFUND').length, collected: r2(tx.filter((r) => r.kind !== 'REFUND').reduce((t, r) => t + r.amount, 0)), refunds: r2(tx.filter((r) => r.kind === 'REFUND').reduce((t, r) => t + r.amount, 0)),
       op: r2(tx.filter((r) => r.source === 'OP' && r.kind !== 'REFUND').reduce((t, r) => t + r.amount, 0)), registration: r2(tx.filter((r) => r.source === 'REG' && r.kind !== 'REFUND').reduce((t, r) => t + r.amount, 0)), deposits: r2(tx.filter((r) => r.kind === 'DEPOSIT').reduce((t, r) => t + r.amount, 0)),
-      settlements: r2(tx.filter((r) => r.source === 'IP' && r.kind === 'PAYMENT').reduce((t, r) => t + r.amount, 0)) }
+      settlements: r2(tx.filter((r) => r.source === 'IP' && r.kind === 'PAYMENT' && !r.interimBillId).reduce((t, r) => t + r.amount, 0)),
+      interim: r2(tx.filter((r) => r.interimBillId && r.kind === 'PAYMENT').reduce((t, r) => t + r.amount, 0)) }
   };
 }
 /** Cashier-days with receipts before today that were never closed. */

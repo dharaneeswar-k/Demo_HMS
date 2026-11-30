@@ -10,6 +10,7 @@ const TONES = {
   COMPLETED: 'success', PARTIALLY_PAID: 'warning', PENDING: 'warning', PARTIALLY_RETURNED: 'info', PAID: 'success', UNPAID: 'danger', SUBMITTED_CLOSING: 'info', VERIFIED: 'success', CORRECTED: 'purple', VARIANCE: 'danger', NOT_SUBMITTED: 'warning',
   critical: 'danger', warning: 'warning', info: 'info', success: 'success',
   // OP / IP
+  DUE: 'danger', SUPERSEDED: 'muted', CLOSED: 'muted',
   WAITING: 'warning', VITALS_DONE: 'info', IN_CONSULTATION: 'purple', NO_SHOW: 'muted', REFERRED_IP: 'purple', REFUNDED: 'muted', DISCOUNT_PENDING: 'purple', REFUND_PENDING: 'purple', REFUND_APPROVED: 'warning',
   ADMITTED: 'success', DISCHARGE_INITIATED: 'warning', BILL_FINALISED: 'info', DISCHARGED: 'muted', AWAITING_TPA: 'purple', PENDING_SETTLEMENT: 'warning', SETTLED: 'success',
   RAISED: 'warning', ISSUED: 'success', PARTIAL: 'info', AVAILABLE: 'success', OCCUPIED: 'info', CLEANING: 'warning', BLOCKED: 'muted', RESERVED: 'purple',

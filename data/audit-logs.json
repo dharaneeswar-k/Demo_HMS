@@ -281,7 +281,7 @@
   {
     "id": "AUD-00032",
     "at": "2026-11-03T10:00:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0001",
@@ -308,7 +308,7 @@
   {
     "id": "AUD-00035",
     "at": "2026-11-04T09:30:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0002",
@@ -362,7 +362,7 @@
   {
     "id": "AUD-00041",
     "at": "2026-11-05T13:30:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0003",
@@ -506,7 +506,7 @@
   {
     "id": "AUD-00057",
     "at": "2026-11-09T09:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0007",
@@ -551,7 +551,7 @@
   {
     "id": "AUD-00062",
     "at": "2026-11-10T11:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0008",
@@ -614,7 +614,7 @@
   {
     "id": "AUD-00069",
     "at": "2026-11-11T09:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0011",
@@ -686,7 +686,7 @@
   {
     "id": "AUD-00077",
     "at": "2026-11-12T13:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0014",
@@ -749,7 +749,7 @@
   {
     "id": "AUD-00084",
     "at": "2026-11-13T12:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0017",
@@ -803,7 +803,7 @@
   {
     "id": "AUD-00090",
     "at": "2026-11-14T14:00:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0019",
@@ -812,7 +812,7 @@
   {
     "id": "AUD-00091",
     "at": "2026-11-14T14:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0020",
@@ -866,7 +866,7 @@
   {
     "id": "AUD-00097",
     "at": "2026-11-15T08:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0021",
@@ -893,7 +893,7 @@
   {
     "id": "AUD-00100",
     "at": "2026-11-15T09:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0022",
@@ -965,7 +965,7 @@
   {
     "id": "AUD-00108",
     "at": "2026-11-16T14:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0025",
@@ -1037,7 +1037,7 @@
   {
     "id": "AUD-00116",
     "at": "2026-11-17T08:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0027",
@@ -1055,7 +1055,7 @@
   {
     "id": "AUD-00118",
     "at": "2026-11-17T09:30:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0028",
@@ -1172,7 +1172,7 @@
   {
     "id": "AUD-00131",
     "at": "2026-11-18T09:20:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0030",
@@ -1190,7 +1190,7 @@
   {
     "id": "AUD-00133",
     "at": "2026-11-18T10:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0031",
@@ -1199,7 +1199,7 @@
   {
     "id": "AUD-00134",
     "at": "2026-11-18T14:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0032",
@@ -1298,7 +1298,7 @@
   {
     "id": "AUD-00145",
     "at": "2026-11-19T14:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0037",
@@ -1325,7 +1325,7 @@
   {
     "id": "AUD-00148",
     "at": "2026-11-20T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00153",
@@ -1397,7 +1397,7 @@
   {
     "id": "AUD-00156",
     "at": "2026-11-20T03:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00158",
@@ -1406,7 +1406,7 @@
   {
     "id": "AUD-00157",
     "at": "2026-11-20T03:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00163",
@@ -1424,7 +1424,7 @@
   {
     "id": "AUD-00159",
     "at": "2026-11-20T03:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00157",
@@ -1460,7 +1460,7 @@
   {
     "id": "AUD-00163",
     "at": "2026-11-20T04:19:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00161",
@@ -1496,7 +1496,7 @@
   {
     "id": "AUD-00167",
     "at": "2026-11-20T05:20:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00169",
@@ -1559,7 +1559,7 @@
   {
     "id": "AUD-00174",
     "at": "2026-11-20T10:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00170",
@@ -1568,7 +1568,7 @@
   {
     "id": "AUD-00175",
     "at": "2026-11-20T10:19:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00171",
@@ -1577,7 +1577,7 @@
   {
     "id": "AUD-00176",
     "at": "2026-11-20T11:00:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0041",
@@ -1586,7 +1586,7 @@
   {
     "id": "AUD-00177",
     "at": "2026-11-20T11:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0042",
@@ -1604,7 +1604,7 @@
   {
     "id": "AUD-00179",
     "at": "2026-11-21T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00172",
@@ -1613,7 +1613,7 @@
   {
     "id": "AUD-00180",
     "at": "2026-11-21T03:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00184",
@@ -1649,7 +1649,7 @@
   {
     "id": "AUD-00184",
     "at": "2026-11-21T03:34:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00174",
@@ -1721,7 +1721,7 @@
   {
     "id": "AUD-00192",
     "at": "2026-11-21T04:17:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00179",
@@ -1757,7 +1757,7 @@
   {
     "id": "AUD-00196",
     "at": "2026-11-21T05:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00187",
@@ -1766,7 +1766,7 @@
   {
     "id": "AUD-00197",
     "at": "2026-11-21T05:20:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00188",
@@ -1802,7 +1802,7 @@
   {
     "id": "AUD-00201",
     "at": "2026-11-21T09:00:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0044",
@@ -1856,7 +1856,7 @@
   {
     "id": "AUD-00207",
     "at": "2026-11-21T11:10:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0045",
@@ -1865,7 +1865,7 @@
   {
     "id": "AUD-00208",
     "at": "2026-11-21T11:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0046",
@@ -1874,7 +1874,7 @@
   {
     "id": "AUD-00209",
     "at": "2026-11-21T11:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0047",
@@ -2063,7 +2063,7 @@
   {
     "id": "AUD-00230",
     "at": "2026-11-22T09:40:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0050",
@@ -2090,7 +2090,7 @@
   {
     "id": "AUD-00233",
     "at": "2026-11-22T12:50:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0051",
@@ -2099,7 +2099,7 @@
   {
     "id": "AUD-00234",
     "at": "2026-11-22T15:00:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "IP_ADMITTED",
     "entity": "IP_ADMISSION",
     "entityId": "IPA-2026-0052",
@@ -2189,7 +2189,7 @@
   {
     "id": "AUD-00244",
     "at": "2026-11-23T03:45:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00210",
@@ -2216,7 +2216,7 @@
   {
     "id": "AUD-00247",
     "at": "2026-11-23T03:54:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00211",
@@ -2243,7 +2243,7 @@
   {
     "id": "AUD-00250",
     "at": "2026-11-23T04:00:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00223",
@@ -2333,7 +2333,7 @@
   {
     "id": "AUD-00260",
     "at": "2026-11-23T04:21:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00214",
@@ -2351,7 +2351,7 @@
   {
     "id": "AUD-00262",
     "at": "2026-11-23T04:27:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00197",
@@ -2423,7 +2423,7 @@
   {
     "id": "AUD-00270",
     "at": "2026-11-23T04:53:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00217",
@@ -2432,7 +2432,7 @@
   {
     "id": "AUD-00271",
     "at": "2026-11-23T04:59:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00200",
@@ -2477,7 +2477,7 @@
   {
     "id": "AUD-00276",
     "at": "2026-11-23T05:14:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00209",
@@ -2486,7 +2486,7 @@
   {
     "id": "AUD-00277",
     "at": "2026-11-23T05:15:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00225",
@@ -2522,7 +2522,7 @@
   {
     "id": "AUD-00281",
     "at": "2026-11-23T05:24:00.000Z",
-    "userId": "USR-0008",
+    "userId": "USR-0005",
     "action": "OP_VISIT_CREATED",
     "entity": "OP_VISIT",
     "entityId": "OPV-2026-00226",

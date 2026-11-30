@@ -34,5 +34,22 @@
     "decidedBy": null,
     "decidedAt": null,
     "decisionNote": ""
+  },
+  {
+    "id": "HRQ-2026-0003",
+    "type": "REFUND",
+    "source": "OP",
+    "refType": "OP_BILL",
+    "refId": "OB-2026-00371",
+    "patientId": "PAT-0003",
+    "base": 300,
+    "amount": 300,
+    "reason": "OB-2026-00371 cancelled — ECG machine under repair",
+    "requestedBy": "USR-0008",
+    "requestedAt": "2026-11-23T04:38:00.000Z",
+    "status": "APPROVED",
+    "decidedBy": "USR-0003",
+    "decidedAt": "2026-11-23T05:03:00.000Z",
+    "decisionNote": "Approved — refund the patient"
   }
 ]

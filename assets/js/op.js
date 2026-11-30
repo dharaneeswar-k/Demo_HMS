@@ -139,8 +139,10 @@ export function createVisit({ patientId, doctorId, emergency = false, mlc = fals
   });
 }
 
+/** Reception collects consultation fees (op.register); Billing collects tests, services and walk-in bills (op.bill). */
+export const canCollectOpBill = (b, user) => !!b && (can('op.bill', user) || (b.kind === 'CONSULTATION' && can('op.register', user)));
 export function collectOpBill(billId, pay, user) {
-  if (!can('op.bill', user)) throw new Error('You are not allowed to collect OP payments.');
+  if (!canCollectOpBill(store.get('opBills', billId), user)) throw new Error('You are not allowed to collect this payment. Tests and services are paid at the Billing counter.');
   return store.transaction(() => { const b = store.get('opBills', billId); const r = collect(b, pay, user); if (!r) throw new Error('Enter the amount received.'); audit(user, 'OP_PAYMENT', 'OP_BILL', billId, `₹${r.amount} ${r.mode}`); return r; });
 }
 
@@ -247,6 +249,49 @@ export function addServicesBill(visitId, { items, discountPct = 0, discountReaso
 }
 
 /** Cancel a visit. A paid fee is refunded: directly by an approver, otherwise through a Super Admin refund request. */
+/** Walk-in service bill: a registered patient who comes only for a service (ECG, injection, dressing, a test on an outside prescription). No doctor visit, no token. */
+export function createWalkinBill({ patientId, items, referral = {}, discountPct = 0, discountReason = '', pay }, user) {
+  if (!can('billing.walkin', user)) throw new Error('You are not allowed to make walk-in bills.');
+  const p = patient(patientId); if (!p) throw new Error('Select a registered patient. A new patient is registered at Reception first.');
+  const lines = (items || []).filter((i) => i.serviceId && Number(i.qty) > 0).map((i) => { const s = service(i.serviceId);
+    if (!s || !s.active || !s.applicableIn.includes('OP')) throw new Error('Choose services from the OP tariff.');
+    return { serviceId: s.id, code: s.code, name: s.name, category: s.category, qty: Number(i.qty), rate: s.rate }; });
+  if (!lines.length) throw new Error('Add at least one service.');
+  const src = referral.source === 'OUTSIDE' ? 'OUTSIDE' : 'SELF';
+  if (src === 'OUTSIDE' && !String(referral.doctor || '').trim()) throw new Error('Enter the outside doctor’s name from the prescription.');
+  const pct = Number(discountPct) || 0; if (pct < 0 || pct > 100) throw new Error('Discount must be 0–100%.');
+  return store.transaction(() => {
+    const pr = priceServices(lines, pct);
+    const id = store.nextId('opBills', `OB-${yearOf()}-`, 5);
+    const b = store.insert('opBills', { id, visitId: null, patientId, kind: 'WALKIN', at: now(), businessDate: businessDate(), lines: pr.lines, gross: pr.gross, discountPct: pr.discountPct, discount: pr.discount,
+      roundOff: pr.roundOff, total: pr.total, paid: 0, status: 'UNPAID', createdBy: user.id, requestId: null, cancelled: null,
+      referral: { source: src, doctor: String(referral.doctor || '').trim(), note: String(referral.note || '').trim() } });
+    applyDiscountRule(b, { patientId }, pct, discountReason, user); refreshBill(b);
+    if (b.status !== 'DISCOUNT_PENDING') collect(b, pay, user);
+    audit(user, 'OP_WALKIN_BILLED', 'OP_BILL', b.id, `${p.uhid} · ${lines.length} service(s) · ₹${b.total}`);
+    return b;
+  });
+}
+/** Cancel a test / service / walk-in bill (Billing). Unpaid → cancelled; paid → refund, approved by the Super Admin unless the user can approve. Consultation fees are refunded by cancelling the visit at Reception. */
+export function cancelOpBill(billId, reason, user) {
+  if (!can('op.bill', user)) throw new Error('You are not allowed to cancel bills.');
+  if (!String(reason || '').trim()) throw new Error('Give a reason for cancelling.');
+  const b = store.get('opBills', billId); if (!b) throw new Error('Bill not found.');
+  if (b.kind === 'CONSULTATION') throw new Error('A consultation fee is refunded by cancelling the visit at Reception.');
+  if (['CANCELLED', 'REFUNDED', 'REFUND_PENDING', 'REFUND_APPROVED'].includes(b.status)) throw new Error('This bill is already cancelled or being refunded.');
+  return store.transaction(() => {
+    const paid = netReceived(b.id); const c = { at: now(), by: user.id, reason: reason.trim() };
+    if (b.status === 'DISCOUNT_PENDING') { const rq = pendingRequestFor(b.id); if (rq) Object.assign(rq, { status: 'REJECTED', decidedBy: user.id, decidedAt: now(), decisionNote: 'Bill cancelled' }); }
+    b.cancelled = c;
+    if (paid > 0) {
+      if (can('hospital.approve', user)) b.status = 'REFUND_APPROVED';
+      else { const rq = createRequest({ type: 'REFUND', source: 'OP', refType: 'OP_BILL', refId: b.id, patientId: b.patientId, base: paid, amount: paid, reason: `${b.id} cancelled — ${reason.trim()}` }, user); b.status = 'REFUND_PENDING'; b.requestId = rq.id; }
+    } else b.status = 'CANCELLED';
+    audit(user, 'OP_BILL_CANCELLED', 'OP_BILL', b.id, reason.trim());
+    return b;
+  });
+}
+
 export function cancelVisit(visitId, reason, user) {
   if (!can('op.cancel', user)) throw new Error('You are not allowed to cancel visits.');
   if (!String(reason || '').trim()) throw new Error('Give a reason for cancelling.');
@@ -275,7 +320,7 @@ export function payOpRefund(billId, mode, user) {
   return store.transaction(() => {
     const amt = netReceived(b.id);
     const orig = store.all('hospitalReceipts').find((r) => r.refId === b.id && r.kind === 'PAYMENT');
-    addReceipt({ kind: 'REFUND', source: 'OP', refType: 'OP_BILL', refId: b.id, patientId: b.patientId, mode: mode || orig?.mode || 'CASH', amount: amt, note: 'Visit cancelled — fee refunded' }, user);
+    addReceipt({ kind: 'REFUND', source: 'OP', refType: 'OP_BILL', refId: b.id, patientId: b.patientId, mode: mode || orig?.mode || 'CASH', amount: amt, note: b.kind === 'CONSULTATION' ? 'Visit cancelled — fee refunded' : `${b.id} cancelled — refunded` }, user);
     b.status = 'REFUNDED'; b.paid = 0;
     audit(user, 'OP_REFUND_PAID', 'OP_BILL', b.id, `₹${amt}`);
     return b;

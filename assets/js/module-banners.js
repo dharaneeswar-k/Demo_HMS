@@ -13,6 +13,7 @@ const MODULE_ART = [
   [/^\/pharmacy\/closing/, { img: 'assets/images/mod-shifts.svg', tag: 'Counter Closing', note: 'End-of-day cash reconciliation and pharmacy handover' }],
   [/^\/pharmacy$/, { img: 'assets/images/mod-analytics.svg', tag: 'Sales Insights', note: 'Daily billing velocity, margins and payment mix' }],
   [/^\/pharmacy/, { img: 'assets/images/hero-pharmacy.jpg', tag: 'Pharmacy Desk', note: 'FEFO batch dispensing, bills and patient returns' }],
+  [/^\/billing/, { img: 'assets/images/mod-billing.jpg', tag: 'Hospital Billing', note: 'Tests and walk-in services, deposits, interim and final bills, refunds' }],
   [/^\/(hbill|packages|discounts|hospital\/approvals)/, { img: 'assets/images/mod-billing.jpg', tag: 'Central Billing', note: 'Lab, service counter, health packages and billing approvals' }],
   [/^\/(shifts|hospital\/closing)/, { img: 'assets/images/mod-shifts.svg', tag: 'Shifts & Closing', note: 'Drawer opening float, live receipts and shift handover' }],
   [/^\/(labels|medicines)/, { img: 'assets/images/mod-labels.svg', tag: 'Catalogue & Labels', note: 'Medicine formulary, batch barcodes and printable labels' }],

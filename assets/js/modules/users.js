@@ -9,7 +9,7 @@ import { esc, icon, initials, fmtDateTime, refreshIcons } from '../utils.js';
 // What each permission unlocks, in plain words (used for the access matrix).
 const MODULES = [
   ['Patients', 'users-round', 'patient.view'], ['OP visits & tokens', 'stethoscope', 'op.register'], ['OP consultation', 'notebook-pen', 'op.consult'], ['Vitals & nursing', 'heart-pulse', 'op.vitals'],
-  ['Admit patients', 'hospital', 'ip.admit'], ['Ward indents (issue)', 'pill-bottle', 'ip.indent.issue'], ['IP final bill & settlement', 'receipt-text', 'ip.bill.final'], ['Insurance / TPA', 'shield-plus', 'ip.tpa'],
+  ['Admit patients', 'hospital', 'ip.admit'], ['Ward indents (issue)', 'pill-bottle', 'ip.indent.issue'], ['Billing desk & bill register', 'clipboard-list', 'billing.view'], ['Walk-in service bills', 'receipt', 'billing.walkin'], ['OP test & service payments', 'indian-rupee', 'op.bill'], ['Additional IP deposits', 'wallet', 'ip.deposit'], ['IP interim bills', 'file-clock', 'ip.bill.interim'], ['IP final bill & settlement', 'receipt-text', 'ip.bill.final'], ['Insurance / TPA', 'shield-plus', 'ip.tpa'],
   ['Hospital cash counter', 'wallet', 'hospital.closing'], ['Doctors, beds & tariff', 'building-2', 'clinical.masters'],
   ['Pharmacy billing', 'receipt', 'pharmacy.bill'], ['Returns & refunds', 'undo-2', 'pharmacy.return.request'], ['Close the day', 'lock', 'pharmacy.closing'],
   ['Daily stock count', 'clipboard-check', 'stockcount.do'], ['Receive stock (GRN)', 'package-plus', 'grn.create'], ['Store → Pharmacy transfer', 'arrow-right-left', 'store.transfer'],
