@@ -10,6 +10,7 @@ export const ROUTES = [
   // ---- Outpatient (OP) & Inpatient (IP) — modules 02 / 03 ----
   { path: '/op', mod: 'op-desk', fn: 'render', perm: 'op.view', title: 'OP Desk', crumbs: ['Outpatient', 'OP Desk'], nav: 'op-desk' },
   { path: '/op/new', mod: 'op-visit', fn: 'renderNew', perm: 'op.register', title: 'New OP Visit', crumbs: ['Outpatient', 'New OP Visit'], nav: 'op-new' },
+  { path: '/op/vitals', mod: 'op-vitals', fn: 'render', perm: 'op.vitals', title: 'Vitals Queue', crumbs: ['Outpatient', 'Vitals Queue'], nav: 'op-vitals' },
   { path: '/op/queue', mod: 'op-queue', fn: 'render', perm: 'op.view', title: 'Doctor Queue', crumbs: ['Outpatient', 'Doctor Queue'], nav: 'op-queue' },
   { path: '/op/visits', mod: 'op-desk', fn: 'renderRegister', perm: 'op.view', title: 'OP Register', crumbs: ['Outpatient', 'OP Register'], nav: 'op-visits' },
   { path: '/op/visits/:id', mod: 'op-visit', fn: 'renderVisit', perm: 'op.view', title: 'OP Visit', crumbs: ['Outpatient', 'OP Visit'], nav: 'op-visits' },

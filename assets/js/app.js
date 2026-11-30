@@ -7,6 +7,7 @@ import { toast, unreadCount, visibleNotifications, isRead, markRead, markAllRead
 import { destroyCharts, confirmDialog, openModal, emptyState, skeleton } from './components.js';
 import { derivedAlerts, medName, supplierName } from './calculations.js';
 import { approvalItems } from './approvals.js';
+import { vitalsQueue } from './op.js';
 
 const app = document.getElementById('app');
 let cleanup = null;
@@ -109,6 +110,7 @@ const NAV = [
   { section: 'Outpatient (OP)' },
   { id: 'op-desk', label: 'OP Desk', icon: 'stethoscope', href: '#/op', perm: 'op.view' },
   { id: 'op-new', label: 'New OP Visit', icon: 'user-round-plus', href: '#/op/new', perm: 'op.register', more: [OWNER] },
+  { id: 'op-vitals', label: 'Vitals Queue', icon: 'heart-pulse', href: '#/op/vitals', perm: 'op.vitals', badge: 'vitals', more: [OWNER] },
   { id: 'op-queue', label: 'Doctor Queue', icon: 'list-ordered', href: '#/op/queue', perm: 'op.view', more: [OWNER, 'RECEPTION', 'BILLING'] },
   { id: 'op-visits', label: 'OP Register', icon: 'clipboard-list', href: '#/op/visits', perm: 'op.view', more: ['DOCTOR', 'NURSE'] },
   { section: 'Inpatient (IP)' },
@@ -308,6 +310,8 @@ function updateBadges() {
   if (ap) { const n = approvalItems(u).length; ap.textContent = n; ap.classList.toggle('hidden', !n); }
   const ind = qs('[data-badge="indents"]');
   if (ind) { const n = store.all('ipIndents').filter((i) => i.status === 'RAISED').length; ind.textContent = n; ind.classList.toggle('hidden', !n); }
+  const vq = qs('[data-badge="vitals"]');
+  if (vq) { const n = vitalsQueue().pending.length; vq.textContent = n; vq.classList.toggle('hidden', !n); }
 }
 function tickClock() {
   const el = qs('[data-clock]'); if (!el) return;

@@ -148,7 +148,7 @@ export function renderVisit(view, params) {
     const c = v.consultation;
     const actions = [];
     if (isDoc && ['WAITING', 'VITALS_DONE'].includes(v.status)) actions.push(`<button class="btn btn-primary" data-act="call">${icon('door-open')}Call in & start consultation</button>`);
-    if (can('op.vitals') && ['WAITING', 'VITALS_DONE', 'IN_CONSULTATION'].includes(v.status)) actions.push(`<button class="btn btn-secondary" data-act="vitals">${icon('heart-pulse')}${v.vitals ? 'Update vitals' : 'Record vitals'}</button>`);
+    if (can('op.vitals') && ['WAITING', 'VITALS_DONE', 'IN_CONSULTATION'].includes(v.status) && consultPaid(v)) actions.push(`<button class="btn btn-secondary" data-act="vitals">${icon('heart-pulse')}${v.vitals ? 'Update vitals' : 'Record vitals'}</button>`);
     if (v.status === 'NO_SHOW' && (can('op.consult') || can('op.register'))) actions.push(`<button class="btn btn-secondary" data-act="requeue">${icon('rotate-ccw')}Put back in queue</button>`);
     if (can('op.cancel') && ['WAITING', 'VITALS_DONE'].includes(v.status)) actions.push(`<button class="btn btn-danger-outline" data-act="cancel">${icon('circle-slash')}Cancel visit</button>`);
     if (v.status === 'REFERRED_IP' && !v.admissionId && can('ip.admit')) actions.push(`<a class="btn btn-primary" href="#/ip/admit?visit=${v.id}">${icon('hospital')}Admit patient</a>`);

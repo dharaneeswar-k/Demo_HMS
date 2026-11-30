@@ -146,7 +146,7 @@ flowchart TB
 | 48-hour free return per department | Replaces the old 7-day follow-up | Built |
 | 24-hour block bed billing | Replaces calendar-day billing | Built |
 | OP → IP and Direct IP | Advise admission + admission wizard; "Direct IP" type | Built |
-| Nurse vitals | Not mentioned by the hospital; optional | Extra, optional |
+| Nurse vitals | Not mentioned by the hospital; optional. Dedicated *Vitals Queue* page for the nurse | Extra, optional |
 
 ---
 
@@ -155,7 +155,7 @@ flowchart TB
 | Role | Login (demo) | OP work | IP work |
 |---|---|---|---|
 | Reception | `reception` | Register patient + registration fee, create visit, collect fee, cancel | Admit, bed, deposit, transfer |
-| Nurse | `nurse` | Vitals (optional) | Vitals & notes, indents, nursing clearance, bed cleaning |
+| Nurse | `nurse` | Vitals Queue: record vitals (optional) | Vitals & notes, indents, nursing clearance, bed cleaning |
 | Doctor | `doctor` | Queue, case sheet, Rx, refer to IP | Rounds, initiate discharge, summary |
 | Billing | `billing` | OP fees, test bills, registration fee | Charges, deposits, final bill, TPA, settlement |
 | Pharmacy | `pharmacy` | Dispense prescribed medicines | Issue indents, ward returns, pharmacy clearance |
@@ -264,7 +264,7 @@ flowchart TB
 | 3 | Reception | New OP Visit | Collect what is due: registration fee (first time) and consultation fee, separate receipts. **OP sheet + token** generated | INSERT `op_visits`, `op_bills`, `hospital_receipts` (REG and OP) |
 | 4 | System | Token display | Name + token shown | read only |
 | 5 | Patient | (paper) | OP sheet to attendant | none |
-| 6 | Nurse | OP Desk / visit | Vitals, **optional** | UPDATE `op_visits.vitals` |
+| 6 | Nurse | Vitals Queue (`#/op/vitals`) | Picks the patient (fee-paid only, emergency first, then arrival) → *Record vitals* → Save. **Optional** | UPDATE `op_visits.vitals`, status → VITALS_DONE; INSERT `audit_logs` (OP_VITALS) |
 | 7 | Doctor | Doctor Queue | Call next — only fee-paid visits are in the queue; emergency first | UPDATE status IN_CONSULTATION |
 | 8 | Doctor | Case sheet | Diagnosis, prescription, tests, advice | UPDATE consultation |
 | 9 | Doctor | Complete | Case sheet locks; tests become an unpaid bill | UPDATE COMPLETED; INSERT `op_bills` (SERVICES) |
@@ -277,6 +277,34 @@ flowchart TB
 - Only fee-paid visits join the queue. Emergency first, then token number.
 - Skip moves a token 3 places back; the 3rd skip marks a no-show (can be put back).
 - The display shows token **and patient name**, refreshed every 10 s.
+
+### Nurse Vitals Queue [DESIGN, optional]
+
+**Where:** log in as `nurse` → sidebar **Outpatient → Vitals Queue** (`#/op/vitals`). The Nurse home card *OP waiting for vitals*, the *Vitals Queue* tile and the sidebar badge open the same page. Super Admin can open it too.
+
+```mermaid
+flowchart TD
+  A(["Reception collects fee"]) --> B["Visit WAITING, fee paid"]
+  B --> C["Vitals Queue: To record list"]
+  C --> D["Nurse clicks Record vitals"]
+  D --> E{"Valid?"}
+  E -->|"no"| D
+  E -->|"yes"| F["Saved: status VITALS_DONE"]
+  F --> G["Moves to Recorded list"]
+  G --> H["Doctor sees vitals in queue and case sheet"]
+  B -.->|"vitals are optional"| H
+```
+
+| Rule | Detail |
+|---|---|
+| Who is listed | Today's OP visits, all doctors, status WAITING **and consultation fee paid** (or free). Unpaid visits are counted as *Fee pending* but not listed |
+| Order | Emergency first, then arrival time |
+| Fields | BP (120/80), pulse, temperature °F, SpO₂, respiratory rate, weight, height, GRBS; BMI calculated |
+| Checks | At least one vital; BP as systolic/diastolic; SpO₂ 50–100; temperature 90–110 °F |
+| On save | `op_visits.vitals` with nurse and time; WAITING → VITALS_DONE; audit OP_VITALS; patient moves to *Recorded* |
+| Edit | *Edit vitals* until the consultation ends |
+| Optional | The doctor can call a fee-paid patient without vitals |
+| Same logic everywhere | The pop-up is the same one used on the OP Desk, the visit page and the Doctor Queue; those buttons are hidden for unpaid visits |
 
 ---
 

@@ -40,7 +40,7 @@ export function render(view) {
       { key: 'type', label: 'Type', value: (v) => v.visitType, render: typeTag },
       { key: 'status', label: 'Status', value: (v) => v.status, render: (v) => ['WAITING', 'VITALS_DONE'].includes(v.status) && !consultPaid(v) ? cbadge('DISCOUNT_PENDING', 'Fee pending — not in queue') : cbadge(v.status) },
       { key: 'due', label: 'Billing', align: 'right', value: (v) => visitDue(v), render: (v) => { const d = visitDue(v); return d ? `<span class="text-danger strong">${fmtINR(d)} due</span>` : `<span class="muted">${fmtINR(visitBilled(v))}</span>`; } },
-      { key: 'act', label: '', sortable: false, render: (v) => ['WAITING', 'VITALS_DONE'].includes(v.status) && can('op.vitals') ? `<button class="btn btn-secondary btn-sm" data-vitals="${v.id}">${icon('heart-pulse')}${v.vitals ? 'Edit vitals' : 'Vitals'}</button>` : '' }
+      { key: 'act', label: '', sortable: false, render: (v) => ['WAITING', 'VITALS_DONE'].includes(v.status) && consultPaid(v) && can('op.vitals') ? `<button class="btn btn-secondary btn-sm" data-vitals="${v.id}">${icon('heart-pulse')}${v.vitals ? 'Edit vitals' : 'Vitals'}</button>` : '' }
     ];
     const t = dataTable({ columns: cols, rows, pageSize: 10, onRowClick: (v) => { location.hash = '#/op/visits/' + v.id; }, empty: emptyState('stethoscope', 'No OP visits yet today', can('op.register') ? 'Create the first visit with “New OP visit”.' : '') });
     view.querySelector('[data-table]').appendChild(t.el);

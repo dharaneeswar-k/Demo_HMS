@@ -4,7 +4,7 @@ import { store } from '../data-service.js';
 import { can } from '../auth.js';
 import { businessDate } from '../pharmacy-calc.js';
 import { doctorForUser, patient, cbadge, bedCode, pendingHospitalClosings } from '../clinical.js';
-import { doctorQueue, opDaySummary } from '../op.js';
+import { doctorQueue, opDaySummary, vitalsQueue } from '../op.js';
 import { openAdmissions, ipPosition, bedSummary, ipSummary, currentBedId, finalBill } from '../ip.js';
 import { esc, icon, fmtINR, fmtNum, relTime } from '../utils.js';
 
@@ -22,6 +22,7 @@ export function clinicalHome(u, { tile, stat }) {
     queue: tile('#/op/queue', 'list-ordered', 'My OP Queue', q ? `${q.waiting.length} waiting · now ${q.current[0]?.token || '—'}` : 'Today’s patients', 'teal', q?.waiting.length || null),
     myIp: tile('#/ip/admissions', 'folder-heart', 'My Inpatients', `${myPatients.length} admitted under you`, 'navy', myPatients.length || null),
     beds: tile('#/ip', 'bed-double', 'Bed Board', `${beds.occupied}/${beds.total} beds occupied`, 'info'),
+    vitals: tile('#/op/vitals', 'heart-pulse', 'Vitals Queue', 'Fee-paid OP patients waiting for vitals', 'warning', vitalsQueue(today).pending.length || null),
     opDesk: tile('#/op', 'stethoscope', 'OP Desk', `${op.waiting} waiting for vitals / doctor`, 'teal', op.waiting || null),
     indents: tile('#/ip/indents', 'pill-bottle', 'Ward Indents', pendingIndents.length ? 'Waiting for pharmacy' : 'Request medicines', 'warning', pendingIndents.length || null),
     newVisit: tile('#/op/new', 'user-round-plus', 'New OP Visit', 'Token and consultation fee', 'teal'),
@@ -44,13 +45,13 @@ export function clinicalHome(u, { tile, stat }) {
     myPatients.filter((a) => a.status === 'DISCHARGE_INITIATED' && a.discharge?.summary?.status !== 'FINAL').forEach((a) => res.todo.push({ ic: 'file-text', tone: 'warning', text: `Finish discharge summary — ${patient(a.patientId).name}`, sub: 'Needed before the patient can leave', href: `#/ip/admissions/${a.id}/discharge`, btn: 'Write' }));
     res.recent = recentCard('Seen today', (q?.done || []).slice(0, 5).map((v) => [`#/op/visits/${v.id}`, 'stethoscope', `${v.token} · ${patient(v.patientId).name}`, (v.consultation?.diagnosis || [])[0] || '', cbadge(v.status)]), '#/op/queue');
   } else if (role === 'NURSE') {
-    res.tiles = [T.opDesk, T.beds, T.indents, T.ipList];
-    const noVitals = store.all('opVisits').filter((v) => v.businessDate === today && v.status === 'WAITING');
+    res.tiles = [T.vitals, T.opDesk, T.beds, T.indents, T.ipList];
+    const noVitals = vitalsQueue(today).pending;
     const cleaning = store.all('beds').filter((b) => b.active && b.state === 'CLEANING');
-    res.stats = [stat('OP waiting for vitals', fmtNum(noVitals.length), 'record before the doctor calls', '#/op'), stat('Patients in wards', fmtNum(open.length), `${beds.pct}% occupancy`, '#/ip'),
+    res.stats = [stat('OP waiting for vitals', fmtNum(noVitals.length), 'fee paid · optional before the doctor calls', '#/op/vitals'), stat('Patients in wards', fmtNum(open.length), `${beds.pct}% occupancy`, '#/ip'),
       stat('Indents pending', fmtNum(pendingIndents.length), `${pendingIndents.filter((i) => i.priority === 'STAT').length} STAT`, '#/ip/indents'), stat('Beds to clean', fmtNum(cleaning.length), 'mark ready after housekeeping', '#/ip')];
     discharging.filter((a) => !a.clearances?.nursing && a.status === 'DISCHARGE_INITIATED').forEach((a) => res.todo.push({ ic: 'log-out', tone: 'warning', text: `Nursing clearance — ${patient(a.patientId).name} (${bedCode(currentBedId(a))})`, sub: 'Discharge initiated by the doctor', href: `#/ip/admissions/${a.id}/discharge`, btn: 'Clear' }));
-    noVitals.slice(0, 3).forEach((v) => res.todo.push({ ic: 'heart-pulse', tone: 'info', text: `Vitals for ${v.token} ${patient(v.patientId).name}`, sub: v.chiefComplaint || 'Waiting in OP', href: '#/op/visits/' + v.id, btn: 'Record' }));
+    noVitals.slice(0, 3).forEach((v) => res.todo.push({ ic: 'heart-pulse', tone: 'info', text: `Vitals for ${v.token} ${patient(v.patientId).name}`, sub: v.chiefComplaint || 'Waiting in OP', href: '#/op/vitals', btn: 'Record' }));
     cleaning.slice(0, 2).forEach((b) => res.todo.push({ ic: 'sparkles', tone: 'info', text: `Bed ${b.code} is being cleaned`, sub: 'Mark it ready when done', href: '#/ip', btn: 'Bed board' }));
     res.recent = recentCard('Pending indents', pendingIndents.slice(0, 5).map((i) => [`#/ip/indents`, 'pill-bottle', `${i.id} · ${patient(i.patientId).name}`, `${i.items.length} item(s) · ${relTime(i.raisedAt)}`, cbadge(i.priority === 'STAT' ? 'STAT' : 'RAISED')]), '#/ip/indents');
   } else if (role === 'BILLING') {

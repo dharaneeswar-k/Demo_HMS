@@ -45,6 +45,16 @@ export function doctorQueue(doctorId, date = businessDate()) {
   const other = all.filter((v) => ['NO_SHOW', 'CANCELLED'].includes(v.status));
   return { all, waiting, unpaid, current, done, other, total: all.length };
 }
+/** Nurse vitals queue for a day, across all doctors. Only fee-paid visits (the patient has an OP sheet); emergencies first, then arrival.
+ *  Vitals stay optional: the doctor can call a patient before vitals are recorded. */
+export function vitalsQueue(date = businessDate()) {
+  const vs = visitsOn(date);
+  const byArrival = (a, b) => (a.priority === 'EMERGENCY' ? 0 : 1) - (b.priority === 'EMERGENCY' ? 0 : 1) || a.at.localeCompare(b.at);
+  const pending = vs.filter((v) => v.status === 'WAITING' && consultPaid(v)).sort(byArrival);
+  const recorded = vs.filter((v) => v.vitals && v.status !== 'CANCELLED').sort((a, b) => (b.vitals.at || '').localeCompare(a.vitals.at || ''));
+  const unpaid = vs.filter((v) => ['WAITING', 'VITALS_DONE'].includes(v.status) && !consultPaid(v));
+  return { pending, recorded, unpaid };
+}
 export function avgConsultMinutes(doctorId) {
   const xs = store.all('opVisits').filter((v) => v.doctorId === doctorId && v.consultation?.completedAt && v.consultation?.startedAt).slice(-40)
     .map((v) => (new Date(v.consultation.completedAt) - new Date(v.consultation.startedAt)) / 60000).filter((m) => m > 0 && m < 60);
