@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nallam HMS ER Diagram</title>
+<style>
+:root{--bg:#ffffff;--fg:#1f2a33;--muted:#5b6670;--rule:#d5dade;--head:#eef0f2}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 Inter,Segoe UI,Arial,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:32px 20px 80px}
+h1{font-size:26px;margin:0 0 12px} h2{font-size:19px;margin:44px 0 10px;padding-top:12px;border-top:1px solid var(--rule)}
+code{background:var(--head);padding:1px 5px;border-radius:4px;font-size:13px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13.5px}
+th,td{border-bottom:1px solid var(--rule);padding:6px 8px;text-align:left;vertical-align:top} th{background:var(--head)}
+.dia{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;padding:12px;margin:12px 0}
+.dia svg{max-width:none}
+.note{color:var(--muted);font-size:13px}
+</style></head><body><main>
+<p class="note">Open this file in Chrome or Edge. The diagrams are drawn by Mermaid, which loads from the internet the first time. Scroll sideways inside a diagram box to see all of it.</p>
+<h1>Nallam HMS — ER diagram (production database)</h1>
+<p>This is the <strong>database design for the real system</strong> (Spring Boot + MySQL 8, one database). It is built from the prototype&#x27;s 60 JSON collections (<code>data/*.json</code>), cleaned up for production:</p>
+<ul><li><strong>Duplicates are merged into the common boxes.</strong> The prototype has 4 kinds of bills (<code>pharmacy-bills</code>, <code>op-bills</code>, <code>hospital-bills</code>, <code>ip-bills</code>) and 4 kinds of approval requests. Production has <strong>one <code>bills</code> table</strong> and <strong>one <code>approval_requests</code> table</strong>, with a <code>type</code> column.</li><li><strong>Lab kits are items.</strong> The prototype keeps lab kits separately; production stores them in <code>items</code> (item type <code>LAB_KIT</code>) so the Store&#x27;s stock ledger covers everything.</li><li><strong>Lists inside records become child tables</strong> (<code>grns.items[]</code> → <code>grn_items</code>, and so on).</li><li><strong>Settings objects become rows</strong> in <code>settings</code> (key → value).</li></ul>
+<p>How to read it: <code>PK</code> = primary key, <code>FK</code> = link to another table, <code>UK</code> = unique. Every table also has <code>created_at</code>, <code>created_by</code>, <code>updated_at</code>, <code>updated_by</code> (left out of the diagrams to keep them readable). Money is <code>DECIMAL(12,2)</code>, quantities <code>DECIMAL(12,3)</code>.</p>
+<p>Diagrams render on GitHub, in VS Code (Markdown Preview Mermaid Support), and at mermaid.live.</p>
+<h2>0. The whole system on one page</h2>
+<p>Only the main tables, to show how modules hang off the common boxes.</p>
+<div class="dia"><pre class="mermaid">erDiagram
+  PATIENTS ||--o{ OP_VISITS : &quot;visits&quot;
+  PATIENTS ||--o{ ADMISSIONS : &quot;admitted&quot;
+  PATIENTS ||--o{ BILLS : &quot;billed&quot;
+  PATIENTS ||--o{ ORDERS : &quot;ordered for&quot;
+  PATIENTS ||--o{ MEDICAL_RECORDS : &quot;records&quot;
+  OP_VISITS ||--o{ ORDERS : &quot;doctor orders&quot;
+  ADMISSIONS ||--o{ ORDERS : &quot;ward orders&quot;
+  ADMISSIONS ||--o{ IP_CHARGES : &quot;charges&quot;
+  ORDERS ||--o{ ORDER_ITEMS : &quot;lines&quot;
+  ORDER_ITEMS }o--|| TARIFF : &quot;service / test&quot;
+  ORDER_ITEMS }o--o| ITEMS : &quot;medicine&quot;
+  ORDER_ITEMS ||--o| LAB_SAMPLES : &quot;lab work&quot;
+  BILLS ||--o{ BILL_ITEMS : &quot;lines&quot;
+  BILLS ||--o{ PAYMENTS : &quot;paid by&quot;
+  BILL_ITEMS }o--o| ORDER_ITEMS : &quot;bills an order&quot;
+  PAYMENTS }o--|| SHIFTS : &quot;counted in&quot;
+  ITEMS ||--o{ BATCHES : &quot;batches&quot;
+  BATCHES ||--o{ STOCK_MOVEMENTS : &quot;every in / out&quot;
+  STOCK_LOCATIONS ||--o{ STOCK_MOVEMENTS : &quot;where&quot;
+  GRNS ||--o{ STOCK_MOVEMENTS : &quot;receipts&quot;
+  BILL_ITEMS ||--o| STOCK_MOVEMENTS : &quot;pharmacy sale&quot;
+  APPROVAL_REQUESTS }o--|| USERS : &quot;decided by&quot;
+  USERS }o--|| ROLES : &quot;has&quot;</pre></div>
+<h2>1. Platform (Phase 1) — users, roles, audit, settings, numbers, files, notifications</h2>
+<div class="dia"><pre class="mermaid">erDiagram
+  ROLES {
+    varchar id PK &quot;SUPER_ADMIN, ADMIN, RECEPTION, ...&quot;
+    varchar name
+    varchar description
+  }
+  PERMISSIONS {
+    varchar code PK &quot;pharmacy.sell, lab.order.ip, ...&quot;
+    varchar module
+    varchar description
+  }
+  ROLE_PERMISSIONS {
+    varchar role_id PK, FK
+    varchar permission_code PK, FK
+  }
+  USERS {
+    bigint id PK
+    varchar username UK
+    varchar password_hash
+    varchar name
+    varchar role_id FK
+    varchar designation
+    varchar email
+    varchar phone
+    varchar qualification &quot;doctors, lab signatories&quot;
+    varchar reg_no
+    boolean signatory
+    bigint signature_file_id FK
+    boolean active
+    datetime last_login_at
+  }
+  WORKSTATIONS {
+    varchar id PK &quot;WS-01&quot;
+    varchar name
+    varchar location
+    varchar device_key UK &quot;registered computer&quot;
+    boolean active
+  }
+  WORKSTATION_ROLES {
+    varchar workstation_id PK, FK
+    varchar role_id PK, FK
+  }
+  ALLOWED_NETWORKS {
+    bigint id PK
+    varchar cidr &quot;e.g. 192.168.1.0/24&quot;
+    varchar label
+  }
+  LOGIN_SESSIONS {
+    varchar id PK
+    bigint user_id FK
+    varchar workstation_id FK
+    varchar ip
+    datetime started_at
+    datetime ended_at
+  }
+  AUDIT_LOGS {
+    bigint id PK
+    datetime at
+    bigint user_id FK
+    varchar action &quot;LOGIN, CREATE, UPDATE, APPROVE...&quot;
+    varchar entity
+    varchar entity_id
+    json details &quot;before / after&quot;
+    varchar workstation_id FK
+    varchar ip
+  }
+  SETTINGS {
+    varchar key PK &quot;hospital.name, pharmacy.discountLimit...&quot;
+    json value
+    varchar module
+  }
+  NUMBER_SEQUENCES {
+    varchar name PK &quot;PATIENT, PH_BILL, RECEIPT, GRN...&quot;
+    varchar prefix &quot;NH-UH-&quot;
+    bigint next_value
+    varchar reset_rule &quot;NEVER, YEARLY, DAILY&quot;
+  }
+  BUSINESS_DAYS {
+    date business_date PK
+    datetime opened_at
+    datetime closed_at
+    bigint closed_by FK
+  }
+  FILES {
+    bigint id PK
+    varchar name
+    varchar mime_type
+    bigint size_bytes
+    varchar storage_path
+    varchar category &quot;GRN_INVOICE, RX_SCAN, LAB_REPORT...&quot;
+    varchar ref_type
+    varchar ref_id
+    bigint uploaded_by FK
+    datetime uploaded_at
+  }
+  NOTIFICATIONS {
+    bigint id PK
+    varchar type
+    varchar severity
+    varchar title
+    varchar message
+    varchar target_role_id FK &quot;null = everyone&quot;
+    bigint target_user_id FK
+    varchar ref_type
+    varchar ref_id
+    datetime created_at
+  }
+  NOTIFICATION_READS {
+    bigint notification_id PK, FK
+    bigint user_id PK, FK
+    datetime read_at
+  }
+  MESSAGE_OUTBOX {
+    bigint id PK
+    varchar channel &quot;WHATSAPP, SMS&quot;
+    varchar to_number
+    bigint patient_id FK
+    varchar template
+    text body
+    varchar ref_type
+    varchar ref_id
+    varchar status &quot;QUEUED, SENT, FAILED&quot;
+    int attempts
+    varchar provider_message_id
+    datetime sent_at
+  }
+
+  ROLES ||--o{ ROLE_PERMISSIONS : &quot;grants&quot;
+  PERMISSIONS ||--o{ ROLE_PERMISSIONS : &quot;in&quot;
+  ROLES ||--o{ USERS : &quot;assigned to&quot;
+  WORKSTATIONS ||--o{ WORKSTATION_ROLES : &quot;allows&quot;
+  ROLES ||--o{ WORKSTATION_ROLES : &quot;at&quot;
+  USERS ||--o{ LOGIN_SESSIONS : &quot;signs in&quot;
+  WORKSTATIONS ||--o{ LOGIN_SESSIONS : &quot;from&quot;
+  USERS ||--o{ AUDIT_LOGS : &quot;did&quot;
+  USERS ||--o{ FILES : &quot;uploaded&quot;
+  NOTIFICATIONS ||--o{ NOTIFICATION_READS : &quot;read by&quot;
+  USERS ||--o{ NOTIFICATION_READS : &quot;reads&quot;
+  ROLES ||--o{ NOTIFICATIONS : &quot;sent to role&quot;</pre></div>
+<h2>2. Patient + master lists (Phases 2 and 3)</h2>
+<div class="dia"><pre class="mermaid">erDiagram
+  PATIENTS {
+    bigint id PK
+    varchar uhid UK &quot;NH-UH-000123&quot;
+    varchar name
+    varchar gender
+    date dob
+    int age_years &quot;when DOB unknown&quot;
+    varchar phone
+    varchar alt_phone
+    varchar email
+    varchar address
+    varchar city
+    varchar pincode
+    varchar guardian_name
+    varchar blood_group
+    varchar allergies
+    datetime registered_at
+    bigint registered_by FK
+    bigint registration_bill_id FK &quot;one-time fee&quot;
+    boolean active
+  }
+  DEPARTMENTS {
+    bigint id PK
+    varchar code UK
+    varchar name
+    boolean active
+  }
+  DOCTORS {
+    bigint id PK
+    bigint user_id FK &quot;login account&quot;
+    bigint department_id FK
+    varchar name
+    varchar qualification
+    varchar registration_no
+    varchar room
+    decimal fee_new
+    decimal fee_revisit
+    decimal ip_visit_fee
+    varchar phone
+    boolean active
+  }
+  DOCTOR_SCHEDULES {
+    bigint id PK
+    bigint doctor_id FK
+    tinyint weekday
+    time start_time
+    time end_time
+  }
+  REFERRAL_DOCTORS {
+    bigint id PK
+    varchar name
+    varchar qualification
+    varchar clinic
+    varchar phone
+    varchar city
+    boolean active
+  }
+  ITEMS {
+    bigint id PK
+    varchar code UK
+    varchar item_type &quot;MEDICINE, SURGICAL, LAB_KIT, GENERAL&quot;
+    varchar brand_name
+    varchar generic_name
+    varchar composition
+    varchar strength
+    varchar form
+    varchar manufacturer
+    varchar category
+    varchar purchase_unit
+    varchar dispensing_unit
+    int conversion &quot;units per pack&quot;
+    varchar hsn_code
+    decimal gst_pct
+    decimal reorder_level
+    decimal min_stock_level
+    varchar storage &quot;ROOM, COLD&quot;
+    varchar barcode
+    int open_use_days &quot;lab kits after opening&quot;
+    boolean active
+  }
+  SUPPLIERS {
+    bigint id PK
+    varchar code UK
+    varchar name
+    varchar contact_person
+    varchar phone
+    varchar email
+    varchar address
+    varchar gst_number
+    varchar status
+  }
+  STOCK_LOCATIONS {
+    bigint id PK
+    varchar code UK &quot;MAIN_STORE, PHARMACY, LAB&quot;
+    varchar name
+    varchar type &quot;STORE, PHARMACY, LAB, WARD&quot;
+    varchar receive_mode
+    boolean is_default
+    boolean active
+  }
+  TARIFF {
+    bigint id PK
+    varchar code UK
+    varchar name
+    varchar category &quot;CONSULTATION, LAB, ECG, INJECTION, BED, NURSING...&quot;
+    varchar charge_group
+    decimal rate
+    varchar unit &quot;PER_VISIT, PER_DAY, PER_TEST&quot;
+    boolean op_allowed
+    boolean ip_allowed
+    boolean non_payable &quot;insurance&quot;
+    int version
+    boolean active
+  }
+  TARIFF_HISTORY {
+    bigint id PK
+    bigint tariff_id FK
+    int version
+    decimal old_rate
+    decimal new_rate
+    varchar reason
+    datetime changed_at
+    bigint changed_by FK
+  }
+  LAB_TESTS {
+    bigint tariff_id PK, FK &quot;one row per lab test&quot;
+    varchar sample_type
+    varchar container
+    varchar lab_department
+    int tat_hours
+    boolean rx_required
+    boolean consent_required
+    boolean confidential
+    boolean notifiable
+    varchar method
+  }
+  LAB_PARAMETERS {
+    bigint id PK
+    bigint tariff_id FK
+    varchar name
+    varchar unit
+    varchar ref_range_male
+    varchar ref_range_female
+    decimal critical_low
+    decimal critical_high
+    int sort_order
+  }
+  LAB_TEST_KITS {
+    bigint tariff_id PK, FK
+    bigint item_id PK, FK &quot;kit used per test&quot;
+    decimal qty_per_test
+  }
+  WARDS {
+    bigint id PK
+    varchar code UK
+    varchar name
+    varchar category &quot;GENERAL, SEMI_PRIVATE, PRIVATE, ICU&quot;
+    varchar floor
+    bigint bed_tariff_id FK
+    boolean active
+  }
+  BEDS {
+    bigint id PK
+    bigint ward_id FK
+    varchar code UK
+    varchar category
+    varchar state &quot;FREE, OCCUPIED, CLEANING, BLOCKED&quot;
+    varchar note
+    boolean active
+  }
+  PAYERS {
+    bigint id PK
+    varchar type &quot;TPA, INSURER, CORPORATE&quot;
+    varchar name
+    varchar phone
+    boolean active
+  }
+
+  USERS ||--o| DOCTORS : &quot;is&quot;
+  DEPARTMENTS ||--o{ DOCTORS : &quot;has&quot;
+  DOCTORS ||--o{ DOCTOR_SCHEDULES : &quot;works&quot;
+  TARIFF ||--o{ TARIFF_HISTORY : &quot;price changes&quot;
+  TARIFF ||--o| LAB_TESTS : &quot;if lab test&quot;
+  TARIFF ||--o{ LAB_PARAMETERS : &quot;results&quot;
+  TARIFF ||--o{ LAB_TEST_KITS : &quot;uses&quot;
+  ITEMS ||--o{ LAB_TEST_KITS : &quot;kit&quot;
+  WARDS ||--o{ BEDS : &quot;has&quot;
+  TARIFF ||--o{ WARDS : &quot;bed rate&quot;
+  USERS ||--o{ PATIENTS : &quot;registered&quot;</pre></div>
+<h2>3. The common boxes (Phase 4) — orders, bills, payments, shifts, stock ledger, approvals</h2>
+<p><strong>Every module uses these. No module talks to another module directly.</strong></p>
+<div class="dia"><pre class="mermaid">erDiagram
+  ORDERS {
+    bigint id PK
+    varchar order_no UK
+    bigint patient_id FK
+    varchar source &quot;OP, IP, EMERGENCY, WALK_IN, OUTSIDE_RX&quot;
+    bigint op_visit_id FK
+    bigint admission_id FK
+    bigint doctor_id FK
+    bigint referral_doctor_id FK
+    varchar priority &quot;ROUTINE, STAT&quot;
+    bigint rx_file_id FK &quot;outside prescription scan&quot;
+    datetime ordered_at
+    bigint ordered_by FK
+    varchar status
+  }
+  ORDER_ITEMS {
+    bigint id PK
+    bigint order_id FK
+    varchar item_kind &quot;DRUG, LAB, SERVICE&quot;
+    bigint tariff_id FK &quot;lab test / service&quot;
+    bigint item_id FK &quot;medicine&quot;
+    decimal qty
+    varchar dosage &quot;1-0-1 x 5 days&quot;
+    varchar status &quot;REQUESTED, BILLED, PAID, IN_PROGRESS, COMPLETED, CANCELLED&quot;
+    bigint covered_by_package_id FK
+    datetime completed_at
+    bigint completed_by FK
+  }
+  BILLS {
+    bigint id PK
+    varchar bill_no UK
+    varchar bill_type &quot;REGISTRATION, OP, PHARMACY, SERVICE, IP_INTERIM, IP_FINAL&quot;
+    bigint patient_id FK &quot;null for walk-in&quot;
+    varchar walk_in_name
+    bigint op_visit_id FK
+    bigint admission_id FK
+    datetime billed_at
+    date business_date FK
+    bigint counter_user_id FK
+    bigint shift_id FK
+    decimal gross
+    decimal item_discount
+    decimal bill_discount_pct
+    decimal bill_discount
+    decimal taxable
+    decimal gst
+    decimal round_off
+    decimal grand_total
+    decimal paid
+    decimal balance_due
+    boolean is_credit &quot;owner-approved credit&quot;
+    varchar status &quot;OPEN, PAID, PARTIAL, CANCELLED&quot;
+    bigint approval_request_id FK
+  }
+  BILL_ITEMS {
+    bigint id PK
+    bigint bill_id FK
+    int line_no
+    bigint order_item_id FK
+    bigint tariff_id FK
+    bigint item_id FK
+    bigint batch_id FK &quot;pharmacy&quot;
+    varchar description
+    decimal qty
+    decimal rate
+    decimal list_rate
+    decimal discount_pct
+    decimal discount
+    decimal gst_pct
+    decimal gst_amount
+    decimal net_amount
+    bigint covered_by_package_id FK
+  }
+  PAYMENTS {
+    bigint id PK
+    varchar receipt_no UK
+    bigint bill_id FK
+    bigint admission_id FK &quot;deposits&quot;
+    bigint patient_id FK
+    varchar kind &quot;PAYMENT, DEPOSIT, REFUND, BALANCE, SETTLEMENT&quot;
+    varchar mode &quot;CASH, UPI, CARD, OTHER&quot;
+    decimal amount
+    decimal tendered
+    decimal change_given
+    varchar reference &quot;UPI ref / card last 4&quot;
+    datetime paid_at
+    date business_date FK
+    bigint user_id FK
+    bigint shift_id FK
+  }
+  SHIFTS {
+    bigint id PK
+    bigint user_id FK
+    varchar counter &quot;PHARMACY, RECEPTION, BILLING&quot;
+    varchar workstation_id FK
+    datetime started_at
+    decimal opening_float
+    datetime closed_at
+    decimal expected_cash
+    decimal counted_cash
+    decimal difference
+    bigint handover_to FK
+    decimal handover_amount
+    datetime handover_accepted_at
+    varchar status &quot;OPEN, CLOSED, HANDED_OVER, VERIFIED&quot;
+    bigint verified_by FK
+  }
+  SHIFT_DENOMINATIONS {
+    bigint shift_id PK, FK
+    varchar stage PK &quot;OPENING, CLOSING&quot;
+    int note_value PK &quot;500, 200, 100...&quot;
+    int count
+  }
+  DAY_CLOSINGS {
+    bigint id PK
+    date business_date FK
+    varchar counter
+    bigint cashier_id FK
+    datetime submitted_at
+    decimal total_expected
+    decimal total_actual
+    decimal total_difference
+    varchar remarks
+    varchar status &quot;SUBMITTED, VERIFIED&quot;
+    bigint verified_by FK
+  }
+  DAY_CLOSING_MODES {
+    bigint closing_id PK, FK
+    varchar mode PK
+    decimal expected
+    decimal actual
+    decimal difference
+  }
+  STOCK_MOVEMENTS {
+    bigint id PK
+    datetime at
+    bigint item_id FK
+    bigint batch_id FK
+    bigint location_id FK
+    varchar type &quot;GRN, TRANSFER_OUT, TRANSFER_IN, SALE, RETURN, IP_ISSUE, IP_RETURN, LAB_USE, ADJUSTMENT, EXPIRY&quot;
+    decimal qty_in
+    decimal qty_out
+    decimal balance_after
+    varchar ref_type
+    bigint ref_id
+    bigint user_id FK
+    varchar reason
+  }
+  STOCK_BALANCES {
+    bigint batch_id PK, FK
+    bigint location_id PK, FK
+    decimal qty &quot;kept in step with movements&quot;
+  }
+  APPROVAL_REQUESTS {
+    bigint id PK
+    varchar type &quot;DISCOUNT, REFUND, BILL_CANCEL, CREDIT, STOCK_CORRECTION, GRN_EXCEPTION, PHARMACY_RETURN&quot;
+    varchar ref_type
+    bigint ref_id
+    bigint patient_id FK
+    decimal amount
+    decimal pct
+    varchar reason
+    json snapshot &quot;what was asked&quot;
+    varchar status &quot;PENDING, APPROVED, REJECTED&quot;
+    bigint requested_by FK
+    datetime requested_at
+    bigint decided_by FK
+    datetime decided_at
+    varchar decision_note
+  }
+
+  ORDERS ||--|{ ORDER_ITEMS : &quot;lines&quot;
+  BILLS ||--|{ BILL_ITEMS : &quot;lines&quot;
+  ORDER_ITEMS ||--o{ BILL_ITEMS : &quot;billed as&quot;
+  BILLS ||--o{ PAYMENTS : &quot;paid by&quot;
+  SHIFTS ||--o{ PAYMENTS : &quot;counted in&quot;
+  SHIFTS ||--o{ BILLS : &quot;made in&quot;
+  SHIFTS ||--o{ SHIFT_DENOMINATIONS : &quot;cash count&quot;
+  DAY_CLOSINGS ||--|{ DAY_CLOSING_MODES : &quot;by mode&quot;
+  STOCK_MOVEMENTS }o--|| STOCK_BALANCES : &quot;updates&quot;
+  APPROVAL_REQUESTS |o--o{ BILLS : &quot;discount / credit&quot;
+  PATIENTS ||--o{ ORDERS : &quot;&quot;
+  PATIENTS ||--o{ BILLS : &quot;&quot;
+  PATIENTS ||--o{ PAYMENTS : &quot;&quot;
+  ITEMS ||--o{ STOCK_MOVEMENTS : &quot;&quot;
+  BATCHES ||--o{ STOCK_MOVEMENTS : &quot;&quot;
+  STOCK_LOCATIONS ||--o{ STOCK_MOVEMENTS : &quot;&quot;
+  USERS ||--o{ SHIFTS : &quot;works&quot;</pre></div>
+<p><strong>Rules these tables enforce</strong></p>
+<ul><li>A pharmacy sale = 1 <code>bills</code> row + its <code>bill_items</code> + 1 or more <code>payments</code> + 1 <code>stock_movements</code> row per batch, <strong>all in one transaction</strong>.</li><li><code>stock_balances</code> is never typed by hand. It only changes together with a <code>stock_movements</code> row.</li><li>Any &quot;needs Admin or Owner yes&quot; goes into <code>approval_requests</code>. The bill or return waits until <code>status = APPROVED</code>.</li></ul>
+<h2>4. Central Store (Phase 5)</h2>
+<div class="dia"><pre class="mermaid">erDiagram
+  BATCHES {
+    bigint id PK
+    bigint item_id FK
+    varchar batch_no
+    date mfg_date
+    date expiry_date
+    decimal mrp
+    decimal ptr &quot;purchase rate&quot;
+    bigint supplier_id FK
+    bigint grn_id FK
+    boolean quarantined
+  }
+  GRNS {
+    bigint id PK
+    varchar grn_no UK
+    bigint supplier_id FK
+    varchar invoice_no
+    date invoice_date
+    decimal invoice_amount
+    varchar po_ref
+    bigint location_id FK
+    datetime received_at
+    bigint received_by FK
+    varchar status &quot;DRAFT, VERIFIED, APPROVED, POSTED, REJECTED&quot;
+    bigint verified_by FK
+    bigint approved_by FK
+    bigint posted_by FK
+    datetime posted_at
+    bigint approval_request_id FK &quot;exceptions&quot;
+    varchar remarks
+  }
+  GRN_ITEMS {
+    bigint id PK
+    bigint grn_id FK
+    bigint item_id FK
+    varchar batch_no
+    date mfg_date
+    date expiry_date
+    decimal invoice_qty
+    decimal received_qty
+    decimal free_qty
+    decimal ptr
+    decimal mrp
+    decimal discount_pct
+    decimal gst_pct
+    bigint batch_id FK &quot;set when posted&quot;
+  }
+  GRN_HISTORY {
+    bigint id PK
+    bigint grn_id FK
+    varchar status
+    bigint by_user FK
+    datetime at
+    varchar note
+  }
+  STOCK_REQUESTS {
+    bigint id PK
+    varchar request_no UK
+    bigint from_location_id FK &quot;who asks (Pharmacy / Lab)&quot;
+    bigint to_location_id FK &quot;Store&quot;
+    boolean urgent
+    varchar status &quot;REQUESTED, ISSUED, RECEIVED, REJECTED&quot;
+    bigint requested_by FK
+    datetime requested_at
+    varchar note
+  }
+  STOCK_REQUEST_ITEMS {
+    bigint id PK
+    bigint request_id FK
+    bigint item_id FK
+    decimal qty_requested
+    decimal qty_issued
+  }
+  STOCK_TRANSFERS {
+    bigint id PK
+    varchar transfer_no UK
+    bigint request_id FK
+    bigint from_location_id FK
+    bigint to_location_id FK
+    date business_date
+    decimal total_value
+    bigint sent_by FK
+    bigint received_by FK
+    datetime received_at
+    varchar status &quot;SENT, RECEIVED&quot;
+  }
+  STOCK_TRANSFER_ITEMS {
+    bigint id PK
+    bigint transfer_id FK
+    bigint item_id FK
+    bigint batch_id FK
+    decimal qty
+  }
+  STOCK_COUNTS {
+    bigint id PK
+    bigint location_id FK
+    date business_date
+    bigint counted_by FK
+    datetime counted_at
+    varchar status &quot;SUBMITTED, REVIEWED&quot;
+    bigint reviewed_by FK
+    varchar review_note
+  }
+  STOCK_COUNT_ITEMS {
+    bigint id PK
+    bigint count_id FK
+    bigint item_id FK
+    bigint batch_id FK
+    decimal expected_qty
+    decimal counted_qty
+    decimal difference
+    decimal value_difference
+  }
+  STOCK_ADJUSTMENTS {
+    bigint id PK
+    bigint item_id FK
+    bigint batch_id FK
+    bigint location_id FK
+    decimal system_qty
+    decimal physical_qty
+    decimal difference
+    varchar type &quot;DAMAGE, EXPIRY, COUNT_CORRECTION&quot;
+    varchar reason
+    bigint file_id FK
+    bigint approval_request_id FK &quot;Admin / Owner&quot;
+    bigint movement_id FK &quot;after approval&quot;
+  }
+
+  ITEMS ||--o{ BATCHES : &quot;has&quot;
+  SUPPLIERS ||--o{ BATCHES : &quot;supplied&quot;
+  SUPPLIERS ||--o{ GRNS : &quot;invoices&quot;
+  GRNS ||--|{ GRN_ITEMS : &quot;lines&quot;
+  GRNS ||--o{ GRN_HISTORY : &quot;status trail&quot;
+  GRN_ITEMS ||--o| BATCHES : &quot;creates&quot;
+  STOCK_LOCATIONS ||--o{ GRNS : &quot;received at&quot;
+  STOCK_REQUESTS ||--|{ STOCK_REQUEST_ITEMS : &quot;lines&quot;
+  STOCK_REQUESTS ||--o{ STOCK_TRANSFERS : &quot;fulfilled by&quot;
+  STOCK_TRANSFERS ||--|{ STOCK_TRANSFER_ITEMS : &quot;lines&quot;
+  BATCHES ||--o{ STOCK_TRANSFER_ITEMS : &quot;moved&quot;
+  STOCK_COUNTS ||--|{ STOCK_COUNT_ITEMS : &quot;lines&quot;
+  STOCK_ADJUSTMENTS }o--o| APPROVAL_REQUESTS : &quot;needs yes&quot;
+  STOCK_ADJUSTMENTS ||--o| STOCK_MOVEMENTS : &quot;posts&quot;
+  FILES ||--o{ GRNS : &quot;invoice photo&quot;</pre></div>
+<h2>5. Pharmacy (Phase 6)</h2>
+<p>A pharmacy sale is a <code>bills</code> row with <code>bill_type = PHARMACY</code> (section 3). Pharmacy adds only returns and its own closing details.</p>
+<div class="dia"><pre class="mermaid">erDiagram
+  PHARMACY_RETURNS {
+    bigint id PK
+    varchar return_no UK
+    bigint bill_id FK &quot;original sale&quot;
+    datetime returned_at
+    date business_date
+    bigint requested_by FK
+    varchar reason
+    varchar refund_mode
+    decimal refund_amount
+    varchar status &quot;REQUESTED, APPROVED, REJECTED, REFUNDED&quot;
+    bigint approval_request_id FK
+    bigint refund_payment_id FK
+  }
+  PHARMACY_RETURN_ITEMS {
+    bigint id PK
+    bigint return_id FK
+    bigint bill_item_id FK
+    bigint item_id FK
+    bigint batch_id FK
+    decimal qty
+    decimal refund_amount
+    varchar condition &quot;SEALED, DAMAGED&quot;
+    varchar disposition &quot;RESTOCK, DISCARD&quot;
+    bigint movement_id FK
+  }
+  BILL_CANCELLATIONS {
+    bigint id PK
+    bigint bill_id FK
+    varchar reason
+    bigint requested_by FK
+    datetime requested_at
+    bigint approval_request_id FK
+    varchar status
+  }
+
+  BILLS ||--o{ PHARMACY_RETURNS : &quot;returned from&quot;
+  PHARMACY_RETURNS ||--|{ PHARMACY_RETURN_ITEMS : &quot;lines&quot;
+  BILL_ITEMS ||--o{ PHARMACY_RETURN_ITEMS : &quot;which line&quot;
+  PHARMACY_RETURN_ITEMS ||--o| STOCK_MOVEMENTS : &quot;restock&quot;
+  PHARMACY_RETURNS }o--|| APPROVAL_REQUESTS : &quot;Admin / Owner yes&quot;
+  PHARMACY_RETURNS ||--o| PAYMENTS : &quot;refund&quot;
+  BILLS ||--o| BILL_CANCELLATIONS : &quot;cancelled by&quot;
+  BILL_CANCELLATIONS }o--|| APPROVAL_REQUESTS : &quot;needs yes&quot;
+  ORDER_ITEMS ||--o{ BILL_ITEMS : &quot;prescription sold&quot;</pre></div>
+<h2>6. OP — outpatient (Phase 6)</h2>
+<div class="dia"><pre class="mermaid">erDiagram
+  OP_VISITS {
+    bigint id PK
+    varchar visit_no UK
+    bigint patient_id FK
+    bigint doctor_id FK
+    bigint department_id FK
+    date business_date
+    datetime registered_at
+    int token_no
+    varchar visit_type &quot;NEW, REVISIT, FREE_RETURN, EMERGENCY&quot;
+    varchar priority
+    boolean mlc
+    bigint referral_doctor_id FK
+    varchar chief_complaint
+    varchar status &quot;WAITING, VITALS, WITH_DOCTOR, DONE, CANCELLED&quot;
+    datetime called_at
+    int skips
+    bigint consultation_bill_id FK
+    bigint admission_id FK &quot;if admitted&quot;
+    bigint free_return_of FK &quot;48-hour rule&quot;
+  }
+  OP_VITALS {
+    bigint id PK
+    bigint op_visit_id FK
+    varchar bp
+    int pulse
+    decimal temp
+    int spo2
+    int rr
+    decimal weight_kg
+    decimal height_cm
+    decimal bmi
+    int grbs
+    bigint taken_by FK
+    datetime taken_at
+  }
+  CONSULTATIONS {
+    bigint id PK
+    bigint op_visit_id FK
+    bigint doctor_id FK
+    datetime started_at
+    datetime completed_at
+    text complaints
+    text history
+    text examination
+    text diagnosis
+    text advice
+    date follow_up_date
+  }
+  CONSULTATION_ADDENDA {
+    bigint id PK
+    bigint consultation_id FK
+    text note
+    bigint by_user FK
+    datetime at
+  }
+
+  PATIENTS ||--o{ OP_VISITS : &quot;visits&quot;
+  DOCTORS ||--o{ OP_VISITS : &quot;sees&quot;
+  OP_VISITS ||--o{ OP_VITALS : &quot;vitals&quot;
+  OP_VISITS ||--o| CONSULTATIONS : &quot;case sheet&quot;
+  CONSULTATIONS ||--o{ CONSULTATION_ADDENDA : &quot;later notes&quot;
+  OP_VISITS ||--o{ ORDERS : &quot;prescription and tests&quot;
+  OP_VISITS ||--o{ BILLS : &quot;consultation bill&quot;
+  OP_VISITS |o--o| OP_VISITS : &quot;free return of&quot;</pre></div>
+<p>The prescription and the test list are <strong><code>orders</code> + <code>order_items</code></strong> (section 3), not a separate OP table. That is what lets Pharmacy and Lab read them without knowing about OP.</p>
+<h2>7. Lab + Services (Phase 7)</h2>
+<div class="dia"><pre class="mermaid">erDiagram
+  LAB_VISITS {
+    bigint id PK
+    varchar sid UK &quot;sample ID / barcode&quot;
+    bigint patient_id FK
+    bigint order_id FK
+    varchar source &quot;OP, IP, EMERGENCY, OUTSIDE_RX, WALK_IN&quot;
+    varchar priority
+    bigint bill_id FK
+    varchar billing_route &quot;PAID, IP_ACCOUNT, PACKAGE, CREDIT&quot;
+    bigint admission_id FK
+    bigint bed_id FK
+    varchar collection_point &quot;LAB, BEDSIDE&quot;
+    int token_no
+    boolean consent_taken
+    boolean send_to_patient &quot;WhatsApp copy&quot;
+    datetime report_due_at
+    varchar status
+  }
+  LAB_SAMPLES {
+    bigint id PK
+    bigint lab_visit_id FK
+    varchar tube_code UK
+    varchar container
+    datetime collected_at
+    bigint collected_by FK
+    datetime received_at
+    bigint received_by FK
+    boolean rejected
+    varchar reject_reason
+  }
+  LAB_SAMPLE_ORDERS {
+    bigint sample_id PK, FK
+    bigint order_item_id PK, FK &quot;tests in this tube&quot;
+  }
+  LAB_RESULTS {
+    bigint id PK
+    bigint order_item_id FK
+    bigint parameter_id FK
+    varchar value
+    varchar unit
+    varchar flag &quot;LOW, HIGH, CRITICAL&quot;
+    bigint entered_by FK
+    datetime entered_at
+    bigint verified_by FK &quot;signatory&quot;
+    datetime verified_at
+  }
+  LAB_REPORTS {
+    bigint id PK
+    varchar report_no UK
+    bigint lab_visit_id FK
+    bigint file_id FK &quot;PDF&quot;
+    datetime approved_at
+    bigint approved_by FK
+    int print_count
+  }
+  LAB_DELIVERIES {
+    bigint id PK
+    bigint report_id FK
+    varchar channel &quot;PRINT, WHATSAPP, DOCTOR&quot;
+    varchar to_address
+    bigint message_id FK
+    datetime at
+    bigint by_user FK
+    varchar status
+  }
+  LAB_OPEN_PACKS {
+    bigint id PK
+    bigint item_id FK &quot;kit&quot;
+    bigint batch_id FK &quot;lot&quot;
+    datetime opened_at
+    bigint opened_by FK
+    date use_by
+    datetime closed_at
+    varchar closed_reason
+  }
+  SERVICE_WORK {
+    bigint id PK
+    bigint order_item_id FK &quot;ECG, injection, nebulization...&quot;
+    bigint performed_by FK
+    datetime performed_at
+    varchar notes
+    bigint file_id FK &quot;ECG strip&quot;
+  }
+
+  ORDERS ||--o| LAB_VISITS : &quot;lab work for&quot;
+  LAB_VISITS ||--|{ LAB_SAMPLES : &quot;tubes&quot;
+  LAB_SAMPLES ||--|{ LAB_SAMPLE_ORDERS : &quot;holds&quot;
+  ORDER_ITEMS ||--o{ LAB_SAMPLE_ORDERS : &quot;tested in&quot;
+  ORDER_ITEMS ||--o{ LAB_RESULTS : &quot;results&quot;
+  LAB_PARAMETERS ||--o{ LAB_RESULTS : &quot;for parameter&quot;
+  LAB_VISITS ||--o{ LAB_REPORTS : &quot;report&quot;
+  LAB_REPORTS ||--o{ LAB_DELIVERIES : &quot;sent&quot;
+  MESSAGE_OUTBOX ||--o| LAB_DELIVERIES : &quot;WhatsApp&quot;
+  ITEMS ||--o{ LAB_OPEN_PACKS : &quot;kit opened&quot;
+  ORDER_ITEMS ||--o| SERVICE_WORK : &quot;service done&quot;</pre></div>
+<p>Lab kits are received, sent and counted by the <strong>Store</strong> tables (section 4). Using a kit writes a <code>stock_movements</code> row with <code>type = LAB_USE</code>.</p>
+<h2>8. IP — inpatient (Phase 8)</h2>
+<div class="dia"><pre class="mermaid">erDiagram
+  ADMISSIONS {
+    bigint id PK
+    varchar ip_no UK
+    bigint patient_id FK
+    bigint op_visit_id FK
+    bigint doctor_id FK
+    bigint department_id FK
+    datetime admitted_at
+    date business_date
+    varchar admission_type &quot;PLANNED, EMERGENCY, DAY_CARE&quot;
+    text provisional_diagnosis
+    varchar reason
+    boolean mlc
+    varchar attender_name
+    varchar attender_relation
+    varchar attender_phone
+    varchar payer_type &quot;CASH, TPA, INSURANCE, CORPORATE&quot;
+    bigint payer_id FK
+    varchar policy_no
+    varchar member_id
+    decimal co_pay_pct
+    date expected_discharge
+    varchar status &quot;ADMITTED, DISCHARGE_INITIATED, DISCHARGED&quot;
+    bigint final_bill_id FK
+  }
+  BED_STAYS {
+    bigint id PK
+    bigint admission_id FK
+    bigint bed_id FK
+    varchar category
+    datetime from_at
+    datetime to_at
+    varchar reason &quot;ADMIT, TRANSFER&quot;
+    bigint by_user FK
+  }
+  IP_CHARGES {
+    bigint id PK
+    bigint admission_id FK
+    datetime at
+    date business_date
+    varchar charge_group &quot;BED, NURSING, DOCTOR, PHARMACY, LAB, SERVICE&quot;
+    bigint tariff_id FK
+    bigint item_id FK
+    bigint batch_id FK
+    varchar description
+    decimal qty
+    decimal rate
+    decimal amount
+    boolean non_payable
+    varchar source &quot;AUTO_BED, INDENT, LAB, MANUAL&quot;
+    bigint order_item_id FK
+    bigint posted_by FK
+    boolean reversed
+    bigint bill_id FK &quot;interim / final&quot;
+  }
+  IP_INDENTS {
+    bigint id PK
+    varchar indent_no UK
+    bigint admission_id FK
+    bigint bed_id FK
+    varchar priority
+    datetime raised_at
+    bigint raised_by FK &quot;nurse&quot;
+    varchar status &quot;RAISED, ISSUED, PARTIAL, RETURNED&quot;
+    datetime issued_at
+    bigint issued_by FK &quot;pharmacy&quot;
+  }
+  IP_INDENT_ITEMS {
+    bigint id PK
+    bigint indent_id FK
+    bigint item_id FK
+    decimal qty_requested
+    decimal qty_issued
+    decimal qty_returned
+  }
+  IP_INDENT_ISSUES {
+    bigint id PK
+    bigint indent_item_id FK
+    bigint batch_id FK
+    decimal qty
+    bigint movement_id FK
+    bigint ip_charge_id FK
+  }
+  CLINICAL_NOTES {
+    bigint id PK
+    bigint admission_id FK
+    varchar kind &quot;ROUND, NURSING, VITALS&quot;
+    text text
+    json vitals
+    bigint by_user FK
+    datetime at
+  }
+  CLAIMS {
+    bigint id PK
+    bigint admission_id FK
+    bigint payer_id FK
+    varchar preauth_no
+    decimal preauth_amount
+    varchar preauth_status
+    decimal claimed_amount
+    decimal approved_amount
+    varchar claim_status &quot;SUBMITTED, QUERY, APPROVED, SETTLED, REJECTED&quot;
+    datetime settled_at
+  }
+  DISCHARGES {
+    bigint admission_id PK, FK
+    datetime initiated_at
+    bigint initiated_by FK
+    varchar discharge_type &quot;NORMAL, LAMA, REFERRED, DEATH&quot;
+    datetime expected_at
+    boolean pharmacy_cleared
+    boolean nursing_cleared
+    boolean billing_cleared
+    datetime discharged_at
+    bigint discharged_by FK
+  }
+
+  PATIENTS ||--o{ ADMISSIONS : &quot;admitted&quot;
+  OP_VISITS |o--o| ADMISSIONS : &quot;from OP&quot;
+  ADMISSIONS ||--|{ BED_STAYS : &quot;beds&quot;
+  BEDS ||--o{ BED_STAYS : &quot;used&quot;
+  ADMISSIONS ||--o{ IP_CHARGES : &quot;running charges&quot;
+  ADMISSIONS ||--o{ IP_INDENTS : &quot;ward medicines&quot;
+  IP_INDENTS ||--|{ IP_INDENT_ITEMS : &quot;lines&quot;
+  IP_INDENT_ITEMS ||--o{ IP_INDENT_ISSUES : &quot;issued batches&quot;
+  IP_INDENT_ISSUES ||--|| STOCK_MOVEMENTS : &quot;stock out&quot;
+  IP_INDENT_ISSUES ||--|| IP_CHARGES : &quot;charged&quot;
+  ADMISSIONS ||--o{ CLINICAL_NOTES : &quot;rounds and notes&quot;
+  ADMISSIONS ||--o| CLAIMS : &quot;insurance&quot;
+  PAYERS ||--o{ CLAIMS : &quot;pays&quot;
+  ADMISSIONS ||--o| DISCHARGES : &quot;discharge&quot;
+  ADMISSIONS ||--o{ ORDERS : &quot;ward lab and services&quot;
+  ADMISSIONS ||--o{ BILLS : &quot;interim and final&quot;
+  ADMISSIONS ||--o{ PAYMENTS : &quot;deposits&quot;</pre></div>
+<p>The interim and final bills are <code>bills</code> rows (<code>IP_INTERIM</code>, <code>IP_FINAL</code>). Each <code>ip_charges</code> row points to the bill that included it, so nothing is billed twice.</p>
+<h2>9. Packages + MRD (Phase 9)</h2>
+<div class="dia"><pre class="mermaid">erDiagram
+  PACKAGES {
+    bigint id PK
+    varchar code UK
+    varchar name
+    decimal price
+    int validity_days
+    decimal medicine_allowance
+    text exclusions
+    boolean active
+  }
+  PACKAGE_ITEMS {
+    bigint package_id PK, FK
+    bigint tariff_id PK, FK
+    decimal qty_included
+  }
+  PATIENT_PACKAGES {
+    bigint id PK
+    bigint package_id FK
+    bigint patient_id FK
+    bigint admission_id FK
+    bigint bill_id FK &quot;package bill&quot;
+    datetime start_at
+    datetime valid_until
+    varchar status &quot;ACTIVE, SETTLED, EXPIRED&quot;
+    decimal extras_amount
+    datetime settled_at
+    bigint settled_by FK
+  }
+  PACKAGE_USAGE {
+    bigint id PK
+    bigint patient_package_id FK
+    bigint tariff_id FK
+    bigint bill_item_id FK &quot;billed at 0&quot;
+    decimal qty
+    datetime used_at
+  }
+  MEDICAL_RECORDS {
+    bigint id PK
+    varchar mrd_no UK
+    bigint patient_id FK
+    varchar episode_type &quot;IP, OP, DAY_CARE&quot;
+    bigint admission_id FK
+    bigint op_visit_id FK
+    text diagnosis
+    varchar status &quot;OPEN, CODED, FILED&quot;
+    varchar rack_location
+    bigint coded_by FK
+    datetime coded_at
+  }
+  RECORD_CODES {
+    bigint id PK
+    bigint record_id FK
+    varchar code_system &quot;ICD10, PROCEDURE&quot;
+    varchar code
+    varchar description
+    boolean primary_code
+  }
+  RECORD_DOCUMENTS {
+    bigint record_id PK, FK
+    bigint file_id PK, FK
+    varchar doc_type
+  }
+  DISCHARGE_TEMPLATES {
+    bigint id PK
+    varchar name
+    json sections &quot;NABH AAC.14 sections&quot;
+    boolean active
+  }
+  DISCHARGE_SUMMARIES {
+    bigint id PK
+    bigint record_id FK
+    bigint admission_id FK
+    bigint template_id FK
+    json sections
+    varchar status &quot;DRAFT, REVIEWED, FINAL&quot;
+    bigint prepared_by FK
+    datetime prepared_at
+    bigint reviewed_by FK
+    datetime reviewed_at
+    datetime finalized_at
+    int print_count
+  }
+  MRD_RETRIEVALS {
+    bigint id PK
+    bigint record_id FK
+    bigint requested_by FK
+    varchar reason
+    datetime requested_at
+    bigint issued_by FK
+    datetime issued_at
+    datetime returned_at
+    varchar status &quot;REQUESTED, ISSUED, RETURNED&quot;
+  }
+
+  PACKAGES ||--|{ PACKAGE_ITEMS : &quot;includes&quot;
+  TARIFF ||--o{ PACKAGE_ITEMS : &quot;service&quot;
+  PACKAGES ||--o{ PATIENT_PACKAGES : &quot;sold&quot;
+  PATIENTS ||--o{ PATIENT_PACKAGES : &quot;buys&quot;
+  PATIENT_PACKAGES ||--o{ PACKAGE_USAGE : &quot;used&quot;
+  BILL_ITEMS ||--o| PACKAGE_USAGE : &quot;billed at 0&quot;
+  PATIENTS ||--o{ MEDICAL_RECORDS : &quot;records&quot;
+  ADMISSIONS ||--o| MEDICAL_RECORDS : &quot;episode&quot;
+  MEDICAL_RECORDS ||--o{ RECORD_CODES : &quot;ICD-10&quot;
+  MEDICAL_RECORDS ||--o{ RECORD_DOCUMENTS : &quot;documents&quot;
+  FILES ||--o{ RECORD_DOCUMENTS : &quot;file&quot;
+  MEDICAL_RECORDS ||--o| DISCHARGE_SUMMARIES : &quot;summary&quot;
+  DISCHARGE_TEMPLATES ||--o{ DISCHARGE_SUMMARIES : &quot;template&quot;
+  MEDICAL_RECORDS ||--o{ MRD_RETRIEVALS : &quot;borrowed&quot;</pre></div>
+<h2>10. Reports (Phase 10)</h2>
+<p>Reports add <strong>no tables</strong>. They only read the tables above. If a report becomes slow, add a read-only copy of the database or a summary table, never a second source of truth.</p>
+<h2>All tables by module</h2>
+<table><thead><tr><th>Module</th><th>Tables</th><th>Count</th></tr></thead><tbody><tr><td>Platform</td><td>roles, permissions, role_permissions, users, workstations, workstation_roles, allowed_networks, login_sessions, audit_logs, settings, number_sequences, business_days, files, notifications, notification_reads, message_outbox</td><td>16</td></tr><tr><td>Patient</td><td>patients</td><td>1</td></tr><tr><td>Masters</td><td>departments, doctors, doctor_schedules, referral_doctors, items, suppliers, stock_locations, tariff, tariff_history, lab_tests, lab_parameters, lab_test_kits, wards, beds, payers</td><td>15</td></tr><tr><td>Common boxes</td><td>orders, order_items, bills, bill_items, payments, shifts, shift_denominations, day_closings, day_closing_modes, stock_movements, stock_balances, approval_requests</td><td>12</td></tr><tr><td>Store</td><td>batches, grns, grn_items, grn_history, stock_requests, stock_request_items, stock_transfers, stock_transfer_items, stock_counts, stock_count_items, stock_adjustments</td><td>11</td></tr><tr><td>Pharmacy</td><td>pharmacy_returns, pharmacy_return_items, bill_cancellations</td><td>3</td></tr><tr><td>OP</td><td>op_visits, op_vitals, consultations, consultation_addenda</td><td>4</td></tr><tr><td>Lab + Services</td><td>lab_visits, lab_samples, lab_sample_orders, lab_results, lab_reports, lab_deliveries, lab_open_packs, service_work</td><td>8</td></tr><tr><td>IP</td><td>admissions, bed_stays, ip_charges, ip_indents, ip_indent_items, ip_indent_issues, clinical_notes, claims, discharges</td><td>9</td></tr><tr><td>Packages + MRD</td><td>packages, package_items, patient_packages, package_usage, medical_records, record_codes, record_documents, discharge_templates, discharge_summaries, mrd_retrievals</td><td>10</td></tr><tr><td><strong>Total</strong></td><td></td><td><strong>89</strong></td></tr></tbody></table>
+<h2>Where each prototype file goes</h2>
+<table><thead><tr><th>Prototype <code>data/*.json</code></th><th>Production table</th></tr></thead><tbody><tr><td>users, roles</td><td>users, roles, permissions, role_permissions</td></tr><tr><td>audit-logs</td><td>audit_logs</td></tr><tr><td>settings, pharmacy-settings, hospital-settings, clinical-settings</td><td>settings (+ workstations, payers, discharge_templates from inside them)</td></tr><tr><td>notifications</td><td>notifications, notification_reads</td></tr><tr><td>messages</td><td>message_outbox</td></tr><tr><td>attachments</td><td>files</td></tr><tr><td>patients</td><td>patients</td></tr><tr><td>departments, doctors, referral-doctors</td><td>departments, doctors, doctor_schedules, referral_doctors</td></tr><tr><td>medicines, medicine-categories, lab-kits</td><td>items</td></tr><tr><td>batches, lab-lots</td><td>batches</td></tr><tr><td>suppliers, stock-locations</td><td>suppliers, stock_locations</td></tr><tr><td>service-tariff, hospital-services</td><td>tariff, tariff_history, lab_tests, lab_parameters, lab_test_kits</td></tr><tr><td>wards, beds</td><td>wards, beds</td></tr><tr><td>service-orders</td><td>orders, order_items (+ lab_results, service_work)</td></tr><tr><td>pharmacy-bills, pharmacy-bill-items, op-bills, hospital-bills, ip-bills, ip-interim-bills</td><td>bills, bill_items</td></tr><tr><td>payment-transactions, hospital-receipts</td><td>payments</td></tr><tr><td>shifts</td><td>shifts, shift_denominations</td></tr><tr><td>daily-closings, daily-closing-payments, hospital-closings</td><td>day_closings, day_closing_modes</td></tr><tr><td>stock-movements, lab-kit-movements</td><td>stock_movements (+ stock_balances)</td></tr><tr><td>discount-requests, hospital-requests</td><td>approval_requests</td></tr><tr><td>grns</td><td>grns, grn_items, grn_history</td></tr><tr><td>stock-requests, lab-indents</td><td>stock_requests, stock_request_items</td></tr><tr><td>stock-transfers</td><td>stock_transfers, stock_transfer_items</td></tr><tr><td>stock-counts, lab-kit-counts</td><td>stock_counts, stock_count_items</td></tr><tr><td>adjustments</td><td>stock_adjustments</td></tr><tr><td>pharmacy-returns, pharmacy-return-items</td><td>pharmacy_returns, pharmacy_return_items</td></tr><tr><td>bill-cancellations</td><td>bill_cancellations</td></tr><tr><td>lab-open-packs</td><td>lab_open_packs</td></tr><tr><td>op-visits</td><td>op_visits, op_vitals, consultations, consultation_addenda</td></tr><tr><td>lab-visits</td><td>lab_visits, lab_samples, lab_sample_orders, lab_reports, lab_deliveries</td></tr><tr><td>ip-admissions</td><td>admissions, clinical_notes, claims, discharges</td></tr><tr><td>ip-bed-stays</td><td>bed_stays</td></tr><tr><td>ip-charges</td><td>ip_charges</td></tr><tr><td>ip-indents</td><td>ip_indents, ip_indent_items, ip_indent_issues</td></tr><tr><td>packages, patient-packages</td><td>packages, package_items, patient_packages, package_usage</td></tr><tr><td>medical-records, mrd-retrievals, discharge-summaries</td><td>medical_records, record_codes, record_documents, mrd_retrievals, discharge_summaries</td></tr></tbody></table>
+<p>The prototype is about 70% complete, so treat this as the starting design: confirm each module&#x27;s tables in its Planning step before building it, and add columns through Flyway as needed.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({startOnLoad:true,theme:'neutral',er:{useMaxWidth:false}});</script>
+</body></html>

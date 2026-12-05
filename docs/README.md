@@ -15,6 +15,13 @@ Everything about the system, in one place. The demo itself is the reference: eac
 | 07–14 | Services, Hospital billing, Discounts, Packages, MRD, Shifts, Dashboard, Users | feature_d + feature_s | Main [README](../README.md) (BRD alignment table) |
 | — | Look and feel for every screen | feature_d | [Design system](DESIGN_SYSTEM.md) |
 
+## Building the real system
+
+| Document | What it is |
+|---|---|
+| [Development roadmap (PDF)](DEVELOPMENT_ROADMAP.pdf) | Phases 1–10 as flowcharts: who builds what, in which order, and when each phase is done |
+| [ER diagram](ER_DIAGRAM.md) · [HTML](ER_DIAGRAM.html) · [PDF](ER_DIAGRAM.pdf) | Production database design (Spring Boot + MySQL 8): 89 tables by module, and where each prototype JSON file goes |
+
 ## Tests
 
 [tests/README.md](../tests/README.md) — automated tests that run inside the demo in the browser:
