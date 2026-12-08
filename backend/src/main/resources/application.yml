@@ -1,0 +1,63 @@
+# Nallam HMS backend settings.
+# Every value that differs per machine comes from an environment variable; the default after ':' is for a
+# developer laptop only (see backend/README.md). Production sets every HMS_* variable - never commit real passwords.
+
+server:
+  port: ${HMS_PORT:8080}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: nallam-hms
+  datasource:
+    url: ${HMS_DB_URL:jdbc:mysql://localhost:3306/nallam_hms?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
+    username: ${HMS_DB_USERNAME:hms}
+    password: ${HMS_DB_PASSWORD:hms_local}
+    hikari:
+      maximum-pool-size: ${HMS_DB_POOL_SIZE:10}
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # Flyway owns the schema; Hibernate only checks the entities match it
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: always
+    time-zone: UTC
+  mvc:
+    problemdetails:
+      enabled: false              # our own error body (common.api.ApiErrorResponse) is used instead
+
+hms:
+  name: Nallam HMS
+  business-time-zone: Asia/Kolkata
+  cors:
+    allowed-origins: ${HMS_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+  level:
+    root: INFO
+    org.flywaydb: INFO

@@ -1,0 +1,6 @@
+.badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 3px; font-size: 12px; font-weight: 600; }
+.neutral { background: var(--h-head); color: var(--h-ink-2); }
+.success { background: var(--h-green-50); color: var(--h-green); }
+.warning { background: var(--h-amber-50); color: var(--h-amber); }
+.danger { background: var(--h-red-50); color: var(--h-red); }
+.info { background: var(--h-blue-50); color: var(--h-blue); }

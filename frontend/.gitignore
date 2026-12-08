@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+.env.local
+.env.*.local
+*.log
+
+# The root .gitignore ignores .env.* - keep the example file
+!.env.example

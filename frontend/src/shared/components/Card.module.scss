@@ -1,0 +1,8 @@
+.card { background: var(--h-surface); border: 1px solid var(--h-line); border-radius: var(--radius); }
+.head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 40px; padding: 9px 14px; background: var(--h-head);
+  border-bottom: 1px solid var(--h-line); border-radius: var(--radius) var(--radius) 0 0;
+}
+.title { font-size: 13px; font-weight: 600; }
+.body { padding: 14px; }

@@ -2,6 +2,37 @@
 
 Two people (each with their own Claude Code chat) build modules in parallel. These rules keep the work from colliding.
 
+## Production app (from 8 Dec 2026)
+
+Owners per task are listed in [docs/production/PROJECT_TRACKER.md](docs/production/PROJECT_TRACKER.md). Code rules are in [docs/production/ARCHITECTURE.md](docs/production/ARCHITECTURE.md).
+
+**Branches**
+
+| Branch | Holds | Who writes to it |
+|---|---|---|
+| `main` | The prototype and released phases | Merged from `develop` only when a phase passes its check |
+| `develop` | Integration of finished tasks | Pull requests only, reviewed by the other developer |
+| `feature/<initials>-<task>` (e.g. `feature/DS-login`, `feature/SJ-roles`) | One tracker task | The task owner |
+
+**Every day**
+
+1. Before you start, pull the latest work and branch from it: `git checkout develop && git pull origin develop && git checkout -b feature/<initials>-<task>`.
+2. Before you push, run the checks (README step 6), then `git pull origin develop` and fix any conflicts.
+3. Push your branch, open a pull request to `develop`, and move the tracker row to *Ready for QA*.
+4. The other developer runs it, reviews it and merges it.
+
+**Rules that keep two people from colliding**
+
+- New database tables only through a new Flyway file `V<n>__<what>.sql`. Never edit one that has been merged. If you both pick the same `<n>`, whoever merges second renumbers.
+- Modules share data only through the common boxes (Patient, Order, Bill / Payment, Stock record, Approval). After Phase 4, box tables get new columns only; nothing is renamed or removed.
+- Every API checks permission on the server (`@PreAuthorize`). Every form check is repeated on the server.
+- No secrets in Git. Laptop values come from environment variables or `frontend/.env.local`.
+- Do not change the prototype files (`index.html`, `assets/`, `data/`, `tools/`) in production work.
+
+## Prototype (before 8 Dec 2026)
+
+The sections below describe how the prototype was built. They stay for reference.
+
 ## Who owns what
 
 | Area | Owner | Branch |

@@ -1,0 +1,3 @@
+# Windows script needs CRLF; everything else follows the repository's LF rule
+*.cmd text eol=crlf
+mvnw text eol=lf

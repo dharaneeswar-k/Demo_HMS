@@ -1,0 +1,18 @@
+.btn {
+  height: var(--control-h); padding: 0 14px; border-radius: var(--radius); border: 1px solid transparent;
+  font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  &:disabled { opacity: .6; cursor: not-allowed; }
+}
+.primary {
+  background: var(--h-brand); border-color: var(--h-brand); color: var(--h-on-brand);
+  &:hover:not(:disabled) { background: var(--h-brand-2); border-color: var(--h-brand-2); }
+}
+.secondary {
+  background: var(--h-surface); border-color: var(--h-line); color: var(--h-ink);
+  &:hover:not(:disabled) { background: var(--h-hover); }
+}
+.ghost {
+  background: transparent; color: var(--h-ink-2);
+  &:hover:not(:disabled) { background: var(--h-head); color: var(--h-ink); }
+}
+.danger { background: var(--h-red); border-color: var(--h-red); color: #fff; }

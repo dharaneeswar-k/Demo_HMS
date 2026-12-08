@@ -2,6 +2,89 @@
 
 A frontend-only, fully interactive prototype for **Nallam Hospital, Hosur, Tamil Nadu**. Built with HTML5, CSS3 and vanilla ES modules — no framework, no backend. All records are **fictional demonstration data**.
 
+> **Two parts live in this repository.**
+> - The **prototype** (this page from "Run it" down): `index.html`, `assets/`, `data/`, `tools/`. It is the reference for every business rule, and production work does not change it.
+> - The **production app**: `backend/` (Spring Boot + MySQL) and `frontend/` (React). Setup is below.
+>
+> Architecture and decisions: [docs/production/ARCHITECTURE.md](docs/production/ARCHITECTURE.md). Plan and status: [docs/production/PROJECT_TRACKER.md](docs/production/PROJECT_TRACKER.md).
+
+## Production app setup (both developers)
+
+Both laptops use the same steps. Commands are shown for **Windows PowerShell**; on macOS / Linux use `./mvnw` instead of `.\mvnw.cmd`.
+
+### 1. Install once
+
+| Tool | Version | Check |
+|---|---|---|
+| JDK | **21** (Temurin or Microsoft Build of OpenJDK) | `java -version` → `21.x` |
+| MySQL Server | **8.0** (MySQL Installer on Windows; remember the root password) | `mysql --version` |
+| Node.js | **22 LTS** (22.12 or newer) | `node -v` → `v22.x` |
+| Git | any recent | `git --version` |
+
+Maven is not needed: the project brings its own copy (`mvnw`).
+
+### 2. Get the code
+
+```powershell
+git clone https://github.com/dharaneeswar-k/Demo_HMS.git
+cd Demo_HMS
+git checkout develop
+```
+
+### 3. Create the databases (once per laptop)
+
+```powershell
+Get-Content backend/db/create-local-databases.sql | mysql -u root -p
+```
+
+On macOS / Linux, or in Command Prompt: `mysql -u root -p < backend/db/create-local-databases.sql`
+
+This creates `nallam_hms` (for running the app) and `nallam_hms_test` (wiped by every test run). It also creates the MySQL user `hms` with password `hms_local`; that login is for laptops only. Running it again is safe.
+
+### 4. Start the backend (terminal 1)
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+The first run downloads Maven and the libraries, which takes a few minutes. When it prints `Started HmsApplication`, Flyway has built the tables. Check http://localhost:8080/api/v1/health: it should show `"status":"UP"`.
+
+### 5. Start the frontend (terminal 2)
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173. The **System status** page should show **Server: Working** and **Database: Connected**, along with the MySQL version and schema version 1.
+
+### 6. Run the checks before every push
+
+```powershell
+cd backend;  .\mvnw.cmd verify
+cd ..\frontend;  npm run lint;  npm test;  npm run build
+```
+
+### When something goes wrong
+
+| What you see | Fix |
+|---|---|
+| Backend: `Access denied for user 'hms'` | Step 3 was not run, or MySQL is a different instance. Run step 3 again. |
+| Backend: `Communications link failure` | MySQL is not running. Start the **MySQL80** service (Windows Services) and try again. |
+| Backend: `Port 8080 was already in use` | Close the other program, or set `$env:HMS_PORT=8081` and `VITE_API_PROXY_TARGET=http://localhost:8081` in `frontend/.env.local` |
+| Frontend: "Server not reachable" | The backend is not running (step 4). |
+| Frontend: "Database: Not connected" | The backend is running but MySQL is stopped. |
+| Flyway `Validate failed: checksum mismatch` | Someone changed a migration that had already run. Put the file back as it was, and add a new `V<n>` file instead. |
+
+Backend and frontend details: [backend/README.md](backend/README.md) · [frontend/README.md](frontend/README.md).
+
+---
+
+# Prototype
+
+
 ## Run it
 
 Browsers block `fetch()` of local JSON files when `index.html` is opened straight from disk, so serve the folder over HTTP. The bundled server sends no-cache headers so edits always show up:

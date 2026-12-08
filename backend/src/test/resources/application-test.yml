@@ -1,0 +1,16 @@
+# Tests run against a real MySQL 8 database (nallam_hms_test), because the migrations use MySQL syntax.
+# Flyway cleans and rebuilds it at the start of each test run.
+spring:
+  datasource:
+    url: ${HMS_TEST_DB_URL:jdbc:mysql://localhost:3306/nallam_hms_test?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
+    username: ${HMS_DB_USERNAME:hms}
+    password: ${HMS_DB_PASSWORD:hms_local}
+  flyway:
+    clean-disabled: false
+
+logging:
+  level:
+    root: WARN
+    com.nallam.hms: INFO
+    # the "boom" error test logs a stack trace on purpose; keep the test output readable
+    com.nallam.hms.common.exception.GlobalExceptionHandler: OFF

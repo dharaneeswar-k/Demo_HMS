@@ -1,0 +1,19 @@
+// Page-wide basics: font, sizes, focus ring. Dense but readable (13 px body, 32 px controls).
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--h-ink);
+  background: var(--h-bg);
+  font-variant-numeric: tabular-nums;
+}
+h1, h2, h3, h4 { color: var(--h-title); margin: 0; letter-spacing: -.005em; }
+a { color: var(--h-brand); }
+::selection { background: var(--h-sel); }
+:focus-visible { outline: 2px solid var(--h-brand); outline-offset: 1px; }
+.muted { color: var(--h-ink-3); }
+code { background: var(--h-head); border-radius: 3px; padding: 0 4px; }
+@media print { html[data-theme='dark'] { color-scheme: light; } }

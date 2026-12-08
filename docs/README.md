@@ -2,6 +2,15 @@
 
 Everything about the system, in one place. The demo itself is the reference: each document describes what the demo does, and marks what production must add.
 
+## Production app (Spring Boot + React)
+
+| Document | What it covers |
+|---|---|
+| [Architecture and decisions](production/ARCHITECTURE.md) | Tech choices with their sources, structure, API / error rules, security, database rules, what production adds over the demo, open questions |
+| [Project tracker](production/PROJECT_TRACKER.md) ([CSV for Google Sheets](production/project-tracker.csv)) | Phase 1–4 tasks, owners, dependencies, dates, statuses |
+| [Setup for both developers](../README.md#production-app-setup-both-developers) | Install, databases, run, test, troubleshooting |
+| [Backend](../backend/README.md) · [Frontend](../frontend/README.md) | Commands, settings, where code goes |
+
 ## By module (BRD numbering)
 
 | # | Module | Built by | Document |
