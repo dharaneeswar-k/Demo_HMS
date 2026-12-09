@@ -46,6 +46,11 @@ public class GlobalExceptionHandler {
         return errors.entity(HttpStatus.CONFLICT, ex.getCode(), ex.getMessage(), List.of(), req);
     }
 
+    @ExceptionHandler(UnauthenticatedException.class)
+    ResponseEntity<ApiErrorResponse> unauthenticated(UnauthenticatedException ex, HttpServletRequest req) {
+        return errors.entity(HttpStatus.UNAUTHORIZED, ex.getCode(), ex.getMessage(), List.of(), req);
+    }
+
     @ExceptionHandler(NotFoundException.class)
     ResponseEntity<ApiErrorResponse> notFound(NotFoundException ex, HttpServletRequest req) {
         return errors.entity(HttpStatus.NOT_FOUND, ErrorCodes.NOT_FOUND, ex.getMessage(), List.of(), req);

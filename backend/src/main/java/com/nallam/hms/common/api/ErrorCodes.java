@@ -16,6 +16,14 @@ public final class ErrorCodes {
     public static final String STALE_DATA = "STALE_DATA";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
+    // Sign-in (P1-01). All are HTTP 401 except the password rules (409).
+    public static final String LOGIN_FAILED = "LOGIN_FAILED";
+    public static final String ACCOUNT_LOCKED = "ACCOUNT_LOCKED";
+    public static final String ACCOUNT_INACTIVE = "ACCOUNT_INACTIVE";
+    public static final String SESSION_EXPIRED = "SESSION_EXPIRED";
+    public static final String PASSWORD_RULES = "PASSWORD_RULES";
+    public static final String PASSWORD_WRONG = "PASSWORD_WRONG";
+
     private ErrorCodes() {
     }
 }

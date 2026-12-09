@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.startsWith;
 
 import com.nallam.hms.support.IntegrationTest;
 
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
@@ -17,6 +18,9 @@ class HealthControllerTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    Flyway flyway;
 
     @Test
     void healthIsPublicAndReportsDatabaseAndSchema() throws Exception {
@@ -31,7 +35,8 @@ class HealthControllerTest {
                 .andExpect(jsonPath("$.data.database.status").value("UP"))
                 .andExpect(jsonPath("$.data.database.product").value("MySQL"))
                 .andExpect(jsonPath("$.data.database.version", startsWith("8.")))
-                .andExpect(jsonPath("$.data.database.schemaVersion").value("1"))
+                .andExpect(jsonPath("$.data.database.schemaVersion")
+                        .value(flyway.info().current().getVersion().getVersion()))
                 .andExpect(jsonPath("$.data.database.baseline").value("Project setup (Phase 1, Day 2)"))
                 .andExpect(jsonPath("$.error").doesNotExist());
     }

@@ -50,6 +50,24 @@ export const notFutureDate = (label = 'Date', today = new Date()) => (v) => {
   return d > t ? `${label} cannot be in the future` : undefined;
 };
 
+/**
+ * New password rules - the same as the server's PasswordPolicy: 8-64 characters, a letter and a number, and not the
+ * username. `getUsername` is called at check time so a form can pass the signed-in user's name.
+ */
+export const passwordRules = (getUsername = () => '') => (v) => {
+  if (isEmpty(v)) return undefined;
+  const p = String(v);
+  if (p.length < 8 || p.length > 64) return 'Use 8 to 64 characters';
+  if (!/\p{L}/u.test(p) || !/\d/.test(p)) return 'Include at least one letter and one number';
+  const name = String(getUsername() || '').toLowerCase();
+  if (name && p.toLowerCase().includes(name)) return 'Do not include your username';
+  return undefined;
+};
+
+/** The value must equal another field of the same form (e.g. "Confirm new password"). */
+export const sameAs = (field, message = 'The two entries do not match') => (v, formValues) =>
+  isEmpty(v) || v === formValues?.[field] ? undefined : message;
+
 /** Runs rules in order and returns the first message. React Hook Form treats a string as the error. */
 export const rules = (...checks) => (value, formValues) => {
   for (const check of checks) {

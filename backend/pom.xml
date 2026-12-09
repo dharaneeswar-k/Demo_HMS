@@ -85,6 +85,12 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <!-- "./mvnw spring-boot:run" is for laptops: use the local profile (demo accounts). The jar does not. -->
+          <profiles>
+            <profile>local</profile>
+          </profiles>
+        </configuration>
         <executions>
           <execution>
             <goals>

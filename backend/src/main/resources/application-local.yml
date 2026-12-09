@@ -1,0 +1,7 @@
+# Developer laptops only. "./mvnw spring-boot:run" uses this profile (see pom.xml).
+# Creates the prototype's 13 accounts (owner, admin, reception, pharmacy, ...) on an empty database,
+# all with the password below. Never use this profile on a real server.
+hms:
+  demo-accounts:
+    enabled: true
+    password: ${HMS_DEMO_PASSWORD:demo1234}

@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Flyway V1 ran, the table follows the conventions, and BaseEntity's audit columns are filled automatically. */
+/** All Flyway migrations ran, the table follows the conventions, and BaseEntity's audit columns are filled automatically. */
 @IntegrationTest
 class MigrationAndPersistenceTest {
 
@@ -29,8 +29,13 @@ class MigrationAndPersistenceTest {
     SystemInfoRepository repo;
 
     @Test
-    void baselineMigrationApplied() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("1");
+    void allMigrationsApplied() {
+        // every file in db/migration ran, in order, and none is waiting or failed
+        java.io.File[] files = new java.io.File("src/main/resources/db/migration")
+                .listFiles((dir, name) -> name.matches("V\\d+__.+\\.sql"));
+        assertThat(files).isNotEmpty();
+        assertThat(flyway.info().applied()).hasSize(files.length);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo(String.valueOf(files.length));
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(repo.findByKey("schema.baseline")).isPresent();
         assertThat(repo.findByKey("storage.time_zone")).get().extracting(SystemInfo::getValue).isEqualTo("UTC");

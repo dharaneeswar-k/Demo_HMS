@@ -45,6 +45,17 @@ hms:
   business-time-zone: Asia/Kolkata
   cors:
     allowed-origins: ${HMS_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  auth:                                         # sign-in rules (P1-01); values pending client sign-off (O-05)
+    idle-timeout: ${HMS_AUTH_IDLE_TIMEOUT:PT15M}
+    max-session-length: ${HMS_AUTH_MAX_SESSION:PT12H}
+    max-failed-attempts: ${HMS_AUTH_MAX_FAILED:5}
+    lock-duration: ${HMS_AUTH_LOCK_DURATION:PT15M}
+    touch-interval: PT1M
+  demo-accounts:
+    enabled: false                              # only the local profile turns this on
+  bootstrap:
+    admin-username: ${HMS_BOOTSTRAP_ADMIN_USERNAME:superadmin}
+    admin-password: ${HMS_BOOTSTRAP_ADMIN_PASSWORD:}   # first start of a real server only; then remove it
 
 management:
   endpoints:

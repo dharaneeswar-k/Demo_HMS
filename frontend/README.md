@@ -33,3 +33,6 @@ See [ARCHITECTURE.md §6](../docs/production/ARCHITECTURE.md) for the full layou
 - **Forms:** use `useForm()` with rules from `src/shared/validation/validators.js`. Show server field errors with `fieldErrors(error)` → `setError`.
 - **Styles:** each component gets its own `Component.module.scss`. Colours come only from the CSS variables in `src/styles/_tokens.scss`.
 - **Errors:** every failed call arrives as `{ status, code, message, details, requestId }`. Show `message`, and `requestId` as "Reference".
+- **Signed-in user:** `useSelector(selectCurrentUser)`; check a permission with `hasPermission(user, 'patient.register')` or `useSelector(selectCan('patient.register'))`. This only decides what to show; the server checks again.
+- **Sign-in handling** lives in `src/modules/auth`. `baseApi` adds `Authorization: Bearer <token>` to every call, and any 401 signs the screen out with the server's reason. `RequireAuth` guards every page except `/login`. The screen signs out after the server's idle time with no mouse or keyboard activity.
+- **Tests:** `renderApp(url, { user: OWNER })` starts signed in; `mockApi({ 'GET /health': [200, body] })` fakes the backend. Tests render in StrictMode like the real app.

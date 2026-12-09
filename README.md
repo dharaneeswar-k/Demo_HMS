@@ -58,7 +58,9 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. The **System status** page should show **Server: Working** and **Database: Connected**, along with the MySQL version and schema version 1.
+Open http://localhost:5173 and sign in. On a laptop the backend creates the prototype's accounts the first time it starts (same usernames as the prototype: `owner`, `admin`, `reception`, `pharmacy`, `store`, `lab`, `doctor`, `nurse`, `billing`…), all with the password **`demo1234`**. The **System status** page should show **Server: Working** and **Database: Connected**, along with the MySQL version and the schema version (3 after Day 3). Sign in as `owner` to see **Roles**.
+
+> The demo accounts exist only because `./mvnw spring-boot:run` uses the `local` profile. A real server never gets them: it creates one Super Admin from `HMS_BOOTSTRAP_ADMIN_PASSWORD`, who must change that password at first sign-in.
 
 ### 6. Run the checks before every push
 
@@ -76,6 +78,8 @@ cd ..\frontend;  npm run lint;  npm test;  npm run build
 | Backend: `Port 8080 was already in use` | Close the other program, or set `$env:HMS_PORT=8081` and `VITE_API_PROXY_TARGET=http://localhost:8081` in `frontend/.env.local` |
 | Frontend: "Server not reachable" | The backend is not running (step 4). |
 | Frontend: "Database: Not connected" | The backend is running but MySQL is stopped. |
+| Sign-in: "Wrong username or password" for `owner` / `demo1234` | The accounts are created only on an **empty** database by `./mvnw spring-boot:run` (local profile). If you ran the jar first, run `spring-boot:run` once on a fresh database. |
+| Sign-in: "locked until …" | 5 wrong passwords lock an account for 15 minutes. On a laptop: `UPDATE nallam_hms.user_credentials SET failed_attempts = 0, locked_until = NULL;` |
 | Flyway `Validate failed: checksum mismatch` | Someone changed a migration that had already run. Put the file back as it was, and add a new `V<n>` file instead. |
 
 Backend and frontend details: [backend/README.md](backend/README.md) · [frontend/README.md](frontend/README.md).

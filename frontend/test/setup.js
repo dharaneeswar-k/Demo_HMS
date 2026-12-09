@@ -6,5 +6,6 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   document.documentElement.removeAttribute('data-theme');
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }
+  vi.useRealTimers();
 });

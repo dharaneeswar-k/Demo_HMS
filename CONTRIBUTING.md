@@ -25,7 +25,8 @@ Owners per task are listed in [docs/production/PROJECT_TRACKER.md](docs/producti
 
 - New database tables only through a new Flyway file `V<n>__<what>.sql`. Never edit one that has been merged. If you both pick the same `<n>`, whoever merges second renumbers.
 - Modules share data only through the common boxes (Patient, Order, Bill / Payment, Stock record, Approval). After Phase 4, box tables get new columns only; nothing is renamed or removed.
-- Every API checks permission on the server (`@PreAuthorize`). Every form check is repeated on the server.
+- Every API checks permission on the server (`@PreAuthorize`; the build fails without it). Every form check is repeated on the server.
+- Use the other person's module only through its `service` package (e.g. `AccessService`), never its repositories or entities (the build fails otherwise).
 - No secrets in Git. Laptop values come from environment variables or `frontend/.env.local`.
 - Do not change the prototype files (`index.html`, `assets/`, `data/`, `tools/`) in production work.
 

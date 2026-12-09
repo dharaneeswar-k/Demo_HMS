@@ -28,7 +28,7 @@ When this document and a module specification disagree on a business rule, the *
 | D-07 | Success body | `{ "data": …, "meta": { … } }`; `meta` only when there is something to say (paging, totals) | One shape for every screen |
 | D-08 | Error body | `{ "error": { "code", "message", "details": [{field, message}], "path", "timestamp", "requestId" } }`; 400 validation · 401 not signed in · 403 permission · 404 · 409 business rule · 500 | Lab spec §25 (`code` + `message`), extended with field details and a request id for support calls |
 | D-09 | Security | Spring Security, **stateless**, every API needs sign-in except `/api/v1/health`; permission checked **on the server for every call** with `@PreAuthorize("hasAuthority('<perm>')")` using the prototype's permission codes; BCrypt (cost 12) | Lab spec §30 ("the UI hiding a button is not security"); compliance review §3.4 (hashed passwords) |
-| D-10 | Login mechanism | **Bearer token (JWT) sent in the `Authorization` header**, short lifetime plus server-side idle sign-out; exact token / refresh design is fixed in the login task (Phase 1, Day 3) | Lab spec §25 allows session cookie or JWT; stateless suits ~6 counters. CSRF is off because no cookie carries the login. Revisit if cookies are chosen. |
+| D-10 | Login mechanism | **Server-side session token** (decided Day 3): `POST /api/v1/auth/login` returns a random 256-bit token once; the browser sends it as `Authorization: Bearer <token>`; the server keeps only its SHA-256 in `user_sessions` and checks it on every request. Sessions end on sign-out, after the idle time, at the maximum length, on a password change (other sessions) or when the user is deactivated. The browser keeps the token in `sessionStorage` (gone when the tab closes). | Lab spec §25 allows session cookie or JWT. A JWT cannot be ended before it expires, but sign-out and idle sign-out at shared counters must end the session on the server (compliance review §3.4). At ~10 users the one lookup per request is negligible. CSRF is off because no cookie carries the login. |
 | D-11 | Time | Server in **UTC**; screens show **Asia/Kolkata**; one `Clock` bean (tests can fix time); business date per settings | Lab spec §31, compliance review §5.2 (no PC clocks) |
 | D-12 | Audit columns | Every table: `id, created_at, created_by, updated_at, updated_by, version` (`BaseEntity`); optimistic locking on `version` | Lab spec §24, §26.3 |
 | D-13 | Numbers (IDs) | Patient ID `NH-UH-` + 6 digits, bills `<PREFIX>-YYYY-#####`, SID 8 digits… from a **locked counters table** (`SELECT … FOR UPDATE`), never from the browser | Lab spec §10, §26.3; Phase 1 task "Number generator" |
@@ -52,7 +52,7 @@ When this document and a module specification disagree on a business rule, the *
 | O-02 | Who bills services: Reception's **Hospital Bill** (`hbill`, from `feature_d`) or Billing's **walk-in desk** (from `feature_s`)? Both exist on `main`. | Before Phase 5 Billing | Client to confirm; see the README "Reception and Billing" section |
 | O-03 | Can **Pharmacy edit** patients? On `main` editing is allowed with `patient.edit` **or** `patient.register`, so Pharmacy can edit. | Phase 2 (patient edit) | Production checks `patient.edit` alone unless the client says otherwise |
 | O-04 | One cash process: pharmacy **Counter closing** vs **My Shift** both count cash | Phase 4 (shift) | Pharmacy spec §25 item 1 |
-| O-05 | Login idle time, password rules, lockout after failed tries | Phase 1 (login) | Compliance review §3.4; suggest 15 min idle at shared counters |
+| O-05 | Login idle time, password rules, lockout after failed tries | Client sign-off | **Built with suggested values** (Day 3), all changeable by setting: 15 min idle (`HMS_AUTH_IDLE_TIMEOUT`), 12 h maximum session, 5 wrong passwords lock for 15 min, passwords 8-64 characters with a letter and a number and not the username |
 | O-06 | Six-day weeks; Pongal (14–15 Jan) | This week | Plan assumes Mon–Sat |
 | O-07 | Registration fee amount (ships unset) and other `[CONFIRM]` items | Phase 2 / 6 | OP / IP guide §20 |
 
@@ -91,7 +91,9 @@ backend/
       web/          RequestIdFilter (X-Request-Id on every request, log line and error)
     modules/
       system/       health check (built)
-      auth, access, users, settings, workstation, numbering, calendar, audit, notifications, files   Phase 1
+      access        roles, permission codes, users table, access matrix (built Day 3, P1-02)
+      auth          sign-in, sessions, lockout, idle sign-out, password change, account seeding (built Day 3, P1-01)
+      users, settings, workstation, numbering, calendar, audit, notifications, files                Phase 1
       patient                                                                                       Phase 2
       masters                                                                                       Phase 3
       payment, orders, stock, approvals, shift                                                      Phase 4
@@ -112,7 +114,9 @@ Each future module has a `package-info.java` naming its phase and owner.
 | `domain` | JPA entities | Extend `BaseEntity`. Statuses as Java `enum`s stored as strings. |
 | `repository` | Spring Data interfaces | Only used by services |
 
-**Module rule (roadmap page 2).** Modules do not call each other's services. They share data only through the **common boxes**: Patient, Order, Bill / Payment, Stock record and Approval (Phase 4). From Phase 4, a box's tables may get new columns but nothing is renamed or removed. `ArchitectureTest` enforces the layer rules today; a cross-module rule is added once the boxes exist.
+**Module rule (roadmap page 2).** Business modules do not call each other. They share data only through the **common boxes**: Patient, Order, Bill / Payment, Stock record and Approval (Phase 4). From Phase 4, a box's tables may get new columns but nothing is renamed or removed. Foundation modules (access, auth, settings, numbering…) and the boxes are used by others **only through their `service` package** (public methods and records), never their entities or repositories. For example, auth calls `AccessService`, not `UserAccountRepository`. `ArchitectureTest` enforces this and the layer rules; it fails the build on a shortcut.
+
+**Permissions on every endpoint.** Every controller method in a module carries `@PreAuthorize`: a permission code (`hasAuthority('users.manage')`), `isAuthenticated()` for things any signed-in user may do, or `permitAll()` for the short public list (`/auth/login`, `/health`). `EndpointPermissionTest` fails the build when one is missing or a new endpoint becomes public. Permission codes are the prototype's (V2 migration, checked against `data/roles.json` by `AccessControlTest`).
 
 **Transactions and concurrency** (Lab spec §26.2–26.3):
 - one transaction per action;
@@ -148,7 +152,20 @@ Each future module has a `package-info.java` naming its phase and owner.
 - **Times:** ISO-8601 UTC strings (`2026-12-08T16:54:35Z`). **Money:** numbers with 2 decimals. **Dates:** `yyyy-mm-dd`.
 - **Messages** are plain words a counter user can act on (Lab phase 2 spec rule C-5).
 
-**Built endpoint:** `GET /api/v1/health` (public). Returns `200` with:
+**Built endpoints:**
+
+| Method + path | Who | What |
+|---|---|---|
+| `POST /api/v1/auth/login` | public | `{username, password}` → `{token, user}`; 401 `LOGIN_FAILED` / `ACCOUNT_LOCKED` / `ACCOUNT_INACTIVE` |
+| `POST /api/v1/auth/logout` | signed in | ends this session |
+| `GET /api/v1/auth/me` | signed in | user, role, permission codes, `idleTimeoutSeconds`, `sessionExpiresAt` (also keeps the session alive) |
+| `POST /api/v1/auth/change-password` | signed in | `{currentPassword, newPassword}`; 409 `PASSWORD_WRONG` / `PASSWORD_RULES`; ends the user's other sessions |
+| `GET /api/v1/access/roles`, `/access/permissions` | `users.manage` | read-only access matrix |
+| `GET /api/v1/health` | public | see below |
+
+A request whose session has ended gets 401 `SESSION_EXPIRED` with the reason in plain words ("You were signed out after 15 minutes without activity…"); the screen shows it on the sign-in page.
+
+`GET /api/v1/health` returns `200` with:
 - server status, version and UTC time;
 - hospital time zone and hospital time;
 - database status, MySQL version, Flyway schema version and baseline.

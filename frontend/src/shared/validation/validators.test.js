@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { email, indianMobile, maxLength, minLength, notFutureDate, numberRange, pincode, required, rules, wholeNumber } from './validators.js';
+import { email, indianMobile, maxLength, minLength, notFutureDate, numberRange, passwordRules, pincode, required, rules, sameAs, wholeNumber } from './validators.js';
 
 describe('validators', () => {
   it('required', () => {
@@ -50,5 +50,20 @@ describe('validators', () => {
     expect(phone('')).toBe('Mobile is required');
     expect(phone('123')).toMatch(/10-digit/);
     expect(phone('9876543210')).toBe(true);
+  });
+
+  it('passwordRules match the server policy', () => {
+    const check = passwordRules(() => 'reception');
+    expect(check('')).toBeUndefined();
+    expect(check('abc1')).toBe('Use 8 to 64 characters');
+    expect(check('abcdefgh')).toBe('Include at least one letter and one number');
+    expect(check('12345678')).toBe('Include at least one letter and one number');
+    expect(check('Reception1')).toBe('Do not include your username');
+    expect(check('Counter2026')).toBeUndefined();
+  });
+
+  it('sameAs compares with another field', () => {
+    expect(sameAs('newPassword')('abc', { newPassword: 'abc' })).toBeUndefined();
+    expect(sameAs('newPassword', 'No match')('abd', { newPassword: 'abc' })).toBe('No match');
   });
 });

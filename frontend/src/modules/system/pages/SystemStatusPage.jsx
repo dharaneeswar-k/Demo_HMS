@@ -9,8 +9,7 @@ import styles from './SystemStatusPage.module.scss';
 
 /**
  * Connection check: proves the browser reaches the Spring Boot API and the API reaches MySQL.
- * Developers open this page after setup (README step "Check it works"). It becomes the sign-in page's
- * "server not reachable" fallback once login exists.
+ * Developers open this page after setup (README step 5).
  */
 export default function SystemStatusPage() {
   const { data, error, isLoading, isFetching, refetch } = useGetHealthQuery();

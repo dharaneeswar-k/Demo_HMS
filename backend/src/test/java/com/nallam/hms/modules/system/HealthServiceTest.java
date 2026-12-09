@@ -33,7 +33,7 @@ class HealthServiceTest {
         when(jdbc.queryForObject(anyString(), eq(String.class)))
                 .thenThrow(new DataAccessResourceFailureException("Communications link failure"));
         HmsProperties props = new HmsProperties("Nallam HMS", ZoneId.of("Asia/Kolkata"),
-                new HmsProperties.Cors(java.util.List.of()));
+                new HmsProperties.Cors(java.util.List.of()), null, null, null); // sign-in settings not used here
         Clock clock = Clock.fixed(Instant.parse("2026-12-08T18:45:00Z"), ZoneOffset.UTC);
 
         HealthService service = new HealthService(jdbc, mock(Flyway.class), mock(SystemInfoRepository.class), props,

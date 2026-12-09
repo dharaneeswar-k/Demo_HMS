@@ -1,6 +1,6 @@
 # Nallam HMS: project tracker (Phases 1–4)
 
-**Updated:** 8 Dec 2026 (Day 1). **Go-live target:** Fri 22 Jan 2027. Weeks run Mon–Sat; 25 Dec and 1 Jan are holidays.
+**Updated:** 9 Dec 2026 (Day 3). **Go-live target:** Fri 22 Jan 2027. Weeks run Mon–Sat; 25 Dec and 1 Jan are holidays.
 
 The same rows are in [`project-tracker.csv`](project-tracker.csv). Import that file into the shared Google Sheet (File → Import → Upload). Update the sheet every day; copy it back here when a phase is checked.
 
@@ -21,14 +21,14 @@ The same rows are in [`project-tracker.csv`](project-tracker.csv). Import that f
 | P0-03 | 0 Setup | Git branches develop + feature/DS-project-setup | Both | — | 2026-12-08 | Ready for QA | develop pushed from main; feature branch pushed | CONTRIBUTING.md | main untouched |
 | P0-04 | 0 Setup | Backend setup (Java 21 / Spring Boot 3 / MySQL 8 / Flyway / Security / error handling / health API) | Both | P0-01 | 2026-12-08 | Ready for QA | ./mvnw verify passes on both laptops; /api/v1/health returns 200 | — | 30 backend tests |
 | P0-05 | 0 Setup | Frontend setup (React / Vite / SCSS / Redux Toolkit / RTK Query / Router / React Hook Form) | Both | P0-01 | 2026-12-08 | Ready for QA | npm test + lint + build pass; System status page shows server and database | assets/css/theme.css (tokens) | 19 frontend tests |
-| P1-01 | 1 Foundation | Login / logout; password hashing; lockout; idle sign-out (backend) | Dharaneeswar | P0-04 | 2026-12-09 | Planning | Wrong password x5 locks; idle session ends; passwords stored as BCrypt | assets/js/auth.js; data/users.json | Decide token details (O-05) |
-| P1-02 | 1 Foundation | Roles and permissions; server checks on every API | Sujith | P0-04 | 2026-12-09 | Planning | Every endpoint has @PreAuthorize; 403 test per role | data/roles.json; assets/js/auth.js can() | Same permission codes as the prototype |
+| P1-01 | 1 Foundation | Login / logout; password hashing; lockout; idle sign-out (backend) | Dharaneeswar | P0-04 | 2026-12-09 | Ready for QA | Wrong password x5 locks; idle session ends; passwords stored as BCrypt | assets/js/auth.js; data/users.json | Built Day 3 (9 Dec): BCrypt; 5 wrong = 15 min lock; 15 min idle + 12 h max session; server-side session tokens; change password. Tests: backend LoginTest + SessionTest; e2e. |
+| P1-02 | 1 Foundation | Roles and permissions; server checks on every API | Sujith | P0-04 | 2026-12-09 | Ready for QA | Every endpoint has @PreAuthorize; 403 test per role | data/roles.json; assets/js/auth.js can() | Built Day 3 (9 Dec): V2 seeds 11 roles / 114 codes from roles.json (test proves exact match); EndpointPermissionTest fails the build if an endpoint has no @PreAuthorize; 403 test for all 10 other roles; read-only Roles page. |
 | P1-03 | 1 Foundation | Shared screen parts (table; dialog; toast; search box; status pill) | Both | P0-05 | 2026-12-10 | Planning | Parts used by login and users screens; tests pass | assets/js/components.js; docs/DESIGN_SYSTEM.md | — |
-| P1-04 | 1 Foundation | Login screen and session handling (frontend) | Dharaneeswar | P1-01;P1-03 | 2026-12-10 | Planning | Sign in / out works; 401 sends to login | index.html login; assets/js/auth.js | — |
+| P1-04 | 1 Foundation | Login screen and session handling (frontend) | Dharaneeswar | P1-01;P1-03 | 2026-12-10 | In dev | Sign in / out works; 401 sends to login | index.html login; assets/js/auth.js | Pulled forward on Day 3 to test login end to end: sign-in page; sign-out; idle sign-out; change password; page guard. Left for 10 Dec: polish with the shared parts from P1-03. |
 | P1-05 | 1 Foundation | Number generator (locked counters table) | Dharaneeswar | P0-04 | 2026-12-11 | Planning | Two parallel requests never get the same number | store.nextId() in data-service.js; Lab spec §10 | Patient ID NH-UH-###### |
 | P1-06 | 1 Foundation | Business date and calendar | Dharaneeswar | P0-04 | 2026-12-11 | Planning | Server decides business date; no PC clock | pharmacy-calc.js business-date helpers | — |
 | P1-07 | 1 Foundation | Settings (one store for all settings) | Sujith | P1-02 | 2026-12-11 | Planning | Four prototype lists merged into one table | data/settings.json; hospital-settings.json; clinical-settings.json; pharmacy-settings.json | — |
-| P1-08 | 1 Foundation | Users screen (create / edit / deactivate / reset password) | Sujith | P1-01;P1-02;P1-03 | 2026-12-11 | Planning | Admin manages users; usernames unique | assets/js/modules (users); data/users.json | Fix duplicate seed ids USR-0006/7/8 |
+| P1-08 | 1 Foundation | Users screen (create / edit / deactivate / reset password) | Sujith | P1-01;P1-02;P1-03 | 2026-12-11 | Planning | Admin manages users; usernames unique | assets/js/modules (users); data/users.json | Users table and AccessService.createUser exist (Day 3). Still to build: screen + admin unlock / reset password |
 | P1-09 | 1 Foundation | Sidebar and menu by permission | Dharaneeswar | P1-02;P1-03 | 2026-12-12 | Planning | Each role sees only its menu | assets/js/app.js NAV; router.js perm | — |
 | P1-10 | 1 Foundation | Audit log (append-only; hash chain; before / after) | Dharaneeswar | P0-04 | 2026-12-12 | Planning | App user cannot UPDATE / DELETE audit rows | data/audit-logs.json; Lab spec §21 | — |
 | P1-11 | 1 Foundation | Workstation lock (device token + IP allow-list) | Sujith | P1-01 | 2026-12-12 | Planning | Unregistered PC refused by server | Lab spec §30 | — |
@@ -76,5 +76,9 @@ The same rows are in [`project-tracker.csv`](project-tracker.csv). Import that f
 | 8 Dec 2026 | Architecture decisions D-01 to D-24 ([ARCHITECTURE.md](ARCHITECTURE.md) §1) | Both |
 | 8 Dec 2026 | Branches: `main` untouched, `develop` from `main`, setup on `feature/DS-project-setup` | Both |
 | 8 Dec 2026 | Release 2 (after go-live): Packages, MRD, full reports, full TPA, OCR, WhatsApp | Both, client to confirm |
+| 9 Dec 2026 | Login uses server-side session tokens (random, stored as SHA-256) instead of JWT, so sign-out and idle sign-out end the session on the server (D-10 updated) | Both |
+| 9 Dec 2026 | Suggested login rules until the client confirms (O-05): 15 min idle, 12 h maximum session, 5 wrong passwords lock for 15 min, passwords 8-64 characters with a letter and a number | Both, client to confirm |
+| 9 Dec 2026 | Roles stay fixed as in the prototype; a role's permissions change only through a reviewed migration | Both |
+| 9 Dec 2026 | Laptops get the prototype's 13 accounts (password `demo1234`) through the `local` profile; a real server creates one Super Admin from `HMS_BOOTSTRAP_ADMIN_PASSWORD` | Both |
 
 Open questions are listed in [ARCHITECTURE.md](ARCHITECTURE.md) §1 (O-01 to O-07).
