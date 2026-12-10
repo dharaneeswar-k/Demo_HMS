@@ -2,6 +2,8 @@
 
 This folder holds everything an AI agent (or a new developer) needs to build the real Nallam HMS from the demo: the project knowledge, the rules, the build order, the database design and a memory the agents keep up to date.
 
+**Quick start for vibe coding: read [START-HERE.md](START-HERE.md).** It has the one-command setup script, the daily loop and the slash commands.
+
 ## How to use it
 
 1. Create the new, empty repository on GitHub (for example `nallam-hms`).
@@ -14,7 +16,9 @@ Result:
 ```
 nallam-hms/
 ├── AGENTS.md                      rules for every AI agent (start here)
+├── START-HERE.md                  vibe-coding guide: setup, daily loop, slash commands
 ├── CLAUDE.md                      Claude Code loads this; it imports AGENTS.md
+├── .claude/commands/              slash commands: /start-session, /build-task, /check-all, /end-session …
 ├── .github/copilot-instructions.md
 ├── docs/
 │   ├── ai/                        the rulebook, read in order (00 → 17)
@@ -38,4 +42,5 @@ nallam-hms/
 | `docs/memory/` | PROJECT_MEMORY · DECISIONS · CHANGELOG |
 | `docs/modules/` | README (how to write a module spec) |
 | `docs/design/` | ER_DIAGRAM.md, DEVELOPMENT_ROADMAP.pdf, DESIGN_SYSTEM.md |
-| root | `.env.example` (every server variable), `.gitignore` |
+| root | `START-HERE.md`, `setup-new-repo.ps1` (creates the new repo), `.env.example`, `.gitignore`, `.gitattributes` (line endings, binaries) |
+| `.claude/commands/` | start-session · build-task · new-module-spec · new-migration · compare-ui · check-all · fix-bug · change-request · end-session |
