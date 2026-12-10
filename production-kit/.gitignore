@@ -1,0 +1,23 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# build output
+backend/target/
+frontend/dist/
+frontend/node_modules/
+node_modules/
+
+# uploaded and generated files
+data/hms-files/
+*.log
+logs/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
